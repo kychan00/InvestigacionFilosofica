@@ -38,6 +38,28 @@ class ProtrepsisIssueUpdateTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 u.identifier_prefix([])
 
+    def test_verified_manifest_offline_import(self):
+        verified = u.load_verified()
+        self.assertEqual(len(verified), 10)
+        self.assertEqual(sum(len(r["authors"]) for r in verified.values()), 18)
+        self.assertEqual(sum(bool(a.get("orcid")) for r in verified.values() for a in r["authors"]), 16)
+        self.assertEqual(sum(len(r["keywords"]) for r in verified.values()), 51)
+        self.assertNotIn("581", verified)
+        index = u.IssueIndex()
+        index.headings = ["Núm. 31 (2026)"]
+        index.articles = {**{aid: "Artículos" for aid in verified}, "581": "Editorial"}
+        old = {"id": "old", "journal": "Protrepsis", "sourceId": "oai:example:article/899",
+               "urls": {"canonical": u.ISSUE_URL.replace("issue/view/29", "article/view/899")}}
+        data = {"records": [old]}
+        with patch.object(u, "validate_snapshot"), patch.object(u, "get_record") as remote:
+            updated = u.add_issue(data, index, None, verified)
+            self.assertEqual(updated["records"][0], old)
+            self.assertEqual(len(updated["records"]), 11)
+            self.assertTrue(all(r["doi"] is None for r in updated["records"][1:]))
+            self.assertTrue(all(r["editorialKeywordSource"] == "verified-publication" for r in updated["records"][1:]))
+            self.assertEqual(u.add_issue(updated, index, None, verified), updated)
+            remote.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
