@@ -3,7 +3,7 @@ name: Protrepsis · issue 31 verified ingestion
 on:
   push:
     branches: [catalogo/protrepsis-noviembre-2026]
-    paths: ['.github/workflows/protrepsis-31.yml', 'scripts/cucsh/update_protrepsis_31.py', 'tests/test_protrepsis_31_update.py']
+    paths: ['.github/workflows/protrepsis-31.yml', 'scripts/cucsh/update_protrepsis_31.py', 'tests/test_protrepsis_31_update.py', 'src/data/protrepsis-31-verified.json']
   workflow_dispatch:
 
 permissions:
