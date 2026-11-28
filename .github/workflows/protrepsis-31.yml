@@ -1,0 +1,67 @@
+name: Protrepsis · issue 31 verified ingestion
+
+on:
+  push:
+    branches: [catalogo/protrepsis-noviembre-2026]
+    paths: ['.github/workflows/protrepsis-31.yml', 'scripts/cucsh/update_protrepsis_31.py', 'tests/test_protrepsis_31_update.py']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: protrepsis-31-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    if: github.ref == 'refs/heads/catalogo/protrepsis-noviembre-2026'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Offline regression
+        run: python -m unittest discover -s tests -p test_protrepsis_31_update.py
+      - name: Fetch and validate official issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m scripts.cucsh.update_protrepsis_31 | tee /tmp/protrepsis-31.log
+          git diff --check
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - name: Validate catalog consumers
+        run: |
+          npm ci
+          npm test
+      - name: Evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: protrepsis-31-evidence
+          path: |
+            /tmp/protrepsis-31.log
+            src/data/cucsh-filosofia.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit validated records to review branch only
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- src/data/cucsh-filosofia.json; then
+            echo "No catalog change"
+            exit 0
+          fi
+          git add src/data/cucsh-filosofia.json
+          test "$(git diff --cached --name-only)" = "src/data/cucsh-filosofia.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Catalog verified Protrepsis issue 31"
+          git push origin HEAD:catalogo/protrepsis-noviembre-2026
