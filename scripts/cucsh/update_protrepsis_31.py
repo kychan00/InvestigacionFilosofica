@@ -16,6 +16,8 @@ HOST = "protrepsis.cucsh.udg.mx"
 ISSUE_URL = "https://" + HOST + ISSUE_PATH
 SOURCE = next(s for s in h.SOURCES if s["id"] == "protrepsis")
 EXPECTED_ISSUE = 31
+VERIFIED_PATH = h.ROOT / "src/data/protrepsis-31-verified.json"
+EDITORIAL_IDS = {"581"}
 ISSUE_RE = re.compile(r"\b(?:n[úu]m(?:ero)?\.?|issue|no\.?)\s*[:#.]?\s*(\d+)\b", re.I)
 DOI_RE = re.compile(r"^10\.32870/prot\.i(\d+)\.(\d+)$", re.I)
 
@@ -103,7 +105,64 @@ def get_record(endpoint, identifier):
     return record
 
 
-def add_issue(dataset, index, endpoint):
+def load_verified():
+    data = json.loads(VERIFIED_PATH.read_text(encoding="utf-8"))
+    if data["issue"] != EXPECTED_ISSUE or data["coverage"] != "partial-verified-publication":
+        raise RuntimeError("Invalid verified publication manifest")
+    records = {r["articleId"]: r for r in data["articles"]}
+    if len(records) != len(data["articles"]) or set(records) & EDITORIAL_IDS:
+        raise RuntimeError("Duplicate or editorial IDs in verified manifest")
+    return records
+
+
+def apply_verified(record, evidence):
+    title = evidence["title"]
+    record["titleVariants"] = h.unique_strings([title, *(record.get("titleVariants") or [])])
+    record["title"] = title
+    record["authors"] = evidence["authors"]
+    abstract = evidence["abstract"]
+    record["abstract"] = abstract
+    record["abstractVariants"] = h.unique_strings([abstract, *(record.get("abstractVariants") or [])])
+    record["editorialKeywords"] = evidence["keywords"]
+    record["editorialKeywordSource"] = "verified-publication"
+    record["editorialKeywordEvidence"] = evidence["evidence"]
+    record["subjects"] = h.unique_strings([*(record.get("subjects") or []), *evidence["keywords"]])
+    record["bibliographicSources"] = h.unique_strings([
+        f"Protrepsis, Núm. 31, pp. {evidence['pages']}",
+        *(record.get("bibliographicSources") or []),
+    ])
+    record["publicationEvidence"] = evidence["evidence"]
+    record["urls"]["relations"] = h.unique_strings([evidence["evidence"], *(record["urls"].get("relations") or [])])
+    return record
+
+
+def verified_record(prefix, evidence):
+    aid = evidence["articleId"]
+    source_id = prefix + aid
+    # Match existing stable OJS identifiers. No OAI datestamp or DOI is asserted.
+    return apply_verified({
+        "id": "cucsh:protrepsis:" + source_id,
+        "sourceId": source_id,
+        "oaiDatestamp": None,
+        "sourceIdEvidence": "inferred-from-existing-ojs-identifier-convention",
+        "journal": "Protrepsis",
+        "title": evidence["title"],
+        "year": 2026,
+        "date": None,
+        "type": "journal-article",
+        "language": "es",
+        "languages": ["es"],
+        "doi": None,
+        "publisher": "Universidad de Guadalajara",
+        "rights": [],
+        "urls": {"canonical": "http://" + HOST + "/index.php/prot/article/view/" + aid,
+                 "doi": None, "relations": []},
+        "metadataSource": "verified-publication",
+    }, evidence)
+
+
+def add_issue(dataset, index, endpoint, verified=None):
+    verified = verified or {}
     old = dataset["records"]
     prefix = identifier_prefix(old)
     ids = {r["id"] for r in old}
@@ -114,10 +173,10 @@ def add_issue(dataset, index, endpoint):
     excluded = []
     existing = []
     for article_id, section in index.articles.items():
-        if "temperie" in section.casefold():
-            excluded.append((article_id, "Temperie"))
+        if article_id in EDITORIAL_IDS or "editorial" in section.casefold() or "temperie" in section.casefold():
+            excluded.append((article_id, "Editorial" if article_id in EDITORIAL_IDS or "editorial" in section.casefold() else "Temperie"))
             continue
-        record = get_record(endpoint, prefix + article_id)
+        record = (get_record(endpoint, prefix + article_id) if endpoint else verified_record(prefix, verified[article_id]))
         if record.get("_excluded") or h.is_temperie_record(record):
             excluded.append((article_id, record.get("reason", "Temperie")))
             continue
@@ -136,6 +195,8 @@ def add_issue(dataset, index, endpoint):
                 raise RuntimeError(f"Conflicting existing record: {article_id}")
             existing.append(article_id)
             continue
+        if article_id in verified:
+            record = apply_verified(record, verified[article_id])
         record.update(issue=str(EXPECTED_ISSUE), issueLabel=str(EXPECTED_ISSUE),
                       issueNumber=EXPECTED_ISSUE, issueNumbers=[EXPECTED_ISSUE],
                       issueTitle=" | ".join(index.headings), section=section or None)
@@ -146,14 +207,16 @@ def add_issue(dataset, index, endpoint):
         additions.append(record)
     if not additions and not existing:
         raise RuntimeError("No eligible articles in official issue")
-    h.enrich_protrepsis_editorial_keywords(additions)
-    h.apply_curated_protrepsis_editorial_keywords(additions)
+    if endpoint:
+        h.enrich_protrepsis_editorial_keywords(additions)
+        h.apply_curated_protrepsis_editorial_keywords(additions)
     # Preserve every existing record and its order, including historical curation.
     pos = max(i for i, r in enumerate(old) if r.get("journal") == "Protrepsis") + 1
     result = {**dataset, "records": old[:pos] + additions + old[pos:]}
     validate_snapshot(result, "Protrepsis issue update")
     assert [r for r in result["records"] if r["id"] not in {a["id"] for a in additions}] == old
     print(json.dumps({"official_index": ISSUE_URL, "issue": EXPECTED_ISSUE,
+                      "coverage": "official-index" if endpoint else "partial-verified-publication",
                       "indexed": len(index.articles), "added": len(additions),
                       "existing": existing, "excluded": excluded,
                       "with_editorial_keywords": sum(bool(r.get("editorialKeywords")) for r in additions),
@@ -168,9 +231,20 @@ def main():
     args = p.parse_args()
     data = json.loads(args.output.read_text(encoding="utf-8"))
     validate_snapshot(data, "Previous snapshot")
-    index = fetch_index()
-    endpoint, _ = h.choose_endpoint(SOURCE)
-    updated = add_issue(data, index, endpoint)
+    verified = load_verified()
+    try:
+        index = fetch_index()
+        if not set(verified).issubset(index.articles):
+            raise RuntimeError("Official index missing known publication IDs")
+        endpoint, _ = h.choose_endpoint(SOURCE)
+        updated = add_issue(data, index, endpoint, verified)
+    except (OSError, RuntimeError, ET.ParseError) as exc:
+        print(f"WARNING: live issue ingestion unavailable: {exc}")
+        print("PARTIAL COVERAGE: using verified publication metadata only; no DOI inferred.")
+        index = IssueIndex()
+        index.headings = ["Núm. 31 (2026): Noviembre 2026 - Abril 2027"]
+        index.articles = {aid: "" for aid in verified}
+        updated = add_issue(data, index, None, verified)
     if updated != data:
         args.output.write_text(h.serialize_dataset(updated), encoding="utf-8")
 
