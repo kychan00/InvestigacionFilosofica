@@ -132,6 +132,8 @@ def apply_verified(record, evidence):
         *(record.get("bibliographicSources") or []),
     ])
     record["publicationEvidence"] = evidence["evidence"]
+    if evidence.get("licenseUrl"):
+        record["rights"] = h.unique_strings([*(record.get("rights") or []), evidence["licenseUrl"]])
     record["urls"]["relations"] = h.unique_strings([evidence["evidence"], *(record["urls"].get("relations") or [])])
     return record
 
@@ -199,7 +201,7 @@ def add_issue(dataset, index, endpoint, verified=None):
             record = apply_verified(record, verified[article_id])
         record.update(issue=str(EXPECTED_ISSUE), issueLabel=str(EXPECTED_ISSUE),
                       issueNumber=EXPECTED_ISSUE, issueNumbers=[EXPECTED_ISSUE],
-                      issueTitle=" | ".join(index.headings), section=section or None)
+                      issueTitle=" | ".join(index.headings), section=(verified.get(article_id, {}).get("section") or section or None))
         ids.add(record["id"])
         article_ids.add(article_id)
         if doi:
@@ -243,7 +245,7 @@ def main():
         print("PARTIAL COVERAGE: using verified publication metadata only; no DOI inferred.")
         index = IssueIndex()
         index.headings = ["Núm. 31 (2026): Noviembre 2026 - Abril 2027"]
-        index.articles = {aid: "" for aid in verified}
+        index.articles = {aid: r.get("section", "") for aid, r in verified.items()}
         updated = add_issue(data, index, None, verified)
     if updated != data:
         args.output.write_text(h.serialize_dataset(updated), encoding="utf-8")
