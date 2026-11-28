@@ -128,7 +128,8 @@ def apply_verified(record, evidence):
     record["editorialKeywordEvidence"] = evidence["evidence"]
     record["subjects"] = h.unique_strings([*(record.get("subjects") or []), *evidence["keywords"]])
     record["bibliographicSources"] = h.unique_strings([
-        f"Protrepsis, Núm. 31, pp. {evidence['pages']}",
+        f"Protrepsis; Núm. 31 (2026): Noviembre 2026 - Abril 2027; {evidence['pages']}",
+        "2007-9273",
         *(record.get("bibliographicSources") or []),
     ])
     record["publicationEvidence"] = evidence["evidence"]
@@ -230,11 +231,14 @@ def add_issue(dataset, index, endpoint, verified=None):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--output", type=Path, default=h.DEFAULT_OUTPUT)
+    p.add_argument("--offline", action="store_true", help="Import only evidence-backed publication metadata; no network calls.")
     args = p.parse_args()
     data = json.loads(args.output.read_text(encoding="utf-8"))
     validate_snapshot(data, "Previous snapshot")
     verified = load_verified()
     try:
+        if args.offline:
+            raise RuntimeError("Offline import explicitly selected")
         index = fetch_index()
         if not set(verified).issubset(index.articles):
             raise RuntimeError("Official index missing known publication IDs")
@@ -247,6 +251,13 @@ def main():
         index.headings = ["Núm. 31 (2026): Noviembre 2026 - Abril 2027"]
         index.articles = {aid: r.get("section", "") for aid, r in verified.items()}
         updated = add_issue(data, index, None, verified)
+    # Verify every supplied publication, including any already present in the snapshot.
+    by_article = {h.article_id_from_url((r.get("urls") or {}).get("canonical")): r
+                  for r in updated["records"] if r.get("journal") == "Protrepsis"}
+    for aid, evidence in verified.items():
+        r = by_article.get(aid)
+        if not r or r.get("issueNumber") != EXPECTED_ISSUE or r.get("editorialKeywords") != evidence["keywords"] or r.get("section") != evidence["section"]:
+            raise RuntimeError(f"Verified publication missing or mismatched: {aid}")
     if updated != data:
         args.output.write_text(h.serialize_dataset(updated), encoding="utf-8")
 
