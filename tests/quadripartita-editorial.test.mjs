@@ -19,7 +19,8 @@ const years = new Map([
 
 test("Quadripartita: 88 DOI únicos, 21 fascículos oficiales, Protrepsis intacta", () => {
   assert.equal(q.length, 88);
-  assert.equal(dataset.records.filter(record => record.journal === "Protrepsis").length, 248);
+  assert.equal(dataset.records.filter(record => record.journal === "Protrepsis").length, 262);
+  assert.equal(dataset.records.filter(record => record.journal === "Protrepsis" && record.issueNumber === 31).length, 14);
   assert.equal(new Set(q.map(record => record.doi)).size, 88);
   assert.equal(new Set(q.map(record => record.urls.canonical)).size, 88);
   const groups = journalIssueGroups(q);

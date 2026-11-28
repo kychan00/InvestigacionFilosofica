@@ -68,7 +68,8 @@ test("el layout de Protrepsis permanece aislado aunque Sincronía adopte su patr
   assert.match(sincronia,/class="journal-atlas-aside sn-atlas-reader"/);
 
   const data = JSON.parse(await readFile("src/data/cucsh-filosofia.json","utf8"));
-  assert.equal(data.records.filter(record => record.journal === "Protrepsis").length,248);
+  assert.equal(data.records.filter(record => record.journal === "Protrepsis").length,262);
+  assert.equal(data.records.filter(record => record.journal === "Protrepsis" && record.issueNumber === 31).length,14);
   assert.match(style,/@media\(max-width:950px\)/);
   assert.match(style,/@media\(max-width:700px\)/);
   assert.match(style,/@media\(prefers-reduced-motion:reduce\)/);

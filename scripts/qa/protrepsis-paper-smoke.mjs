@@ -31,7 +31,7 @@ try {
     });
     const {page,errors} = await visit(context,"revistas/udg/protrepsis.html");
     await page.waitForFunction(
-      () => Number(document.querySelector("#journal-total")?.textContent) === 248,
+      () => Number(document.querySelector("#journal-total")?.textContent) === 262,
       null,{timeout:20000}
     );
     assert.equal(await page.locator("html").getAttribute("data-theme"),theme);
@@ -92,6 +92,23 @@ try {
       },null,{timeout:12000}
     );
     await page.locator("#journal-reset").click();
+    // Verify the newly released issue in the real archive, not only in JSON.
+    await page.locator('[data-pro-explorer-tab="issues"]').click();
+    const issue31 = page.locator('#journal-issue-chips [data-taxonomy-value="issue:31"]');
+    assert.equal(await issue31.count(), 1);
+    assert.equal((await issue31.locator("strong").innerText()).trim(), "14");
+    await issue31.click();
+    await page.waitForFunction(() => {
+      const cards = [...document.querySelectorAll("#journal-card-grid > .journal-card")];
+      return cards.length === 14 && cards.every(card =>
+        card.querySelector(".pin-issue")?.textContent.trim() === "Núm. 31" &&
+        card.querySelector(".journal-card-keyword-group[data-topic-origin='editorial']")
+      );
+    }, null, {timeout:20000});
+    assert.equal(await page.locator("#journal-card-grid .keyword-filter-chip").count(), 73);
+    await page.locator('[data-pro-explorer-tab="filters"]').click();
+    if(await filterToggle.getAttribute("aria-expanded")==="false") await filterToggle.click();
+    await page.locator("#journal-reset").click();
     await page.locator('[data-journal-view="atlas"]').click();
     assert.equal(await page.locator("#journal-atlas-panel").isVisible(),true);
     assert.equal(await page.locator("#journal-atlas-relations").count(),1);
@@ -120,7 +137,7 @@ try {
   assert.equal(await page.locator("body").evaluate(el=>/jardín de las preguntas/i.test(el.innerText)),false);
   assert.deepEqual(errors,[],"institutional page errors");
   await context.close();
-  console.log("Protrepsis functional magazine smoke OK: 248 records, folios, metadata, filters, Atlas and directory");
+  console.log("Protrepsis functional magazine smoke OK: 262 records, issue 31, folios, metadata, filters, Atlas and directory");
 } finally {
   await browser.close();
 }
