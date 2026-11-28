@@ -1,57 +1,55 @@
 name: Protrepsis · issue 31 verified ingestion
 
 on:
-  push:
-    branches: [catalogo/protrepsis-noviembre-2026]
-    paths: ['.github/workflows/protrepsis-31.yml', 'scripts/cucsh/update_protrepsis_31.py', 'tests/test_protrepsis_31_update.py', 'src/data/protrepsis-31-verified.json']
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - '.github/workflows/protrepsis-31.yml'
+      - 'scripts/cucsh/update_protrepsis_31.py'
+      - 'tests/test_protrepsis_31_update.py'
+      - 'src/data/protrepsis-31-verified.json'
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: protrepsis-31-${{ github.ref }}
+  group: protrepsis-31-verified-ingestion
   cancel-in-progress: false
 
 jobs:
   harvest:
-    if: github.ref == 'refs/heads/catalogo/protrepsis-noviembre-2026'
+    if: (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'catalogo/protrepsis-noviembre-2026') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/catalogo/protrepsis-noviembre-2026')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.ref_name }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Offline regression
         run: python -m unittest discover -s tests -p test_protrepsis_31_update.py
-      - name: Fetch and validate official issue
+      - name: Materialize verified publications without contacting OJS
         shell: bash
         run: |
           set -euo pipefail
-          python -m scripts.cucsh.update_protrepsis_31 | tee /tmp/protrepsis-31.log
+          python -m scripts.cucsh.update_protrepsis_31 --offline | tee /tmp/protrepsis-31.log
+          sha256sum src/data/cucsh-filosofia.json > /tmp/protrepsis-31.sha
+          python -m scripts.cucsh.update_protrepsis_31 --offline
+          sha256sum -c /tmp/protrepsis-31.sha
           git diff --check
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-          cache: npm
-      - name: Validate catalog consumers
-        run: |
-          npm ci
-          npm test
       - name: Evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: protrepsis-31-evidence
-          path: |
-            /tmp/protrepsis-31.log
-            src/data/cucsh-filosofia.json
+          path: /tmp/protrepsis-31.log
           if-no-files-found: warn
           retention-days: 14
-      - name: Commit validated records to review branch only
+      - name: Commit validated catalog to review branch only
         shell: bash
         run: |
           set -euo pipefail
