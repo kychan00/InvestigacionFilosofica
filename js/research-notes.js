@@ -22,7 +22,7 @@ function button(text, action) {
   el.addEventListener("click",action);
   return el;
 }
-export function createResearchNotebook({dialog, workList, archivePanel, atlasPanel, getBibliography=()=>null, saveBibliography=async()=>{throw new Error("unavailable")}, bibliographyReady=()=>true}) {
+export function createResearchNotebook({dialog, workList, archivePanel, atlasPanel, getBibliography=()=>null, saveBibliography=async()=>{throw new Error("unavailable")}, bibliographyReady=()=>true,bibliographyAvailable=bibliographyReady}) {
   const form = dialog.querySelector("form");
   const archiveList=archivePanel.querySelector("[data-notes-archive-list]");
   const archiveStatus=archivePanel.querySelector("[data-notes-archive-status]");
@@ -66,7 +66,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   const submit = form.querySelector("[type=submit]");
   const closeButton = dialog.querySelector("[data-notes-close]");
   let scope = null, unsubscribe = null, revision = 0, notes = [], loaded = false, loadError = false;
-  let work = null, editingId = "", dirty = false, busy = false, opener = null;
+  let work = null, editingId = "", dirty = false, busy = false, opener = null,bibliographyDirty=false;
   let archiveWorks=[],archiveCollections=[],archiveCollection="all",archiveReady=false,detached=false;
   const current = (token, target) => token === revision && work?.id === target && dialog.open;
   function message(text, error=false) {status.textContent=text;status.dataset.error=String(error);}
@@ -76,7 +76,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     closeButton.disabled = value;
     list.querySelectorAll("button").forEach(b=>b.disabled=value);
     submit.disabled=value||(detached&&!editingId)||(!editingId&&!bibliographyReady());
-    if(defaultsButton)defaultsButton.disabled=value||!work||detached||Boolean(editingId)||!bibliographyReady();
+    if(defaultsButton)defaultsButton.disabled=value||!work||detached||Boolean(editingId)||!bibliographyAvailable();
     submit.textContent = value ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar nota";
   }
   function updateLocator() {form.elements.locatorValue.required=form.elements.type.value==="quote";}
@@ -85,15 +85,19 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   function setBibliography(n){
     const saved=work?getBibliography(work.id):null;
     writeBibliographyFields(form,n||workBibliographicDefaults(work,saved));
-    defaultsButton.disabled=!work||detached||Boolean(n)||!bibliographyReady();
-    defaultsStatus.textContent=n?"Datos históricos de esta anotación.":!bibliographyReady()?"Cargando ficha bibliográfica privada…":saved?"Ficha privada reutilizada.":work?"Datos disponibles de la obra; confirme los campos pendientes.":"";
+    defaultsButton.disabled=!work||detached||Boolean(n)||!bibliographyAvailable();
+    defaultsStatus.textContent=n?"Datos históricos de esta anotación.":!bibliographyReady()?"Cargando ficha bibliográfica privada…":!bibliographyAvailable()?"No se pudo cargar la ficha privada; se usan datos de la obra.":saved?"Ficha privada reutilizada.":work?"Datos disponibles de la obra; confirme los campos pendientes.":"";
   }
   function refreshBibliography(){
-    if(work&&dialog.open&&!dirty&&!editingId&&!busy){setBibliography(null);submit.disabled=detached||!bibliographyReady();}
-    else defaultsButton.disabled=!work||detached||Boolean(editingId)||!bibliographyReady()||busy;
+    if(work&&dialog.open&&!editingId&&!busy){
+      if(!bibliographyDirty)setBibliography(null);
+      else if(!bibliographyAvailable())defaultsStatus.textContent="No se pudo cargar la ficha privada; revise estos datos.";
+      submit.disabled=detached||!bibliographyReady();
+    }
+    defaultsButton.disabled=!work||detached||Boolean(editingId)||!bibliographyAvailable()||busy;
   }
   defaultsButton.addEventListener("click",async()=>{
-    if(!scope||!work||detached||editingId||busy||!bibliographyReady())return;
+    if(!scope||!work||detached||editingId||busy||!bibliographyAvailable())return;
     const token=revision,target=work.id,uid=scope.uid;
     const value=readBibliographyFields(form);
     if(!window.confirm("¿Guardar estos datos como ficha privada para futuras notas de esta obra en todos sus proyectos? Las notas anteriores no cambiarán."))return;
@@ -138,7 +142,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     mode.addEventListener("change",draw);draw();return panel;
   }
   function resetForm() {
-    form.reset();editingId="";dirty=false;updateLocator();setBibliography(null);
+    form.reset();editingId="";dirty=false;bibliographyDirty=false;updateLocator();setBibliography(null);
     form.querySelector("[data-notes-form-title]").textContent="Nueva anotación";
     form.querySelectorAll("details").forEach(d=>d.open=false);
     submit.textContent="Guardar nota";submit.disabled=detached||!bibliographyReady();
@@ -303,15 +307,16 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     form.elements.locatorValue.value=n.locator?.value||"";
     setBibliography(n);
     form.elements.tags.value=(n.tags||[]).join(", ");form.elements.pinned.checked=!!n.pinned;
-    form.elements.includeInAtlas.checked=n.includeInAtlas!==false;dirty=false;updateLocator();
+    form.elements.includeInAtlas.checked=n.includeInAtlas!==false;dirty=false;bibliographyDirty=false;updateLocator();
     form.querySelector("[data-notes-form-title]").textContent="Editar anotación";submit.textContent="Guardar cambios";submit.disabled=false;form.elements.body.focus();
   }
   function payload() {
     const f=form.elements;
     return {...readBibliographyFields(form),type:f.type.value,title:f.noteTitle.value,body:f.body.value,locator:{type:f.locatorType.value,value:f.locatorValue.value},tags:f.tags.value.split(",").map(t=>t.trim()).filter(Boolean),pinned:f.pinned.checked,includeInAtlas:f.includeInAtlas.checked};
   }
-  form.addEventListener("input",()=>{dirty=true;updateLocator();});
-  form.addEventListener("change",()=>{dirty=true;updateLocator();});
+  function changed(event){dirty=true;if(event.target.closest("details.notes-edition"))bibliographyDirty=true;updateLocator();}
+  form.addEventListener("input",changed);
+  form.addEventListener("change",changed);
   form.addEventListener("submit",async event=>{
     event.preventDefault();if(!scope||!work||busy||(detached&&!editingId)||(!editingId&&!bibliographyReady()))return;
     const token=revision,target=work.id,owner=scope,editing=editingId;

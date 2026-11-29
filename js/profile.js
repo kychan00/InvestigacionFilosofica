@@ -107,8 +107,8 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
-let bibliographyMap=new Map(),bibliographyLoaded=false,unsubscribeBibliographies=null;
-const researchNotebook = createResearchNotebook({getBibliography:id=>bibliographyMap.get(id),saveBibliography:rememberBibliography,bibliographyReady:()=>bibliographyLoaded,dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
+let bibliographyMap=new Map(),bibliographyLoaded=false,bibliographyFailed=false,unsubscribeBibliographies=null;
+const researchNotebook = createResearchNotebook({getBibliography:id=>bibliographyMap.get(id),saveBibliography:rememberBibliography,bibliographyReady:()=>bibliographyLoaded||bibliographyFailed,bibliographyAvailable:()=>bibliographyLoaded,dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -675,10 +675,10 @@ function setProfileAppearance() {
 }
 
 function stopRealtimeListeners() {
-  if(unsubscribeBibliographies)unsubscribeBibliographies();unsubscribeBibliographies=null;
-  bibliographyMap.clear();bibliographyLoaded=false;bibliographyTarget=null;bibliographyForm.reset();if(bibliographyDialog.open)bibliographyDialog.close();
-  manualWorkForm.reset();
   researchNotebook.clear();
+  if(unsubscribeBibliographies)unsubscribeBibliographies();unsubscribeBibliographies=null;
+  bibliographyMap.clear();bibliographyLoaded=false;bibliographyFailed=false;bibliographyTarget=null;bibliographyForm.reset();if(bibliographyDialog.open)bibliographyDialog.close();
+  manualWorkForm.reset();
   notebookWorksReady=false;
   for (const unsubscribe of [
     unsubscribeProjects,
@@ -2879,8 +2879,8 @@ async function loadPrivateWorkspace(user) {
 
   unsubscribeBibliographies=subscribeWorkBibliographies(user.uid,items=>{
     if(currentUser?.uid!==user.uid)return;
-    bibliographyMap=items;bibliographyLoaded=true;researchNotebook.refreshBibliography();
-  },()=>{if(currentUser?.uid===user.uid){bibliographyLoaded=false;researchNotebook.refreshBibliography();}});
+    bibliographyMap=items;bibliographyLoaded=true;bibliographyFailed=false;researchNotebook.refreshBibliography();
+  },()=>{if(currentUser?.uid===user.uid){bibliographyLoaded=false;bibliographyFailed=true;researchNotebook.refreshBibliography();}});
 
   unsubscribeLibrary = subscribeLibrary(
     user.uid,
