@@ -29,3 +29,6 @@ Motor APA 7 en español: citas cortas/en bloque, autoría múltiple, corporativa
 
 ## Fase 04
 Archivo de notas por proyecto: búsqueda local por contenido, título, fuente, autor, página y etiquetas; filtros por tipo, lectura, colección, destacadas y lecturas retiradas. Agrupa por ID estable de obra, muestra fuente y permite abrir/editar una anotación existente aunque su lectura se haya retirado. No crea notas de fuentes retiradas hasta volver a asignarlas. Reutiliza la única suscripción del proyecto y limpia el archivo al cambiar de contexto. Las colecciones siguen la asignación actual de la lectura, no una copia histórica. Tabloide y Atlas pendientes.
+
+## Fase 05
+Tabloide 2D con tarjetas DOM de tamaño fijo, procedencia visible y apertura al modal. Zoom, encuadre, desplazamiento, arrastre de asas y movimiento por flechas. Layout por fuente determinista, posiciones por nota en noteBoards/{noteId}, sin duplicar texto. Las posiciones se escriben al terminar un arrastre (o movimiento de teclado), transacción verifica proyecto y nota; falla restaura la última posición confirmada. Eliminar una nota limpia su posición. Las vistas comparten filtros y la lista sigue disponible. No se persiste el zoom ni se incorporan aún relaciones semánticas. Pruebas de gestos y emulador pendientes.

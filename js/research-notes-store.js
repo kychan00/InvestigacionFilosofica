@@ -2,6 +2,7 @@
 import * as firestore from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 const { collection, doc, onSnapshot, query, orderBy, serverTimestamp } = firestore;
 import { auth, db, firebaseReady } from "./firebase-client.js";
+import { boardPosition } from "./research-notes-board-model.js";
 import { noteScope, noteDocumentId, newResearchNote, editResearchNote } from "./research-notes-model.js";
 
 function requireOwner(uid) {
@@ -66,5 +67,28 @@ export async function deleteResearchNote(uid, projectId, noteId) {
     const note = await tx.get(noteRef);
     if (!project.exists() || !note.exists()) throw new Error("missing-project-or-note");
     tx.delete(noteRef);
+    tx.delete(doc(db,...path,"noteBoards",noteDocumentId(noteId)));
+  });
+}
+
+export function subscribeResearchBoard(uid,projectId,onChange,onError=()=>{}){
+  const path=scope(uid,projectId);
+  let active=true;
+  const unsubscribe=onSnapshot(collection(db,...path,"noteBoards"),snapshot=>{
+    if(!active||auth?.currentUser?.uid!==uid||auth.currentUser.emailVerified!==true)return;
+    const positions=new Map();
+    for(const item of snapshot.docs){try{positions.set(item.id,boardPosition(item.data()));}catch{}}
+    onChange(positions);
+  },error=>{if(active&&auth?.currentUser?.uid===uid)onError(error);});
+  return ()=>{active=false;unsubscribe();};
+}
+export async function saveResearchBoardPosition(uid,projectId,noteId,value){
+  const path=scope(uid,projectId),id=noteDocumentId(noteId),position=boardPosition(value);
+  await firestore.runTransaction(db,async tx=>{
+    requireOwner(uid);
+    const project=await tx.get(doc(db,...path));
+    const note=await tx.get(refFor(path,id));
+    if(!project.exists()||!note.exists())throw new Error("missing-project-or-note");
+    tx.set(doc(db,...path,"noteBoards",id),{...position,updatedAt:serverTimestamp()});
   });
 }

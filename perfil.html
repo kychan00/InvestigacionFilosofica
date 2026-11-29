@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
-  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v3">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v4">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -343,6 +343,20 @@
                 <label class="notes-check"><input type="checkbox" data-notes-archive-detached> Solo lecturas retiradas</label>
               </div>
               <p data-notes-archive-status role="status" aria-live="polite"></p>
+              <div class="notes-layout-switch" role="group" aria-label="Vista del cuaderno">
+                <button type="button" data-notes-layout="archive" aria-pressed="true">Archivo</button>
+                <button type="button" data-notes-layout="board" aria-pressed="false">Tabloide 2D</button>
+              </div>
+              <div data-notes-board class="research-notes-board" hidden>
+                <header class="board-toolbar"><span><strong>Tabloide de investigación</strong><small>Organice sus notas libremente · posiciones privadas</small></span>
+                  <div role="group" aria-label="Zoom del tablero"><button type="button" data-board-minus aria-label="Alejar">−</button><output data-board-zoom>100 %</output><button type="button" data-board-plus aria-label="Acercar">+</button><button type="button" data-board-fit>Encuadrar</button><button type="button" data-board-reset>Inicio</button></div>
+                </header>
+                <p data-board-status role="status" aria-live="polite"></p>
+                <div class="board-viewport" data-board-viewport tabindex="0" aria-label="Lienzo de notas. Arrastre el fondo para desplazarse. Use las asas de tarjeta o las flechas del teclado para moverlas.">
+                  <div data-board-sizer class="board-sizer"><div data-board-world class="board-world"></div></div>
+                </div>
+                <small class="board-help">Mouse: arrastre el fondo; Ctrl/Cmd + rueda para zoom. Pantalla táctil: arrastre el fondo o separe dos dedos. Las tarjetas se mueven con su asa. Archivo es la alternativa en lista.</small>
+              </div>
               <div data-notes-archive-list class="notes-archive-list"></div>
             </section>
 
@@ -687,6 +701,6 @@
   </dialog>
 
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261128-notebook-v3"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v4"></script>
 </body>
 </html>

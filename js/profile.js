@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v3";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v4";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -668,8 +668,8 @@ function setProfileAppearance() {
 }
 
 function stopRealtimeListeners() {
-  notebookWorksReady=false;
   researchNotebook.clear();
+  notebookWorksReady=false;
   for (const unsubscribe of [
     unsubscribeProjects,
     unsubscribeLibrary,
@@ -1261,6 +1261,7 @@ function setProjectView(view) {
     panel.hidden = !active;
     panel.classList.toggle("is-active", active);
   });
+  researchNotebook.setViewActive(activeProjectView === "notes");
   if (activeProjectView === "atlas") {
     requestAnimationFrame(drawProjectAtlas);
   }
@@ -2187,7 +2188,10 @@ function renderProjectWorks() {
         <div class="project-work-tags">
           ${tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join("")}
         </div>
-        <button type="button" class="project-work-notes-button" data-project-work-notes="${escapeHtml(work.id)}">\n          <span>Notas sobre ${work.type === "journal-article" || work.type === "article" ? "el artículo" : "la obra"}</span><span data-notes-count></span>\n        </button>\n        <div class="project-work-actions">
+        <button type="button" class="project-work-notes-button" data-project-work-notes="${escapeHtml(work.id)}">
+          <span>Notas sobre ${work.type === "journal-article" || work.type === "article" ? "el artículo" : "la obra"}</span><span data-notes-count></span>
+        </button>
+        <div class="project-work-actions">
           <select
             data-project-work-subproject="${escapeHtml(work.id)}"
             aria-label="Colección de esta obra"

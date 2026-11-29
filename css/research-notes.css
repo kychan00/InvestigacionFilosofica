@@ -71,3 +71,29 @@ blockquote.notes-body{border-inline-start:3px solid var(--profile-accent,#0f62fe
 .notes-archive-grid button{margin-top:auto;border:1px solid var(--theme-line,#ccc);border-radius:7px;padding:8px 10px;color:inherit;background:transparent;font:inherit;font-size:.8rem;cursor:pointer}
 .notes-archive-grid button:focus-visible{outline:2px solid var(--profile-accent,#0f62fe);outline-offset:2px}
 @media(max-width:700px){.notes-archive-controls{grid-template-columns:1fr}.notes-archive-controls input:not([type=checkbox]),.notes-archive-controls select{font-size:16px}.notes-archive-grid button{min-height:44px}}
+
+.notes-layout-switch{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.notes-layout-switch button,.board-toolbar button{border:1px solid var(--theme-line,#ccc);background:var(--theme-surface,#fff);color:inherit;border-radius:7px;padding:8px 12px;font:inherit;font-size:.82rem;cursor:pointer}
+.notes-layout-switch button[aria-pressed=true]{border-color:var(--profile-accent,#0f62fe);color:var(--profile-accent,#0f62fe);font-weight:600}
+.research-notes-board[hidden],.notes-archive-list[hidden]{display:none!important}
+.research-notes-board{min-width:0;border:1px solid var(--theme-line,#ccc);border-radius:12px;padding:12px;background:var(--theme-surface,#fff)}
+.board-toolbar,.board-toolbar>div{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.board-toolbar small{display:block;color:var(--theme-text-soft,#666);font-size:.76rem;margin-top:4px}
+.board-toolbar output{min-width:48px;text-align:center;font-size:.8rem}
+.board-help,[data-board-status]{font-size:.78rem;color:var(--theme-text-soft,#666);overflow-wrap:anywhere}
+.board-viewport{position:relative;height:clamp(360px,65vh,720px);overflow:auto;overscroll-behavior:contain;touch-action:none;border:1px solid var(--theme-line,#ccc);border-radius:8px;background:color-mix(in srgb,var(--theme-surface,#fff) 94%,var(--profile-accent,#0f62fe));cursor:grab}
+.board-viewport:active{cursor:grabbing}
+.board-sizer{position:relative;overflow:hidden}
+.board-world{position:absolute;top:0;left:0;transform-origin:0 0;background-image:radial-gradient(color-mix(in srgb,var(--theme-text,#161616) 19%,transparent) 1px,transparent 1px);background-size:18px 18px}
+.board-note{position:absolute;width:248px;height:198px;padding:10px 12px;box-sizing:border-box;display:grid;grid-template-rows:24px 24px minmax(0,1fr) 32px 30px;gap:4px;overflow:hidden;border:1px solid var(--theme-line,#ccc);border-top:3px solid var(--profile-accent,#0f62fe);border-radius:9px;background:var(--theme-surface,#fff);color:var(--theme-text,#161616);box-shadow:0 4px 12px #0001;cursor:default}
+.board-note-head{display:flex;justify-content:space-between;align-items:center;gap:5px;font-size:.7rem;text-transform:uppercase;letter-spacing:.04em}
+.board-note-title{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:.9rem}
+.board-note-body{margin:0;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+blockquote.board-note-body{border-inline-start:2px solid var(--profile-accent,#0f62fe);padding-inline-start:8px;font-style:italic}
+.board-note-source{font-size:.68rem;color:var(--theme-text-soft,#666);overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.board-note button{border:1px solid var(--theme-line,#ccc);background:transparent;color:inherit;border-radius:5px;font:inherit;cursor:pointer}
+.board-note .board-move{cursor:grab;touch-action:none;width:34px;height:24px;font-size:1rem}
+.board-note .board-open{font-size:.75rem;justify-self:start;padding:3px 8px}
+.board-note button:focus-visible,.board-viewport:focus-visible,.board-toolbar button:focus-visible,.notes-layout-switch button:focus-visible{outline:2px solid var(--profile-accent,#0f62fe);outline-offset:2px}
+.board-empty{padding:20px;color:var(--theme-text-soft,#666)}
+@media(max-width:700px){.board-viewport{height:55vh;min-height:350px}.research-notes-board{padding:8px}.board-toolbar button,.notes-layout-switch button{min-height:44px}.board-toolbar>div{justify-content:flex-start}}
