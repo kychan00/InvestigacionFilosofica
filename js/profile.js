@@ -1564,7 +1564,7 @@ function selectProject(id) {
     return;
   }
   notebookWorksReady=false;
-  researchNotebook.selectProject(ownerUid,id,projectById(id).title);
+  researchNotebook.selectProject(currentUser.uid,id,projectById(id).title);
   selectedProjectId = id;
   activeSubprojectFilter = "all";
   activeProjectView = "works";
