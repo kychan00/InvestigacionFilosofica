@@ -64,7 +64,12 @@ export function captureNoteSource(work) {
     volume: field(String(work.volume ?? snapshot.volume ?? ""), 80, "volume"),
     issue: field(String(work.issueNumber ?? work.issue ?? snapshot.issueNumber ?? snapshot.issue ?? ""), 80, "issue"),
     publicationPages: field(String(work.pages ?? snapshot.pages ?? ""), 100, "publicationPages"),
-    publisher: field(work.publisher || snapshot.publisher, 500, "publisher")
+    publisher: field(work.publisher || snapshot.publisher, 500, "publisher"),
+    institution: field(work.institution || snapshot.institution, 500, "institution"),
+    thesisType: field(work.thesisType || snapshot.thesisType, 120, "thesisType"),
+    editionLabel: field(work.editionLabel || snapshot.editionLabel, 240, "editionLabel"),
+    originalYear: yearValue(work.originalYear ?? snapshot.originalYear),
+    translator: field(work.translator || snapshot.translator, 500, "translator")
   };
 }
 

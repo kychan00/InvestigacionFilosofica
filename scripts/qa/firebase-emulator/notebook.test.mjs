@@ -73,4 +73,21 @@ test("actual transactions: source, detached note, position, links, cleanup and p
  assert.equal((await getDoc(path(owner))).exists(),false);
  for(const kind of ["notes","noteLinks","noteBoards","works","authors","subprojects"])assert.equal((await getDocs(collection(owner,...base,kind))).size,0);
 });
+test("work bibliography is owner-only and independent from historical annotations",async()=>{
+ await env.clearFirestore();
+ await setDoc(path(owner),{title:"P"});
+ await setDoc(path(owner,"works","w"),{title:"Obra",year:2020});
+ const old=await api.createResearchNote("alice","p","w",input);
+ const privateRef=doc(owner,"users","alice","workBibliographies","w");
+ const value={edition:{year:2024,label:"Edición privada"},bibliography:{kind:"book",title:"Obra",authors:"García, A.",publisher:"Editorial"}};
+ await data.saveWorkBibliography("alice","w",value);
+ assert.equal((await getDoc(privateRef)).data().edition.year,2024);
+ assert.equal((await getDoc(path(owner,"notes",old))).data().edition.year,null);
+ await assertFails(getDoc(doc(outsider,"users","alice","workBibliographies","w")));
+ await assertFails(getDocs(collection(unverified,"users","alice","workBibliographies")));
+ await assertFails(setDoc(doc(anonymous,"users","alice","workBibliographies","w"),value));
+ await assert.rejects(data.saveWorkBibliography("bob","w",value),/verified-owner-required/);
+ await data.deleteProject("alice","p");
+ assert.equal((await getDoc(privateRef)).exists(),true);
+});
 test.after(async()=>{delete globalThis.__notebookEmulatorClient;await env.cleanup();});

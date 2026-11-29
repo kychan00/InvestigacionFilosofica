@@ -118,6 +118,7 @@ export function onSnapshot(ref, callback) {
   let docs=[];
   if(kind==="projects")docs=[row("theme-project",{title:"Proyecto de prueba",status:"active",keywords:[]})];
   if(kind==="works")docs=[row("work-theme",{title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],type:"journal-article",year:2026,journal:"Revista de prueba",tags:[]})];
+  if(kind==="workBibliographies")docs=[row("work-theme",{edition:{year:2025,label:"Edición privada de prueba"},bibliography:{kind:"article",authors:"García, A.",title:"Título bibliográfico privado",journal:"Revista de prueba",volume:"7",issue:"2",pages:"10–60"}})];
   if(kind==="notes")docs=[row("note-theme",{schemaVersion:1,type:"quote",title:"Cita de prueba",body:"Texto de prueba.\\nSegunda línea.",locator:{type:"page",value:"45"},source:{workId:"work-theme",title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],year:2026,type:"journal-article",journal:"Revista de prueba"},bibliography:{authors:"García, A."},tags:["estética"],includeInAtlas:true})];
   // The browser fixture deliberately simulates a durable server across reloads.
   // Production never stores note positions in sessionStorage.
@@ -217,6 +218,18 @@ try {
         await page.locator('[data-project-view="works"]').click();
         await page.locator('[data-project-work-notes="work-theme"]').click();
         await page.locator('#research-notes-dialog blockquote.notes-body').waitFor();
+        if(width===320&&shell==="default"&&mode==="light"){
+          assert.equal(await page.locator('#research-notes-dialog [name="editionYear"]').inputValue(),"2025");
+          assert.equal(await page.locator('#research-notes-dialog [name="apaVolume"]').inputValue(),"7");
+          assert.equal(await page.locator('#research-notes-dialog [name="apaTitle"]').inputValue(),"Título bibliográfico privado");
+          assert.ok(await page.locator('[data-notes-save-bibliography]').isEnabled());
+          await page.locator('#research-notes-dialog .notes-card-actions button').first().click();
+          assert.equal(await page.locator('#research-notes-dialog [name="editionYear"]').inputValue(),"");
+          assert.equal(await page.locator('#research-notes-dialog [name="apaTitle"]').inputValue(),"");
+          assert.ok(await page.locator('[data-notes-save-bibliography]').isDisabled());
+          await page.locator('[data-notes-reset]').click();
+          assert.equal(await page.locator('#research-notes-dialog [name="editionYear"]').inputValue(),"2025");
+        }
         const measured=await page.locator("#research-notes-dialog").evaluate(d=>{
           const r=d.getBoundingClientRect(),style=getComputedStyle(d);
           const bg=style.backgroundColor,fg=style.color;

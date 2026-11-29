@@ -4,7 +4,8 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v9b-gestures";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-bibliography-v1";
+import {workBibliographicDefaults,manualBibliography,readBibliographyFields,writeBibliographyFields} from "./research-work-bibliography.js";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -29,6 +30,8 @@ import {
   saveAuthorIdentityDecision,
   saveAuthorIdentityDecisions,
   saveLibraryWork,
+  saveWorkBibliography,
+  subscribeWorkBibliographies,
   subscribeAuthorIdentityDecisions,
   subscribeLibrary,
   subscribeProjectAuthors,
@@ -41,7 +44,7 @@ import {
   updateSubproject,
   updateUserProfileDocument,
   updateUserProfileShell
-} from "./user-data.js?v=20261128-notebook-v9-audit";
+} from "./user-data.js?v=20261128-bibliography-v1";
 
 import {
   clearVerifiedAuthHint,
@@ -104,7 +107,8 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
-const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
+let bibliographyMap=new Map(),bibliographyLoaded=false,bibliographyFailed=false,unsubscribeBibliographies=null;
+const researchNotebook = createResearchNotebook({getBibliography:id=>bibliographyMap.get(id),saveBibliography:rememberBibliography,bibliographyReady:()=>bibliographyLoaded||bibliographyFailed,bibliographyAvailable:()=>bibliographyLoaded,dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -114,6 +118,9 @@ const projectWorkNote = document.querySelector("#project-work-note");
 
 const manualWorkForm = document.querySelector("#manual-work-form");
 const manualWorkProject = document.querySelector("#manual-work-project");
+const bibliographyDialog=document.querySelector("#work-bibliography-dialog");
+const bibliographyForm=bibliographyDialog.querySelector("form");
+let bibliographyTarget=null;
 const libraryList = document.querySelector("#library-list");
 const savedAuthorList = document.querySelector("#saved-author-list");
 const libraryExportButton = document.querySelector("#library-export");
@@ -669,6 +676,9 @@ function setProfileAppearance() {
 
 function stopRealtimeListeners() {
   researchNotebook.clear();
+  if(unsubscribeBibliographies)unsubscribeBibliographies();unsubscribeBibliographies=null;
+  bibliographyMap.clear();bibliographyLoaded=false;bibliographyFailed=false;bibliographyTarget=null;bibliographyForm.reset();if(bibliographyDialog.open)bibliographyDialog.close();
+  manualWorkForm.reset();
   notebookWorksReady=false;
   for (const unsubscribe of [
     unsubscribeProjects,
@@ -1800,6 +1810,7 @@ function renderLibrary() {
             }).join("")}
           </select>
           <button type="button" data-library-attach="${escapeHtml(work.id)}">Añadir al proyecto</button>
+          <button type="button" data-library-bibliography="${escapeHtml(work.id)}">Edición y datos bibliográficos</button>
           <button type="button" data-library-delete="${escapeHtml(work.id)}">Quitar de biblioteca</button>
         </div>
       </article>
@@ -2866,6 +2877,11 @@ async function loadPrivateWorkspace(user) {
     }
   );
 
+  unsubscribeBibliographies=subscribeWorkBibliographies(user.uid,items=>{
+    if(currentUser?.uid!==user.uid)return;
+    bibliographyMap=items;bibliographyLoaded=true;bibliographyFailed=false;researchNotebook.refreshBibliography();
+  },()=>{if(currentUser?.uid===user.uid){bibliographyLoaded=false;bibliographyFailed=true;researchNotebook.refreshBibliography();}});
+
   unsubscribeLibrary = subscribeLibrary(
     user.uid,
     items => {
@@ -3144,6 +3160,36 @@ subprojectManageList.addEventListener("click", async event => {
   }
 });
 
+async function rememberBibliography(uid,workId,value){
+  const saved=await saveWorkBibliography(uid,workId,value);
+  if(currentUser?.uid===uid){bibliographyMap.set(workId,saved);researchNotebook.refreshBibliography();}
+  return saved;
+}
+// Shared fields cloned from the notebook to keep labels and validation identical.
+for(const target of [manualWorkForm.querySelector("[data-manual-bibliography]"),bibliographyForm.querySelector("[data-bibliography-fields]")]){
+  for(const node of document.querySelectorAll("#research-notes-dialog form > details.notes-edition")){
+    const clone=node.cloneNode(true);clone.open=true;target.append(clone);
+  }
+}
+function openLibraryBibliography(work){
+  if(!bibliographyLoaded){alert("La ficha privada todavía no se ha cargado. Intente de nuevo.");return;}
+  bibliographyTarget={uid:currentUser.uid,id:work.id};
+  bibliographyDialog.querySelector("[data-bibliography-title]").textContent=work.title||"Obra";
+  bibliographyDialog.querySelector("[data-bibliography-status]").textContent="";
+  writeBibliographyFields(bibliographyForm,workBibliographicDefaults(work,bibliographyMap.get(work.id)));
+  bibliographyDialog.showModal();
+}
+bibliographyForm.addEventListener("submit",async event=>{
+  event.preventDefault();const target=bibliographyTarget;if(!target||currentUser?.uid!==target.uid)return;
+  const submit=bibliographyForm.querySelector("[type=submit]");submit.disabled=true;
+  try{await rememberBibliography(target.uid,target.id,readBibliographyFields(bibliographyForm));
+    if(bibliographyTarget===target){bibliographyTarget=null;bibliographyDialog.close();}
+  }catch{if(bibliographyTarget===target)bibliographyDialog.querySelector("[data-bibliography-status]").textContent="No se pudo guardar. Revise los campos y el formato de autoría APA.";}
+  finally{submit.disabled=false;}
+});
+bibliographyDialog.querySelector("[data-bibliography-close]").addEventListener("click",()=>{bibliographyTarget=null;bibliographyDialog.close();});
+bibliographyDialog.addEventListener("close",()=>{bibliographyTarget=null;bibliographyForm.reset();});
+
 manualWorkForm.addEventListener("submit", async event => {
   event.preventDefault();
   if (!currentUser) return;
@@ -3151,9 +3197,8 @@ manualWorkForm.addEventListener("submit", async event => {
   const data = new FormData(manualWorkForm);
   const projectId = String(data.get("projectId") || "");
 
-  const saved = await saveLibraryWork(
-    currentUser.uid,
-    {
+  const uid=currentUser.uid;
+  const input={
       title: data.get("title"),
       authors: authorsFrom(data.get("authors")),
       year: data.get("year") || null,
@@ -3163,16 +3208,25 @@ manualWorkForm.addEventListener("submit", async event => {
       doi: data.get("doi"),
       referenceUrl: data.get("referenceUrl"),
       providers: []
-    },
-    {
+    };
+  let metadata;
+  try{metadata=manualBibliography({...input,id:"manual-preview"},readBibliographyFields(manualWorkForm));}
+  catch{alert("Revise el formato de autoría APA y los datos bibliográficos.");return;}
+  const button=manualWorkForm.querySelector("[type=submit]");button.disabled=true;
+  try{
+  const saved=await saveLibraryWork(uid,input,{
+
       origin: "private-user-entry",
       privateOnly: true
     }
   );
 
+  if(currentUser?.uid!==uid)return;
+  await rememberBibliography(uid,saved.id,metadata);
+  if(currentUser?.uid!==uid)return;
   if (projectId) {
     await attachWorkToProject(
-      currentUser.uid,
+      uid,
       projectId,
       saved
     );
@@ -3180,9 +3234,13 @@ manualWorkForm.addEventListener("submit", async event => {
 
   manualWorkForm.reset();
   manualWorkProject.value = "";
+  }catch{if(currentUser?.uid===uid)alert("No se completó el guardado. Los datos del formulario se conservan; puede reintentar.");}
+  finally{button.disabled=false;}
 });
 
 libraryList.addEventListener("click", async event => {
+  const bibliography=event.target.closest("[data-library-bibliography]");
+  if(bibliography&&currentUser){const work=library.find(w=>w.id===bibliography.dataset.libraryBibliography);if(work)openLibraryBibliography(work);return;}
   const attach = event.target.closest("[data-library-attach]");
   const remove = event.target.closest("[data-library-delete]");
 
