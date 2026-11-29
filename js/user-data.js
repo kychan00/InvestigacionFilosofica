@@ -1,3 +1,4 @@
+import { NOTE_COLLECTIONS } from "./research-notes-model.js";
 import { capturePublicRecord } from "./record-deeplink.js?v=20261127-saved-record-v1";
 import {
   collection,
@@ -317,8 +318,10 @@ export async function updateProject(uid, projectId, data) {
 
 export async function deleteProject(uid, projectId) {
   const database = requiredDb();
+  // Block notebook transactions before sweeping; retain marker for retry on failure.
+  await updateDoc(projectRef(uid, projectId), { deleting: true, updatedAt: serverTimestamp() });
 
-  for (const childCollection of ["subprojects", "works", "authors"]) {
+  for (const childCollection of ["subprojects", "works", "authors", ...NOTE_COLLECTIONS]) {
     const snapshot = await getDocs(
       collection(
         database,

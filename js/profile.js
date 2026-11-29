@@ -4,6 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v9b-gestures";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -40,7 +41,7 @@ import {
   updateSubproject,
   updateUserProfileDocument,
   updateUserProfileShell
-} from "./user-data.js?v=20261127-saved-record-v1";
+} from "./user-data.js?v=20261128-notebook-v9-audit";
 
 import {
   clearVerifiedAuthHint,
@@ -103,6 +104,7 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
+const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -132,6 +134,7 @@ let savedAuthors = [];
 let selectedProjectId = "";
 let activeProjectView = "works";
 let activeSubprojectFilter = "all";
+let notebookWorksReady=false;
 let pendingProjectSelectionId = "";
 let subprojects = [];
 let projectWorks = [];
@@ -665,6 +668,8 @@ function setProfileAppearance() {
 }
 
 function stopRealtimeListeners() {
+  researchNotebook.clear();
+  notebookWorksReady=false;
   for (const unsubscribe of [
     unsubscribeProjects,
     unsubscribeLibrary,
@@ -1245,7 +1250,7 @@ function renderProjectStats() {
 }
 
 function setProjectView(view) {
-  activeProjectView = ["works", "authors", "atlas"].includes(view) ? view : "works";
+  activeProjectView = ["works", "authors", "notes", "atlas"].includes(view) ? view : "works";
   projectViewButtons.forEach(button => {
     const active = button.dataset.projectView === activeProjectView;
     button.classList.toggle("is-active", active);
@@ -1256,6 +1261,8 @@ function setProjectView(view) {
     panel.hidden = !active;
     panel.classList.toggle("is-active", active);
   });
+  researchNotebook.setViewActive(activeProjectView === "notes");
+  researchNotebook.setAtlasActive(activeProjectView === "atlas");
   if (activeProjectView === "atlas") {
     requestAnimationFrame(drawProjectAtlas);
   }
@@ -1437,6 +1444,8 @@ function renderProjects() {
   renderProjectSelectors();
 
   if (!projects.length) {
+    researchNotebook.clear();
+    notebookWorksReady=false;
     projectGrid.innerHTML = `
       <div class="profile-empty">
         Todavía no hay proyectos. Cree el primero y convierta una búsqueda en un espacio de trabajo propio.
@@ -1466,7 +1475,7 @@ function renderProjects() {
       >
         <div>
           <div class="project-card-top">
-            <span>${escapeHtml(project.status || "active")}</span>
+            <span>${escapeHtml(project.deleting===true?"Eliminación pendiente":project.status || "active")}</span>
             <span>${escapeHtml(project.area || "Investigación")}</span>
           </div>
           <h3>${escapeHtml(project.title || "Proyecto sin título")}</h3>
@@ -1490,8 +1499,12 @@ function renderProjects() {
     selectedProjectId &&
     !projects.some(project => project.id === selectedProjectId)
   ) {
+    researchNotebook.clear();
     selectedProjectId = "";
     projectDetail.hidden = true;
+  } else if (selectedProjectId && projectById(selectedProjectId)?.deleting===true) {
+    researchNotebook.clear();notebookWorksReady=false;selectedProjectId="";projectDetail.hidden=true;
+    history.replaceState(null,"","#proyectos");
   } else if (selectedProjectId) {
     renderSelectedProject();
   }
@@ -1543,6 +1556,15 @@ function renderSelectedProject() {
 function selectProject(id) {
   if (!currentUser || !projectById(id)) return;
 
+  const ownerUid=currentUser.uid;
+  if(projectById(id).deleting===true){
+    if(confirm("Este proyecto tiene una eliminación pendiente. ¿Reintentar el borrado irreversible?")){
+      void deleteProject(ownerUid,id).catch(()=>{if(currentUser?.uid===ownerUid)alert("No se pudo completar el borrado. Reintente desde la tarjeta.");});
+    }
+    return;
+  }
+  notebookWorksReady=false;
+  researchNotebook.selectProject(currentUser.uid,id,projectById(id).title);
   selectedProjectId = id;
   activeSubprojectFilter = "all";
   activeProjectView = "works";
@@ -1573,6 +1595,7 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       subprojects = items;
       renderSubprojects();
       renderProjectWorks();
@@ -1585,7 +1608,9 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       projectWorks = items;
+      notebookWorksReady=true;
       renderSubprojects();
       renderProjectWorks();
       renderProjectAuthors();
@@ -1597,6 +1622,7 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       projectAuthors = items;
       projectAuthorIndex.set(selectedProjectId, items);
       renderSubprojects();
@@ -2116,6 +2142,7 @@ function closeSavedAuthorView() {
 }
 
 function renderProjectWorks() {
+  researchNotebook.setArchiveContext(projectWorks,subprojects,activeSubprojectFilter,notebookWorksReady);
   if (!selectedProjectId) {
     projectWorkList.innerHTML = "";
     return;
@@ -2177,6 +2204,9 @@ function renderProjectWorks() {
         <div class="project-work-tags">
           ${tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join("")}
         </div>
+        <button type="button" class="project-work-notes-button" data-project-work-notes="${escapeHtml(work.id)}">
+          <span>Notas sobre ${work.type === "journal-article" || work.type === "article" ? "el artículo" : "la obra"}</span><span data-notes-count></span>
+        </button>
         <div class="project-work-actions">
           <select
             data-project-work-subproject="${escapeHtml(work.id)}"
@@ -2197,6 +2227,7 @@ function renderProjectWorks() {
     `;
   }).join("");
 
+  researchNotebook.refreshCounts();
   renderProjectAuthors();
   renderProjectStats();
 }
@@ -3023,14 +3054,21 @@ document.querySelector("[data-project-delete]")
     if (!project) return;
 
     const confirmed = confirm(
-      `¿Eliminar "${project.title}" y sus subproyectos/obras asociadas? La biblioteca personal no se elimina.`
+      `¿Eliminar "${project.title}" y sus subproyectos, obras asociadas y todas sus notas privadas? Esta eliminación es irreversible. La biblioteca personal no se elimina.`
     );
     if (!confirmed) return;
 
-    const id = selectedProjectId;
+    const id = selectedProjectId, uid = currentUser.uid;
+    researchNotebook.clear();notebookWorksReady=false;
+    for (const unsubscribe of [unsubscribeSubprojects,unsubscribeProjectWorks,unsubscribeProjectAuthors]) {
+      if (typeof unsubscribe === "function") unsubscribe();
+    }
+    unsubscribeSubprojects=unsubscribeProjectWorks=unsubscribeProjectAuthors=null;
     selectedProjectId = "";
     projectDetail.hidden = true;
-    await deleteProject(currentUser.uid, id);
+    history.replaceState(null,"","#proyectos");
+    try{await deleteProject(uid,id);}
+    catch{if(currentUser?.uid===uid)alert("No se completó la eliminación. Seleccione el proyecto y reintente.");}
   });
 
 subprojectForm.addEventListener("submit", async event => {
@@ -3376,6 +3414,12 @@ projectWorkList.addEventListener("change", async event => {
 });
 
 projectWorkList.addEventListener("click", async event => {
+  const note = event.target.closest("[data-project-work-notes]");
+  if (note && currentUser && selectedProjectId) {
+    const work = projectWorks.find(item=>item.id===note.dataset.projectWorkNotes);
+    if(work) researchNotebook.open(work,note);
+    return;
+  }
   const style = event.target.closest("[data-project-work-style]");
   const remove = event.target.closest("[data-project-work-remove]");
 

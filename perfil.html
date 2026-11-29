@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v8-export">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -282,6 +283,7 @@
             <nav class="project-view-switcher" aria-label="Vista del proyecto">
               <button type="button" data-project-view="works" class="is-active">Lecturas</button>
               <button type="button" data-project-view="authors">Autores</button>
+              <button type="button" data-project-view="notes">Cuaderno de notas</button>
               <button type="button" data-project-view="atlas">Atlas</button>
             </nav>
 
@@ -331,6 +333,42 @@
               <div id="project-author-list" class="project-author-list"></div>
             </section>
 
+            <section id="project-view-notes" class="project-workspace-view" data-project-view-panel="notes" hidden>
+              <header class="project-view-head"><div><span class="profile-kicker">Φ / CUADERNO PRIVADO</span><h3>Archivo de anotaciones</h3></div><p>Ideas, citas y reflexiones de sus lecturas, con su fuente original. Solo para este proyecto.</p></header>
+              <div class="notes-archive-controls">
+                <label>Buscar en el cuaderno<input type="search" data-notes-search placeholder="Concepto, autor, obra, página…"></label>
+                <label>Tipo<select data-notes-archive-type><option value="all">Todos</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option></select></label>
+                <label>Lectura<select data-notes-archive-work><option value="all">Todas las lecturas</option></select></label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-pinned> Solo destacadas</label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-detached> Solo lecturas retiradas</label>
+              </div>
+              <p data-notes-archive-status role="status" aria-live="polite"></p>
+              <details class="notes-export" data-notes-export>
+                <summary>Exportar cuaderno privado</summary>
+                <div class="notes-export-content">
+                  <p>Descargue sus anotaciones y referencias en este dispositivo. El archivo queda fuera de la protección de su perfil.</p>
+                  <label>Alcance<select><option value="all">Proyecto completo (incluye lecturas retiradas)</option><option value="filtered">Vista filtrada actual</option></select></label>
+                  <div class="notes-export-actions"><button type="button" data-notes-export-format="md" disabled>Markdown (.md)</button><button type="button" data-notes-export-format="xlsx" disabled>Excel (.xlsx)</button><button type="button" data-notes-export-format="apa" disabled>Citas APA (.txt)</button></div>
+                  <small data-notes-export-status role="status" aria-live="polite"></small>
+                </div>
+              </details>
+              <div class="notes-layout-switch" role="group" aria-label="Vista del cuaderno">
+                <button type="button" data-notes-layout="archive" aria-pressed="true">Archivo</button>
+                <button type="button" data-notes-layout="board" aria-pressed="false">Tabloide 2D</button>
+              </div>
+              <div data-notes-board class="research-notes-board" hidden>
+                <header class="board-toolbar"><span><strong>Tabloide de investigación</strong><small>Organice sus notas libremente · posiciones privadas</small></span>
+                  <div role="group" aria-label="Zoom del tablero"><button type="button" data-board-minus aria-label="Alejar">−</button><output data-board-zoom>100 %</output><button type="button" data-board-plus aria-label="Acercar">+</button><button type="button" data-board-fit>Encuadrar</button><button type="button" data-board-reset>Inicio</button></div>
+                </header>
+                <p data-board-status role="status" aria-live="polite"></p>
+                <div class="board-viewport" data-board-viewport tabindex="0" aria-label="Lienzo de notas. Arrastre el fondo para desplazarse. Use las asas de tarjeta o las flechas del teclado para moverlas.">
+                  <div data-board-sizer class="board-sizer"><div data-board-world class="board-world"></div></div>
+                </div>
+                <small class="board-help">Mouse: arrastre el fondo; Ctrl/Cmd + rueda para zoom. Pantalla táctil: arrastre el fondo o separe dos dedos. Las tarjetas se mueven con su asa. Archivo es la alternativa en lista.</small>
+              </div>
+              <div data-notes-archive-list class="notes-archive-list"></div>
+            </section>
+
             <section id="project-view-atlas" class="project-workspace-view" data-project-view-panel="atlas" hidden>
               <section class="project-atlas-panel">
                 <header>
@@ -342,6 +380,24 @@
                 </header>
                 <canvas id="project-atlas" width="1100" height="620" aria-label="Atlas privado del proyecto"></canvas>
               </section>
+              <section class="project-atlas-panel note-atlas-panel" data-note-atlas>
+                <header><div><span class="profile-kicker">Φ / CONSTELACIONES DE PENSAMIENTO</span><h3>Atlas de anotaciones</h3></div><p>Fuentes, relaciones manuales y afinidades léxicas calculadas en este dispositivo.</p></header>
+                <label class="notes-check"><input type="checkbox" data-note-atlas-suggestions checked> Mostrar afinidades sugeridas</label>
+                <p class="note-atlas-legend">Línea continua: relación manual · discontinua: sugerencia · fina: procedencia bibliográfica · roja: contradicción.</p>
+                <p data-note-atlas-status role="status" aria-live="polite"></p>
+                <div data-note-atlas-graph class="note-atlas-graph"></div>
+                <form class="note-atlas-form">
+                  <h4>Establecer una relación</h4>
+                  <label>Desde<select name="fromId" required></select></label>
+                  <label>Hacia<select name="toId" required></select></label>
+                  <label>Tipo<select name="type"><option value="affinity">Afinidad</option><option value="contradiction">Contradicción</option><option value="foundation">Fundamentación</option><option value="influence">Influencia</option><option value="question">Interrogación</option><option value="comparison">Comparación</option></select></label>
+                  <label>Justificación (opcional)<textarea name="description" maxlength="500" rows="2"></textarea></label>
+                  <button type="submit">Guardar relación</button>
+                  <small>Una relación por par de notas; al guardar el mismo par, se actualiza. No implica una relación histórica verificada.</small>
+                </form>
+                <div data-note-atlas-list class="note-atlas-list"></div>
+              </section>
+
             </section>
 
             <details id="project-settings" class="project-settings">
@@ -634,7 +690,44 @@
     </div>
   </dialog>
 
+  <dialog id="research-notes-dialog" class="research-notes-dialog" aria-labelledby="research-notes-title">
+    <header class="notes-header">
+      <div><span class="profile-kicker">Φ / CUADERNO PRIVADO</span>
+        <h2 id="research-notes-title" data-notes-work-title></h2>
+        <p data-notes-byline></p><small data-notes-project></small></div>
+      <button type="button" data-notes-close aria-label="Cerrar cuaderno">Cerrar</button>
+    </header>
+    <div class="notes-layout">
+      <section aria-label="Anotaciones guardadas" class="notes-archive">
+        <label class="notes-filter">Anotaciones <select data-notes-filter aria-label="Filtrar anotaciones">
+          <option value="all">Todas</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option>
+        </select></label>
+        <div data-notes-list class="notes-list"></div>
+      </section>
+      <form class="notes-editor">
+        <h3 data-notes-form-title>Nueva anotación</h3>
+        <label>Tipo<select name="type"><option value="reflection">Nota personal</option><option value="idea">Idea clave</option><option value="quote">Cita textual</option><option value="contradiction">Contradicción</option><option value="question">Pregunta</option><option value="connection">Conexión</option></select></label>
+        <label>Título (opcional)<input name="noteTitle" maxlength="240"></label>
+        <label>Contenido<textarea name="body" required maxlength="24000" rows="6" placeholder="Escriba su reflexión o transcriba el fragmento exacto."></textarea></label>
+        <div class="notes-fields"><label>Localizador<select name="locatorType"><option value="page">Página(s)</option><option value="paragraph">Párrafo(s)</option><option value="section">Sección</option><option value="other">Otro</option></select></label><label>Ubicación<input name="locatorValue" maxlength="120" placeholder="45–46"></label></div>
+        <details class="notes-edition"><summary>Edición consultada (opcional)</summary>
+          <label>Edición<input name="editionLabel" maxlength="240"></label>
+          <div class="notes-fields"><label>Año de edición<input name="editionYear" type="number" min="1" max="9999"></label><label>Año original<input name="originalYear" type="number" min="1" max="9999"></label></div>
+          <label>Traductor/a<input name="translator" maxlength="500"></label>
+          <label>Editorial<input name="publisher" maxlength="500"></label>
+          <label>URL<input name="editionUrl" type="url" maxlength="2000"></label>
+        </details>
+        <details class="notes-edition" data-apa-fields><summary>Datos bibliográficos · APA 7</summary><label>Tipo de fuente<select name="apaKind"><option value="">Sin confirmar</option><option value="article">Artículo de revista</option><option value="book">Libro</option><option value="thesis">Tesis</option></select></label><label>Autoría APA (Apellido, I.; Apellido, I. o =Institución)<input name="apaAuthors" maxlength="12000"></label><label>Título consultado<input name="apaTitle" maxlength="600"></label><label>Revista<input name="apaJournal" maxlength="500"></label><label>Volumen<input name="apaVolume" maxlength="80"></label><label>Número<input name="apaIssue" maxlength="80"></label><label>Páginas de la publicación (no de la cita)<input name="apaPages" maxlength="100"></label><label>Editorial<input name="apaPublisher" maxlength="500"></label><label>Institución de tesis<input name="apaInstitution" maxlength="500"></label><label>Tipo de tesis<input name="apaThesisType" maxlength="120"></label><label>DOI de la edición consultada<input name="apaDoi" maxlength="300"></label><label>URL de referencia<input name="apaUrl" maxlength="2000"></label><label class="notes-check"><input type="checkbox" name="apaNoAuthor"> La publicación no identifica autoría</label><small>Confirme los datos contra su edición. Use el apellido compuesto tal como aparece en la fuente.</small></details>
+        <label>Etiquetas (separadas por comas)<input name="tags" maxlength="2500"></label>
+        <label class="notes-check"><input type="checkbox" name="pinned"> Destacar anotación</label>
+        <label class="notes-check"><input type="checkbox" name="includeInAtlas" checked> Incluir en el Atlas privado</label>
+        <div class="notes-form-actions"><button type="button" data-notes-reset>Limpiar</button><button type="submit" class="notes-primary">Guardar nota</button></div>
+      </form>
+    </div>
+    <footer class="notes-footer"><span>Privado · Solo su cuenta</span><span data-notes-status role="status" aria-live="polite"></span></footer>
+  </dialog>
+
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261127-saved-record-v1"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v9b-gestures"></script>
 </body>
 </html>
