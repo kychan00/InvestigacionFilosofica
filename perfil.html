@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
-  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v7-responsive">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v8-export">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -343,6 +343,15 @@
                 <label class="notes-check"><input type="checkbox" data-notes-archive-detached> Solo lecturas retiradas</label>
               </div>
               <p data-notes-archive-status role="status" aria-live="polite"></p>
+              <details class="notes-export" data-notes-export>
+                <summary>Exportar cuaderno privado</summary>
+                <div class="notes-export-content">
+                  <p>Descargue sus anotaciones y referencias en este dispositivo. El archivo queda fuera de la protección de su perfil.</p>
+                  <label>Alcance<select><option value="all">Proyecto completo (incluye lecturas retiradas)</option><option value="filtered">Vista filtrada actual</option></select></label>
+                  <div class="notes-export-actions"><button type="button" data-notes-export-format="md" disabled>Markdown (.md)</button><button type="button" data-notes-export-format="xlsx" disabled>Excel (.xlsx)</button><button type="button" data-notes-export-format="apa" disabled>Citas APA (.txt)</button></div>
+                  <small data-notes-export-status role="status" aria-live="polite"></small>
+                </div>
+              </details>
               <div class="notes-layout-switch" role="group" aria-label="Vista del cuaderno">
                 <button type="button" data-notes-layout="archive" aria-pressed="true">Archivo</button>
                 <button type="button" data-notes-layout="board" aria-pressed="false">Tabloide 2D</button>
@@ -719,6 +728,6 @@
   </dialog>
 
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261128-notebook-v6"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v8-export"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@ import { createNotesBoard } from "./research-notes-board.js";
 import { selectProjectNotes, groupProjectNotes } from "./research-notes-archive.js";
 import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.js";
 import { captureNoteSource, NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";
+import { notebookFile } from "./research-notes-export.js";
+import { auth } from "./firebase-client.js";
 
 const labels = {reflection:"Nota personal",idea:"Idea clave",quote:"Cita textual",contradiction:"Contradicción",question:"Pregunta",connection:"Conexión"};
 const locLabels = {page:"p.",paragraph:"párr.",section:"sección",other:"localizador"};
@@ -28,6 +30,10 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   const archiveWork=archivePanel.querySelector("[data-notes-archive-work]");
   const archivePinned=archivePanel.querySelector("[data-notes-archive-pinned]");
   const archiveDetached=archivePanel.querySelector("[data-notes-archive-detached]");
+  const exportPanel=archivePanel.querySelector("[data-notes-export]");
+  const exportScope=exportPanel.querySelector("select");
+  const exportStatus=exportPanel.querySelector("[data-notes-export-status]");
+  const exportButtons=[...exportPanel.querySelectorAll("[data-notes-export-format]")];
   const boardPanel=archivePanel.querySelector("[data-notes-board]");
   const viewButtons=[...archivePanel.querySelectorAll("[data-notes-layout]")];
   const board=createNotesBoard({panel:boardPanel,onOpen:(n,trigger)=>{
@@ -129,6 +135,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     board.clear();atlas.clear();atlasActive=false;viewActive=false;archiveLayout="archive";archiveList.hidden=false;boardPanel.hidden=true;
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.notesLayout==="archive"));
     archiveWorks=[];archiveCollections=[];archiveCollection="all";archiveReady=false;
+    exportPanel.open=false;exportScope.value="all";updateExport();
     archiveSearch.value="";archiveType.value="all";archivePinned.checked=false;archiveDetached.checked=false;
     archiveWork.replaceChildren(new Option("Todas las lecturas","all"));archiveList.replaceChildren();archiveStatus.textContent="";
     title.textContent="";byline.textContent="";projectLabel.textContent="";message("");
@@ -139,8 +146,33 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     archiveWorks=works.slice();archiveCollections=collections.slice();archiveCollection=collection;archiveReady=ready;
     renderArchive();
   }
+  function filteredNotes(){
+    return selectProjectNotes(notes,archiveWorks,{query:archiveSearch.value,type:archiveType.value,
+      collection:archiveDetached.checked?"detached":archiveCollection,pinned:archivePinned.checked,workId:archiveWork.value});
+  }
+  function exportSelection(){return exportScope.value==="filtered"?filteredNotes():notes;}
+  function exportAllowed(){return Boolean(scope&&loaded&&archiveReady&&!loadError&&auth?.currentUser?.uid===scope.uid&&auth.currentUser.emailVerified===true);}
+  function updateExport(){
+    const allowed=exportAllowed(),count=allowed?exportSelection().length:0;
+    exportButtons.forEach(b=>b.disabled=!allowed||!count);
+    exportStatus.textContent=allowed?count+" anotaciones disponibles · solo datos del cuaderno cargado.":"Exportación disponible cuando termine de cargar el cuaderno.";
+  }
+  exportScope.addEventListener("change",updateExport);
+  for(const b of exportButtons)b.addEventListener("click",()=>{
+    if(!exportAllowed())return;
+    const selected=exportSelection();
+    if(!selected.length)return;
+    try{
+      const {filename,blob}=notebookFile({projectTitle:scope.projectTitle,notes:selected,works:archiveWorks,collections:archiveCollections,
+        scopeLabel:exportScope.value==="filtered"?"Vista filtrada":"Proyecto completo"},b.dataset.notesExportFormat);
+      const url=URL.createObjectURL(blob),a=document.createElement("a");
+      try{a.href=url;a.download=filename;document.body.append(a);a.click();}
+      finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+      exportStatus.textContent="Descarga solicitada · "+selected.length+" anotaciones.";
+    }catch{exportStatus.textContent="No se pudo preparar el archivo. Intente exportar un conjunto más pequeño o use Markdown.";}
+  });
   function renderArchive(){
-    archiveList.replaceChildren();
+    archiveList.replaceChildren();updateExport();
     if(!scope){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="Seleccione un proyecto.";return;}
     if(loadError){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="No se pudieron cargar las notas.";return;}
     if(!loaded||!archiveReady){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="Cargando cuaderno privado…";return;}
@@ -148,8 +180,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     const allGroups=groupProjectNotes(notes,archiveWorks,archiveCollections);
     archiveWork.replaceChildren(new Option("Todas las lecturas","all"),...allGroups.map(g=>new Option(g.title,g.id)));
     archiveWork.value=allGroups.some(g=>g.id===old)?old:"all";
-    const visible=selectProjectNotes(notes,archiveWorks,{query:archiveSearch.value,type:archiveType.value,
-      collection:archiveDetached.checked?"detached":archiveCollection,pinned:archivePinned.checked,workId:archiveWork.value});
+    const visible=filteredNotes();updateExport();
     board.setNotes(notes,visible);
     atlas.setNotes(selectProjectNotes(notes,archiveWorks,{collection:archiveCollection}));
     const groups=groupProjectNotes(visible,archiveWorks,archiveCollections);

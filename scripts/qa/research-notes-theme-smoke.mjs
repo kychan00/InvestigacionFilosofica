@@ -210,6 +210,18 @@ try {
         await page.locator("[data-notes-close]").click();
         await page.locator('[data-project-view="notes"]').click();
         await page.locator("[data-notes-archive-list] .notes-card").waitFor();
+        if(width===320&&shell==="default"&&mode==="light"){
+          await page.locator("[data-notes-export] summary").click();
+          const downloadButton=page.locator('[data-notes-export-format="md"]');
+          const [download]=await Promise.all([page.waitForEvent("download"),downloadButton.click()]);
+          assert.equal(download.suggestedFilename(),"cuaderno-Proyecto-de-prueba.md");
+          await page.locator("[data-notes-export] select").selectOption("filtered");
+          await page.locator("[data-notes-search]").fill("sin coincidencias xyz");
+          assert.equal(await downloadButton.isDisabled(),true);
+          await page.locator("[data-notes-search]").fill("");
+          assert.equal(await downloadButton.isEnabled(),true);
+          await page.locator("[data-notes-export] summary").click();
+        }
         await page.locator('[data-notes-layout="board"]').click();
         await page.locator(".board-note").waitFor();
         const boardViewport=page.locator("[data-board-viewport]");
