@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v4";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v5";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -104,7 +104,7 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
-const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes")});
+const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes"),atlasPanel:document.querySelector("[data-note-atlas]")});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -1262,6 +1262,7 @@ function setProjectView(view) {
     panel.classList.toggle("is-active", active);
   });
   researchNotebook.setViewActive(activeProjectView === "notes");
+  researchNotebook.setAtlasActive(activeProjectView === "atlas");
   if (activeProjectView === "atlas") {
     requestAnimationFrame(drawProjectAtlas);
   }

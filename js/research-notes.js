@@ -1,4 +1,5 @@
 import { subscribeResearchNotes, createResearchNote, updateResearchNote, deleteResearchNote } from "./research-notes-store.js";
+import { createNotesAtlas } from "./research-notes-atlas.js";
 import { createNotesBoard } from "./research-notes-board.js";
 import { selectProjectNotes, groupProjectNotes } from "./research-notes-archive.js";
 import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.js";
@@ -18,7 +19,7 @@ function button(text, action) {
   el.addEventListener("click",action);
   return el;
 }
-export function createResearchNotebook({dialog, workList, archivePanel}) {
+export function createResearchNotebook({dialog, workList, archivePanel, atlasPanel}) {
   const form = dialog.querySelector("form");
   const archiveList=archivePanel.querySelector("[data-notes-archive-list]");
   const archiveStatus=archivePanel.querySelector("[data-notes-archive-status]");
@@ -33,17 +34,22 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
     const existing=archiveWorks.find(w=>w.id===n.source?.workId);
     open(existing||{...n.source,id:n.source.workId},trigger,!existing,n.id);
   }});
-  let archiveLayout="archive",viewActive=false;
+  const atlas=createNotesAtlas({panel:atlasPanel,onOpen:(n,trigger)=>{
+    const existing=archiveWorks.find(w=>w.id===n.source?.workId);
+    open(existing||{...n.source,id:n.source.workId},trigger,!existing,n.id);
+  },onLinks:items=>board.setLinks(items)});
+  let archiveLayout="archive",viewActive=false,atlasActive=false;
+  function setAtlasActive(value){atlasActive=value;if(value)atlas.show();else atlas.hide();}
   function setLayout(value){
     archiveLayout=value==="board"?"board":"archive";
     archiveList.hidden=archiveLayout==="board";
     boardPanel.hidden=archiveLayout!=="board";
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.notesLayout===archiveLayout));
-    if(viewActive&&archiveLayout==="board")board.show();else board.hide();
+    if(viewActive&&archiveLayout==="board"){atlas.connect();board.show();}else board.hide();
     renderArchive();
   }
   viewButtons.forEach(b=>b.addEventListener("click",()=>setLayout(b.dataset.notesLayout)));
-  function setViewActive(value){viewActive=value;if(value&&archiveLayout==="board")board.show();else board.hide();}
+  function setViewActive(value){viewActive=value;if(value&&archiveLayout==="board"){atlas.connect();board.show();}else board.hide();}
   const list = dialog.querySelector("[data-notes-list]");
   const status = dialog.querySelector("[data-notes-status]");
   const filter = dialog.querySelector("[data-notes-filter]");
@@ -119,7 +125,7 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
     if (unsubscribe) unsubscribe();
     unsubscribe=null;revision++;scope=null;notes=[];loaded=false;loadError=false;
     work=null;opener=null;detached=false;setBusy(false);resetForm();list.replaceChildren();
-    board.clear();viewActive=false;archiveLayout="archive";archiveList.hidden=false;boardPanel.hidden=true;
+    board.clear();atlas.clear();atlasActive=false;viewActive=false;archiveLayout="archive";archiveList.hidden=false;boardPanel.hidden=true;
     for(const b of viewButtons)b.setAttribute("aria-pressed",String(b.dataset.notesLayout==="archive"));
     archiveWorks=[];archiveCollections=[];archiveCollection="all";archiveReady=false;
     archiveSearch.value="";archiveType.value="all";archivePinned.checked=false;archiveDetached.checked=false;
@@ -134,9 +140,9 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
   }
   function renderArchive(){
     archiveList.replaceChildren();
-    if(!scope){board.setNotes([],[]);archiveStatus.textContent="Seleccione un proyecto.";return;}
-    if(loadError){board.setNotes([],[]);archiveStatus.textContent="No se pudieron cargar las notas.";return;}
-    if(!loaded||!archiveReady){board.setNotes([],[]);archiveStatus.textContent="Cargando cuaderno privado…";return;}
+    if(!scope){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="Seleccione un proyecto.";return;}
+    if(loadError){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="No se pudieron cargar las notas.";return;}
+    if(!loaded||!archiveReady){atlas.setNotes([]);board.setNotes([],[]);archiveStatus.textContent="Cargando cuaderno privado…";return;}
     const old=archiveWork.value;
     const allGroups=groupProjectNotes(notes,archiveWorks,archiveCollections);
     archiveWork.replaceChildren(new Option("Todas las lecturas","all"),...allGroups.map(g=>new Option(g.title,g.id)));
@@ -144,6 +150,7 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
     const visible=selectProjectNotes(notes,archiveWorks,{query:archiveSearch.value,type:archiveType.value,
       collection:archiveDetached.checked?"detached":archiveCollection,pinned:archivePinned.checked,workId:archiveWork.value});
     board.setNotes(notes,visible);
+    atlas.setNotes(selectProjectNotes(notes,archiveWorks,{collection:archiveCollection}));
     const groups=groupProjectNotes(visible,archiveWorks,archiveCollections);
     archiveStatus.textContent=visible.length+" anotaciones · "+groups.length+" fuentes"+(archiveDetached.checked?" · Lecturas retiradas":"");
     if(archiveLayout==="board")return;
@@ -220,7 +227,7 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
   }
   function selectProject(uid, projectId, projectTitle) {
     clear();
-    scope={uid,projectId,projectTitle};board.setScope(scope);
+    scope={uid,projectId,projectTitle};board.setScope(scope);atlas.setScope(scope);
     const token=revision;
     try{
       unsubscribe=subscribeResearchNotes(uid,projectId,items=>{
@@ -285,5 +292,5 @@ export function createResearchNotebook({dialog, workList, archivePanel}) {
   closeButton.addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
   form.querySelector("[data-notes-reset]").addEventListener("click",()=>{if(allowDiscard()){resetForm();message("");}});
-  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive};
+  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive,setAtlasActive};
 }

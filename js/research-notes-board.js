@@ -6,6 +6,7 @@ export function createNotesBoard({panel,onOpen}){
   const viewport=panel.querySelector("[data-board-viewport]"),sizer=panel.querySelector("[data-board-sizer]"),world=panel.querySelector("[data-board-world]");
   const status=panel.querySelector("[data-board-status]"),zoomLabel=panel.querySelector("[data-board-zoom]");
   let owner=null,unsubscribe=null,revision=0,active=false,loaded=false,failed=false;
+  let manualLinks=[];
   let all=[],visible=[],saved=new Map(),pending=new Map(),positions=new Map(),zoom=1,drag=null,deferred=false;
   const pointers=new Map();let pan=null,pinch=null;
   function say(message){status.textContent=message;}
@@ -22,7 +23,7 @@ export function createNotesBoard({panel,onOpen}){
   }
   function clear(){
     if(unsubscribe)unsubscribe();unsubscribe=null;revision++;owner=null;active=false;loaded=false;failed=false;
-    all=[];visible=[];saved.clear();pending.clear();positions.clear();drag=null;deferred=false;pointers.clear();pan=null;pinch=null;zoom=1;
+    all=[];visible=[];manualLinks=[];saved.clear();pending.clear();positions.clear();drag=null;deferred=false;pointers.clear();pan=null;pinch=null;zoom=1;
     world.replaceChildren();size();viewport.scrollLeft=0;viewport.scrollTop=0;say("");
   }
   function setScope(scope){clear();owner=scope;}
@@ -42,6 +43,7 @@ export function createNotesBoard({panel,onOpen}){
   }
   function hide(){active=false;drag=null;deferred=false;pointers.clear();pan=null;pinch=null;}
   function setNotes(nextAll,nextVisible){all=nextAll;visible=nextVisible;if(active)render();}
+  function setLinks(items){manualLinks=items;if(active)render();}
   function render(){
     if(!active)return;
     if(drag){deferred=true;return;}
@@ -52,6 +54,12 @@ export function createNotesBoard({panel,onOpen}){
     const merged=new Map(saved);
     for(const [id,p] of pending)merged.set(id,p);
     try{positions=layoutBoard(all,merged);}catch{say("El tablero supera su capacidad. Use el archivo de notas.");return;}
+    size();
+    const edgeSvg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+    edgeSvg.setAttribute("class","board-link-layer");edgeSvg.setAttribute("width",world.style.width);edgeSvg.setAttribute("height",world.style.height);edgeSvg.setAttribute("aria-hidden","true");
+    const shown=new Set(visible.filter(n=>n.includeInAtlas!==false).map(n=>n.id));
+    for(const l of manualLinks){if(!shown.has(l.fromId)||!shown.has(l.toId))continue;const a=positions.get(l.fromId),b=positions.get(l.toId);if(!a||!b)continue;const line=document.createElementNS("http://www.w3.org/2000/svg","line");line.setAttribute("x1",a.x+CARD_WIDTH/2);line.setAttribute("y1",a.y+CARD_HEIGHT/2);line.setAttribute("x2",b.x+CARD_WIDTH/2);line.setAttribute("y2",b.y+CARD_HEIGHT/2);line.setAttribute("class",l.type==="contradiction"?"is-contradiction":"");edgeSvg.append(line);}
+    world.append(edgeSvg);
     size();say(visible.length+" tarjetas · arrastre el asa o use las flechas del teclado.");
     if(!visible.length){world.append(el("p","board-empty","No hay anotaciones para estos filtros."));return;}
     for(const n of visible){
@@ -133,5 +141,5 @@ export function createNotesBoard({panel,onOpen}){
   });
   function end(e){if(!pointers.delete(e.pointerId))return;pinch=null;pan=null;if(pointers.size===1){const p=[...pointers.values()][0];pan={...p,left:viewport.scrollLeft,top:viewport.scrollTop};}}
   viewport.addEventListener("pointerup",end);viewport.addEventListener("pointercancel",end);viewport.addEventListener("lostpointercapture",end);
-  return {setScope,clear,show,hide,setNotes};
+  return {setScope,clear,show,hide,setNotes,setLinks};
 }
