@@ -554,6 +554,8 @@ function thesisSavePayload(record, referenceUrl = "") {
     authors: splitThesisPeople(record.authors).map(name => ({ name })),
     year: record.year ?? null,
     type: "thesis",
+    institution: record.institution || "",
+    thesisType: record.degree || "",
     abstract: record.abstractExcerpt || record.philosophyEvidence || "",
     tags: record.keywords || [],
     referenceUrl: referenceUrl || record.sourceUrl || "",

@@ -6,6 +6,7 @@ import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.
 import { captureNoteSource, NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";
 import { notebookFile } from "./research-notes-export.js";
 import { auth } from "./firebase-client.js";
+import {workBibliographicDefaults,writeBibliographyFields,readBibliographyFields} from "./research-work-bibliography.js";
 
 const labels = {reflection:"Nota personal",idea:"Idea clave",quote:"Cita textual",contradiction:"Contradicción",question:"Pregunta",connection:"Conexión"};
 const locLabels = {page:"p.",paragraph:"párr.",section:"sección",other:"localizador"};
@@ -21,7 +22,7 @@ function button(text, action) {
   el.addEventListener("click",action);
   return el;
 }
-export function createResearchNotebook({dialog, workList, archivePanel, atlasPanel}) {
+export function createResearchNotebook({dialog, workList, archivePanel, atlasPanel, getBibliography=()=>null, saveBibliography=async()=>{throw new Error("unavailable")}, bibliographyReady=()=>true}) {
   const form = dialog.querySelector("form");
   const archiveList=archivePanel.querySelector("[data-notes-archive-list]");
   const archiveStatus=archivePanel.querySelector("[data-notes-archive-status]");
@@ -74,19 +75,33 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     for (const field of form.elements) field.disabled = value;
     closeButton.disabled = value;
     list.querySelectorAll("button").forEach(b=>b.disabled=value);
-    submit.disabled=value||(detached&&!editingId);
+    submit.disabled=value||(detached&&!editingId)||(!editingId&&!bibliographyReady());
+    if(defaultsButton)defaultsButton.disabled=value||!work||detached||Boolean(editingId)||!bibliographyReady();
     submit.textContent = value ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar nota";
   }
   function updateLocator() {form.elements.locatorValue.required=form.elements.type.value==="quote";}
-  const bibKeys=["authors","title","journal","volume","issue","pages","publisher","institution","thesisType","doi","url"];
-  const bibField=key=>form.elements["apa"+key[0].toUpperCase()+key.slice(1)];
+  const defaultsButton=form.querySelector("[data-notes-save-bibliography]");
+  const defaultsStatus=form.querySelector("[data-notes-bibliography-status]");
   function setBibliography(n){
-    const source=n?.source||(work?captureNoteSource(work):{});
-    const bib=n?.bibliography||{};
-    form.elements.apaKind.value=bib.kind||apaKind(source);
-    form.elements.apaNoAuthor.checked=bib.noAuthor===true;
-    for(const key of bibKeys)bibField(key).value=bib[key]??(key==="authors"?initialApaAuthors(source):"");
+    const saved=work?getBibliography(work.id):null;
+    writeBibliographyFields(form,n||workBibliographicDefaults(work,saved));
+    defaultsButton.disabled=!work||detached||Boolean(n)||!bibliographyReady();
+    defaultsStatus.textContent=n?"Datos históricos de esta anotación.":!bibliographyReady()?"Cargando ficha bibliográfica privada…":saved?"Ficha privada reutilizada.":work?"Datos disponibles de la obra; confirme los campos pendientes.":"";
   }
+  function refreshBibliography(){
+    if(work&&dialog.open&&!dirty&&!editingId&&!busy){setBibliography(null);submit.disabled=detached||!bibliographyReady();}
+    else defaultsButton.disabled=!work||detached||Boolean(editingId)||!bibliographyReady()||busy;
+  }
+  defaultsButton.addEventListener("click",async()=>{
+    if(!scope||!work||detached||editingId||busy||!bibliographyReady())return;
+    const token=revision,target=work.id,uid=scope.uid;
+    const value=readBibliographyFields(form);
+    if(!window.confirm("¿Guardar estos datos como ficha privada para futuras notas de esta obra en todos sus proyectos? Las notas anteriores no cambiarán."))return;
+    setBusy(true);message("Guardando ficha bibliográfica…");
+    try{await saveBibliography(uid,target,value);if(current(token,target)){defaultsStatus.textContent="Ficha privada guardada.";message("Ficha bibliográfica guardada. No se ha guardado aún el texto de la nota.");}}
+    catch{if(current(token,target))message("No se pudo guardar la ficha. Revise el formato APA y los campos.",true);}
+    finally{if(current(token,target)){setBusy(false);defaultsButton.disabled=false;}}
+  });
   async function copyApa(value,rich){
     const token=revision,target=work?.id;
     try{
@@ -126,7 +141,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     form.reset();editingId="";dirty=false;updateLocator();setBibliography(null);
     form.querySelector("[data-notes-form-title]").textContent="Nueva anotación";
     form.querySelectorAll("details").forEach(d=>d.open=false);
-    submit.textContent="Guardar nota";submit.disabled=detached;
+    submit.textContent="Guardar nota";submit.disabled=detached||!bibliographyReady();
   }
   function clear() {
     if (unsubscribe) unsubscribe();
@@ -286,7 +301,6 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     editingId=n.id;form.elements.type.value=n.type;form.elements.noteTitle.value=n.title||"";
     form.elements.body.value=n.body;form.elements.locatorType.value=n.locator?.type||"page";
     form.elements.locatorValue.value=n.locator?.value||"";
-    for(const [name,key] of [["editionLabel","label"],["editionYear","year"],["originalYear","originalYear"],["translator","translator"],["publisher","publisher"],["editionUrl","url"]])form.elements[name].value=n.edition?.[key]??"";
     setBibliography(n);
     form.elements.tags.value=(n.tags||[]).join(", ");form.elements.pinned.checked=!!n.pinned;
     form.elements.includeInAtlas.checked=n.includeInAtlas!==false;dirty=false;updateLocator();
@@ -294,12 +308,12 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   }
   function payload() {
     const f=form.elements;
-    return {bibliography:{kind:f.apaKind.value,noAuthor:f.apaNoAuthor.checked,...Object.fromEntries(bibKeys.map(k=>[k,bibField(k).value]))},type:f.type.value,title:f.noteTitle.value,body:f.body.value,locator:{type:f.locatorType.value,value:f.locatorValue.value},edition:{label:f.editionLabel.value,year:f.editionYear.value,originalYear:f.originalYear.value,translator:f.translator.value,publisher:f.publisher.value,url:f.editionUrl.value},tags:f.tags.value.split(",").map(t=>t.trim()).filter(Boolean),pinned:f.pinned.checked,includeInAtlas:f.includeInAtlas.checked};
+    return {...readBibliographyFields(form),type:f.type.value,title:f.noteTitle.value,body:f.body.value,locator:{type:f.locatorType.value,value:f.locatorValue.value},tags:f.tags.value.split(",").map(t=>t.trim()).filter(Boolean),pinned:f.pinned.checked,includeInAtlas:f.includeInAtlas.checked};
   }
   form.addEventListener("input",()=>{dirty=true;updateLocator();});
   form.addEventListener("change",()=>{dirty=true;updateLocator();});
   form.addEventListener("submit",async event=>{
-    event.preventDefault();if(!scope||!work||busy||(detached&&!editingId))return;
+    event.preventDefault();if(!scope||!work||busy||(detached&&!editingId)||(!editingId&&!bibliographyReady()))return;
     const token=revision,target=work.id,owner=scope,editing=editingId;
     const input=payload();
     try{normalizeNoteInput(input);}catch{message("Revise el contenido, el localizador de la cita y la longitud de los campos.",true);return;}
@@ -324,5 +338,5 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   closeButton.addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
   form.querySelector("[data-notes-reset]").addEventListener("click",()=>{if(allowDiscard()){resetForm();message("");}});
-  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive,setAtlasActive};
+  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive,setAtlasActive,refreshBibliography};
 }

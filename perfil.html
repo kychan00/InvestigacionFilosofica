@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
-  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v8-export">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-bibliography-v1">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -521,6 +521,7 @@
                   <option value="">Solo biblioteca</option>
                 </select>
               </label>
+              <details class="is-wide"><summary>Edición y datos bibliográficos (APA 7)</summary><p>Complete los datos de la publicación que conoce. Podrá revisarlos después desde la biblioteca; no es necesario inventar información que no consta.</p><div data-manual-bibliography class="notes-bibliography-fields"></div></details>
               <p class="manual-private-note is-wide">
                 Esta referencia será <strong>solo para usted</strong>. No se publica,
                 no entra al corpus y no altera los resultados del buscador.
@@ -710,14 +711,15 @@
         <label>Título (opcional)<input name="noteTitle" maxlength="240"></label>
         <label>Contenido<textarea name="body" required maxlength="24000" rows="6" placeholder="Escriba su reflexión o transcriba el fragmento exacto."></textarea></label>
         <div class="notes-fields"><label>Localizador<select name="locatorType"><option value="page">Página(s)</option><option value="paragraph">Párrafo(s)</option><option value="section">Sección</option><option value="other">Otro</option></select></label><label>Ubicación<input name="locatorValue" maxlength="120" placeholder="45–46"></label></div>
-        <details class="notes-edition"><summary>Edición consultada (opcional)</summary>
+        <details class="notes-edition"><summary>Edición consultada</summary>
           <label>Edición<input name="editionLabel" maxlength="240"></label>
           <div class="notes-fields"><label>Año de edición<input name="editionYear" type="number" min="1" max="9999"></label><label>Año original<input name="originalYear" type="number" min="1" max="9999"></label></div>
           <label>Traductor/a<input name="translator" maxlength="500"></label>
           <label>Editorial<input name="publisher" maxlength="500"></label>
           <label>URL<input name="editionUrl" type="url" maxlength="2000"></label>
         </details>
-        <details class="notes-edition" data-apa-fields><summary>Datos bibliográficos · APA 7</summary><label>Tipo de fuente<select name="apaKind"><option value="">Sin confirmar</option><option value="article">Artículo de revista</option><option value="book">Libro</option><option value="thesis">Tesis</option></select></label><label>Autoría APA (Apellido, I.; Apellido, I. o =Institución)<input name="apaAuthors" maxlength="12000"></label><label>Título consultado<input name="apaTitle" maxlength="600"></label><label>Revista<input name="apaJournal" maxlength="500"></label><label>Volumen<input name="apaVolume" maxlength="80"></label><label>Número<input name="apaIssue" maxlength="80"></label><label>Páginas de la publicación (no de la cita)<input name="apaPages" maxlength="100"></label><label>Editorial<input name="apaPublisher" maxlength="500"></label><label>Institución de tesis<input name="apaInstitution" maxlength="500"></label><label>Tipo de tesis<input name="apaThesisType" maxlength="120"></label><label>DOI de la edición consultada<input name="apaDoi" maxlength="300"></label><label>URL de referencia<input name="apaUrl" maxlength="2000"></label><label class="notes-check"><input type="checkbox" name="apaNoAuthor"> La publicación no identifica autoría</label><small>Confirme los datos contra su edición. Use el apellido compuesto tal como aparece en la fuente.</small></details>
+        <details class="notes-edition" data-apa-fields><summary>Datos bibliográficos · APA 7</summary><label>Tipo de fuente<select name="apaKind"><option value="">Sin confirmar</option><option value="article">Artículo de revista</option><option value="book">Libro</option><option value="thesis">Tesis</option></select></label><label>Autoría APA (Apellido, I.; Apellido, I. o =Institución)<input name="apaAuthors" maxlength="12000"></label><label>Título consultado<input name="apaTitle" maxlength="600"></label><label>Revista<input name="apaJournal" maxlength="500"></label><label>Volumen<input name="apaVolume" maxlength="80"></label><label>Número<input name="apaIssue" maxlength="80"></label><label>Páginas de la publicación (no de la cita)<input name="apaPages" maxlength="100"></label><label>Editorial<input name="apaPublisher" maxlength="500"></label><label>Institución de tesis<input name="apaInstitution" maxlength="500"></label><label>Tipo de tesis<input name="apaThesisType" maxlength="120"></label><label>DOI de la edición consultada<input name="apaDoi" maxlength="300"></label><label>URL de referencia<input name="apaUrl" maxlength="2000"></label><label class="notes-check"><input type="checkbox" name="apaNoAuthor"> La publicación no identifica autoría</label><small>Confirme los datos contra su edición. Si el catálogo solo contiene nombres completos sin apellidos identificados, indique la autoría APA manualmente. No se inventan datos.</small></details>
+        <div class="notes-bibliography-actions"><small data-notes-bibliography-status role="status"></small><button type="button" data-notes-save-bibliography>Guardar ficha para futuras notas</button></div>
         <label>Etiquetas (separadas por comas)<input name="tags" maxlength="2500"></label>
         <label class="notes-check"><input type="checkbox" name="pinned"> Destacar anotación</label>
         <label class="notes-check"><input type="checkbox" name="includeInAtlas" checked> Incluir en el Atlas privado</label>
@@ -728,6 +730,14 @@
   </dialog>
 
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261128-notebook-v9b-gestures"></script>
+  <dialog id="work-bibliography-dialog" class="profile-dialog notes-dialog">
+    <form class="notes-form">
+      <header><h2>Ficha bibliográfica privada</h2><p data-bibliography-title></p><p>Se reutiliza en sus futuras notas. No modifica el catálogo ni las anotaciones anteriores.</p></header>
+      <div data-bibliography-fields class="notes-bibliography-fields"></div>
+      <p data-bibliography-status role="status"></p>
+      <div class="notes-form-actions"><button type="button" data-bibliography-close>Cancelar</button><button type="submit" class="notes-primary">Guardar ficha privada</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="./js/profile.js?v=20261128-bibliography-v1"></script>
 </body>
 </html>

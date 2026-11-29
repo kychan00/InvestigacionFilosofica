@@ -15,7 +15,7 @@ export function parseApaAuthors(value){
 export function initialApaAuthors(source){
   if(!source?.authors?.length)return "";
   const names=source.authors.map(a=>{
-    const raw=clean(a.sourceName);
+    const raw=clean(a.sourceName)||clean(a.name);
     const m=/^([^,]+),\s*(.+)$/.exec(raw);
     if(!m)return "";
     const words=m[2].split(/\s+/);
@@ -26,9 +26,9 @@ export function initialApaAuthors(source){
 }
 export function apaKind(source){
   const t=clean(source?.type).toLowerCase();
-  if(["article","journal-article","journal_article"].includes(t)||source?.journal)return "article";
-  if(["book","monograph"].includes(t))return "book";
-  if(["thesis","dissertation","doctoral-thesis","master-thesis"].includes(t))return "thesis";
+  if(["article","journal-article","journal_article","artículo","articulo"].includes(t)||source?.journal)return "article";
+  if(["book","monograph","libro"].includes(t))return "book";
+  if(["thesis","dissertation","doctoral-thesis","master-thesis","tesis"].includes(t))return "thesis";
   return "";
 }
 function locatorText(l){

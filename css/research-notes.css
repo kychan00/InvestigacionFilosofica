@@ -346,3 +346,6 @@ html[data-theme="dark"] .profile-page[data-profile-shell="observatory"] :is(.res
 .notes-export-actions{display:flex;gap:8px;flex-wrap:wrap}.notes-export-actions button{cursor:pointer}.notes-export-actions button:disabled{opacity:.55;cursor:not-allowed}
 [data-notes-export-status]{color:var(--note-muted)}
 @media(max-width:700px){.notes-export-content select{font-size:16px}.notes-export-actions button{flex:1 1 100%;min-height:44px}}
+
+/* Reusable bibliographic sheet */
+.notes-bibliography-actions,.notes-bibliography-fields{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}.notes-bibliography-actions small{color:var(--note-muted)}.notes-bibliography-actions button{justify-self:start}.notes-bibliography-fields details{display:grid;min-width:0}.notes-bibliography-fields label{display:grid;gap:4px;margin:8px 0;min-width:0}.notes-bibliography-fields input,.notes-bibliography-fields select{width:100%;min-width:0;box-sizing:border-box}.notes-bibliography-fields .notes-check{display:flex;align-items:center}.notes-bibliography-fields .notes-check input{width:auto}#work-bibliography-dialog{width:min(660px,calc(100% - 24px));max-height:85dvh;overflow:auto;box-sizing:border-box}#work-bibliography-dialog form{min-width:0;padding:12px}
