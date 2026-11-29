@@ -1,4 +1,5 @@
 import { subscribeResearchNotes, createResearchNote, updateResearchNote, deleteResearchNote } from "./research-notes-store.js";
+import { selectProjectNotes, groupProjectNotes } from "./research-notes-archive.js";
 import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.js";
 import { captureNoteSource, NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";
 
@@ -16,8 +17,15 @@ function button(text, action) {
   el.addEventListener("click",action);
   return el;
 }
-export function createResearchNotebook({dialog, workList}) {
+export function createResearchNotebook({dialog, workList, archivePanel}) {
   const form = dialog.querySelector("form");
+  const archiveList=archivePanel.querySelector("[data-notes-archive-list]");
+  const archiveStatus=archivePanel.querySelector("[data-notes-archive-status]");
+  const archiveSearch=archivePanel.querySelector("[data-notes-search]");
+  const archiveType=archivePanel.querySelector("[data-notes-archive-type]");
+  const archiveWork=archivePanel.querySelector("[data-notes-archive-work]");
+  const archivePinned=archivePanel.querySelector("[data-notes-archive-pinned]");
+  const archiveDetached=archivePanel.querySelector("[data-notes-archive-detached]");
   const list = dialog.querySelector("[data-notes-list]");
   const status = dialog.querySelector("[data-notes-status]");
   const filter = dialog.querySelector("[data-notes-filter]");
@@ -28,6 +36,7 @@ export function createResearchNotebook({dialog, workList}) {
   const closeButton = dialog.querySelector("[data-notes-close]");
   let scope = null, unsubscribe = null, revision = 0, notes = [], loaded = false, loadError = false;
   let work = null, editingId = "", dirty = false, busy = false, opener = null;
+  let archiveWorks=[],archiveCollections=[],archiveCollection="all",archiveReady=false,detached=false;
   const current = (token, target) => token === revision && work?.id === target && dialog.open;
   function message(text, error=false) {status.textContent=text;status.dataset.error=String(error);}
   function setBusy(value) {
@@ -35,6 +44,7 @@ export function createResearchNotebook({dialog, workList}) {
     for (const field of form.elements) field.disabled = value;
     closeButton.disabled = value;
     list.querySelectorAll("button").forEach(b=>b.disabled=value);
+    submit.disabled=value||(detached&&!editingId);
     submit.textContent = value ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar nota";
   }
   function updateLocator() {form.elements.locatorValue.required=form.elements.type.value==="quote";}
@@ -85,21 +95,72 @@ export function createResearchNotebook({dialog, workList}) {
   function resetForm() {
     form.reset();editingId="";dirty=false;updateLocator();setBibliography(null);
     form.querySelector("[data-notes-form-title]").textContent="Nueva anotación";
-    submit.textContent="Guardar nota";
+    submit.textContent="Guardar nota";submit.disabled=detached;
   }
   function clear() {
     if (unsubscribe) unsubscribe();
     unsubscribe=null;revision++;scope=null;notes=[];loaded=false;loadError=false;
-    work=null;opener=null;setBusy(false);resetForm();list.replaceChildren();
+    work=null;opener=null;detached=false;setBusy(false);resetForm();list.replaceChildren();
+    archiveWorks=[];archiveCollections=[];archiveCollection="all";archiveReady=false;
+    archiveSearch.value="";archiveType.value="all";archivePinned.checked=false;archiveDetached.checked=false;
+    archiveWork.replaceChildren(new Option("Todas las lecturas","all"));archiveList.replaceChildren();archiveStatus.textContent="";
     title.textContent="";byline.textContent="";projectLabel.textContent="";message("");
     if(dialog.open) dialog.close();
     refreshCounts();
+  }
+  function setArchiveContext(works,collections,collection,ready=true){
+    archiveWorks=works.slice();archiveCollections=collections.slice();archiveCollection=collection;archiveReady=ready;
+    renderArchive();
+  }
+  function renderArchive(){
+    archiveList.replaceChildren();
+    if(!scope){archiveStatus.textContent="Seleccione un proyecto.";return;}
+    if(loadError){archiveStatus.textContent="No se pudieron cargar las notas.";return;}
+    if(!loaded||!archiveReady){archiveStatus.textContent="Cargando cuaderno privado…";return;}
+    const old=archiveWork.value;
+    const allGroups=groupProjectNotes(notes,archiveWorks,archiveCollections);
+    archiveWork.replaceChildren(new Option("Todas las lecturas","all"),...allGroups.map(g=>new Option(g.title,g.id)));
+    archiveWork.value=allGroups.some(g=>g.id===old)?old:"all";
+    const visible=selectProjectNotes(notes,archiveWorks,{query:archiveSearch.value,type:archiveType.value,
+      collection:archiveDetached.checked?"detached":archiveCollection,pinned:archivePinned.checked,workId:archiveWork.value});
+    const groups=groupProjectNotes(visible,archiveWorks,archiveCollections);
+    archiveStatus.textContent=visible.length+" anotaciones · "+groups.length+" fuentes"+(archiveDetached.checked?" · Lecturas retiradas":"");
+    if(!groups.length){archiveList.append(element("p","notes-empty","No hay anotaciones que coincidan. Cree una desde una lectura o cambie los filtros."));return;}
+    for(const g of groups){
+      const section=element("section","notes-archive-group");
+      const head=element("header","notes-archive-source");
+      head.append(element("small","",g.collection),element("h4","",g.title),element("p","",[g.authors,g.year].filter(Boolean).join(" · ")));
+      section.append(head);
+      const grid=element("div","notes-archive-grid");
+      for(const n of g.notes){
+        const card=element("article","notes-card");
+        card.dataset.noteType=n.type;
+        const meta=element("div","notes-card-meta");
+        meta.append(element("span","",labels[n.type]||"Anotación"));
+        if(n.locator?.value)meta.append(element("span","",(locLabels[n.locator.type]||"")+" "+n.locator.value));
+        if(n.pinned)meta.append(element("span","","Destacada"));
+        card.append(meta);
+        if(n.title)card.append(element("h5","",n.title));
+        card.append(element(n.type==="quote"?"blockquote":"p","notes-body notes-archive-preview",n.body));
+        if(n.tags?.length){const tags=element("div","notes-tags");n.tags.forEach(t=>tags.append(element("span","",t)));card.append(tags);}
+        const action=button("Abrir anotación",()=>{
+          const target=g.work||{...n.source,id:g.id};
+          open(target,action,!g.work,n.id);
+        });
+        card.append(action);grid.append(card);
+      }
+      section.append(grid);archiveList.append(section);
+    }
+  }
+  for(const control of [archiveSearch,archiveType,archiveWork,archivePinned,archiveDetached]){
+    control.addEventListener(control===archiveSearch?"input":"change",renderArchive);
   }
   function refreshCounts() {
     for(const btn of workList.querySelectorAll("[data-project-work-notes]")){
       const count=notes.filter(n=>n.source?.workId===btn.dataset.projectWorkNotes).length;
       btn.querySelector("[data-notes-count]").textContent=loaded ? (count ? String(count) : "") : "";
     }
+    renderArchive();
   }
   function render() {
     list.replaceChildren();
@@ -132,7 +193,7 @@ export function createResearchNotebook({dialog, workList}) {
   function allowDiscard() {return !busy && (!dirty || window.confirm("¿Descartar los cambios sin guardar?"));}
   function close() {
     if(!allowDiscard())return;
-    work=null;resetForm();list.replaceChildren();title.textContent="";byline.textContent="";projectLabel.textContent="";message("");
+    work=null;detached=false;resetForm();list.replaceChildren();title.textContent="";byline.textContent="";projectLabel.textContent="";message("");
     dialog.close();if(opener?.isConnected)opener.focus();opener=null;
   }
   function selectProject(uid, projectId, projectTitle) {
@@ -149,13 +210,15 @@ export function createResearchNotebook({dialog, workList}) {
       });
     }catch{loadError=true;render();}
   }
-  function open(target, trigger) {
+  function open(target, trigger, isDetached=false, focusNote="") {
     if(!scope || !target || !allowDiscard())return;
-    work=target;opener=trigger;resetForm();filter.value="all";message("");
+    work=target;opener=trigger;detached=isDetached;resetForm();filter.value="all";message(isDetached?"Lectura retirada: puede editar las notas existentes, pero no crear otras hasta volver a añadir la obra.":"");
     title.textContent=target.title||"Lectura";
     byline.textContent=[(target.authors||[]).map(a=>typeof a==="string"?a:a.name).join("; "),target.year].filter(Boolean).join(" · ");
     projectLabel.textContent=scope.projectTitle||"Proyecto privado";
-    render();if(!dialog.open)dialog.showModal();closeButton.focus();
+    render();if(!dialog.open)dialog.showModal();
+    const selected=notes.find(n=>n.id===focusNote&&n.source?.workId===target.id);
+    if(selected)beginEdit(selected);else closeButton.focus();
   }
   function beginEdit(n) {
     if(!allowDiscard())return;
@@ -166,7 +229,7 @@ export function createResearchNotebook({dialog, workList}) {
     setBibliography(n);
     form.elements.tags.value=(n.tags||[]).join(", ");form.elements.pinned.checked=!!n.pinned;
     form.elements.includeInAtlas.checked=n.includeInAtlas!==false;dirty=false;updateLocator();
-    form.querySelector("[data-notes-form-title]").textContent="Editar anotación";submit.textContent="Guardar cambios";form.elements.body.focus();
+    form.querySelector("[data-notes-form-title]").textContent="Editar anotación";submit.textContent="Guardar cambios";submit.disabled=false;form.elements.body.focus();
   }
   function payload() {
     const f=form.elements;
@@ -175,7 +238,7 @@ export function createResearchNotebook({dialog, workList}) {
   form.addEventListener("input",()=>{dirty=true;updateLocator();});
   form.addEventListener("change",()=>{dirty=true;updateLocator();});
   form.addEventListener("submit",async event=>{
-    event.preventDefault();if(!scope||!work||busy)return;
+    event.preventDefault();if(!scope||!work||busy||(detached&&!editingId))return;
     const token=revision,target=work.id,owner=scope,editing=editingId;
     const input=payload();
     try{normalizeNoteInput(input);}catch{message("Revise el contenido, el localizador de la cita y la longitud de los campos.",true);return;}
@@ -200,5 +263,5 @@ export function createResearchNotebook({dialog, workList}) {
   closeButton.addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
   form.querySelector("[data-notes-reset]").addEventListener("click",()=>{if(allowDiscard()){resetForm();message("");}});
-  return {selectProject,clear,open,refreshCounts};
+  return {selectProject,clear,open,refreshCounts,setArchiveContext};
 }

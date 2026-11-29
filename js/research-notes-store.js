@@ -1,6 +1,6 @@
 // Owner-only repository; imported by the private profile in phase 02.
-import { collection, doc, onSnapshot, query, orderBy, runTransaction, serverTimestamp }
-  from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+import * as firestore from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
+const { collection, doc, onSnapshot, query, orderBy, serverTimestamp } = firestore;
 import { auth, db, firebaseReady } from "./firebase-client.js";
 import { noteScope, noteDocumentId, newResearchNote, editResearchNote } from "./research-notes-model.js";
 
@@ -34,7 +34,7 @@ export async function createResearchNote(uid, projectId, workId, input) {
   const path = scope(uid, projectId);
   const workRef = doc(db, ...path, "works", noteDocumentId(workId));
   const noteRef = doc(collection(db, ...path, "notes"));
-  await runTransaction(db, async tx => {
+  await firestore.runTransaction(db, async tx => {
     requireOwner(uid);
     const project = await tx.get(doc(db, ...path));
     const work = await tx.get(workRef);
@@ -48,7 +48,7 @@ export async function createResearchNote(uid, projectId, workId, input) {
 export async function updateResearchNote(uid, projectId, noteId, input) {
   const path = scope(uid, projectId);
   const noteRef = refFor(path, noteId);
-  await runTransaction(db, async tx => {
+  await firestore.runTransaction(db, async tx => {
     requireOwner(uid);
     const project = await tx.get(doc(db, ...path));
     const existing = await tx.get(noteRef);
@@ -59,7 +59,7 @@ export async function updateResearchNote(uid, projectId, noteId, input) {
 
 export async function deleteResearchNote(uid, projectId, noteId) {
   const path = scope(uid, projectId);
-  await runTransaction(db, async tx => {
+  await firestore.runTransaction(db, async tx => {
     requireOwner(uid);
     const project = await tx.get(doc(db, ...path));
     const noteRef = refFor(path, noteId);

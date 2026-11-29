@@ -106,7 +106,7 @@ export function formatApa(note,{mode="parenthetical",asParaphrase=false}={}){
   let segments=[];
   const add=(v,i=false)=>{if(v)segments.push({text:v,italic:i});};
   const a=referenceAuthors(authors);
-  if(a){add(punct(a)+" ("+year+"). ");} 
+  if(a){add(punct(a)+" ("+year+"). ");}
   const article=kind==="article";
   add(title, !article);
   if(!a)add(". ("+year+"). ");else add(article?". ":"");

@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
-  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v2">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v3">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -283,6 +283,7 @@
             <nav class="project-view-switcher" aria-label="Vista del proyecto">
               <button type="button" data-project-view="works" class="is-active">Lecturas</button>
               <button type="button" data-project-view="authors">Autores</button>
+              <button type="button" data-project-view="notes">Cuaderno de notas</button>
               <button type="button" data-project-view="atlas">Atlas</button>
             </nav>
 
@@ -330,6 +331,19 @@
               ></div>
               <section id="manual-identity-review" class="manual-identity-review" aria-label="Unificación manual de autores" hidden></section>
               <div id="project-author-list" class="project-author-list"></div>
+            </section>
+
+            <section id="project-view-notes" class="project-workspace-view" data-project-view-panel="notes" hidden>
+              <header class="project-view-head"><div><span class="profile-kicker">Φ / CUADERNO PRIVADO</span><h3>Archivo de anotaciones</h3></div><p>Ideas, citas y reflexiones de sus lecturas, con su fuente original. Solo para este proyecto.</p></header>
+              <div class="notes-archive-controls">
+                <label>Buscar en el cuaderno<input type="search" data-notes-search placeholder="Concepto, autor, obra, página…"></label>
+                <label>Tipo<select data-notes-archive-type><option value="all">Todos</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option></select></label>
+                <label>Lectura<select data-notes-archive-work><option value="all">Todas las lecturas</option></select></label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-pinned> Solo destacadas</label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-detached> Solo lecturas retiradas</label>
+              </div>
+              <p data-notes-archive-status role="status" aria-live="polite"></p>
+              <div data-notes-archive-list class="notes-archive-list"></div>
             </section>
 
             <section id="project-view-atlas" class="project-workspace-view" data-project-view-panel="atlas" hidden>
@@ -673,6 +687,6 @@
   </dialog>
 
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261128-notebook-v2"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v3"></script>
 </body>
 </html>

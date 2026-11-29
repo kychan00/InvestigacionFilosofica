@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v2";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v3";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -104,7 +104,7 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
-const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList});
+const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList,archivePanel:document.querySelector("#project-view-notes")});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -134,6 +134,7 @@ let savedAuthors = [];
 let selectedProjectId = "";
 let activeProjectView = "works";
 let activeSubprojectFilter = "all";
+let notebookWorksReady=false;
 let pendingProjectSelectionId = "";
 let subprojects = [];
 let projectWorks = [];
@@ -667,6 +668,7 @@ function setProfileAppearance() {
 }
 
 function stopRealtimeListeners() {
+  notebookWorksReady=false;
   researchNotebook.clear();
   for (const unsubscribe of [
     unsubscribeProjects,
@@ -1248,7 +1250,7 @@ function renderProjectStats() {
 }
 
 function setProjectView(view) {
-  activeProjectView = ["works", "authors", "atlas"].includes(view) ? view : "works";
+  activeProjectView = ["works", "authors", "notes", "atlas"].includes(view) ? view : "works";
   projectViewButtons.forEach(button => {
     const active = button.dataset.projectView === activeProjectView;
     button.classList.toggle("is-active", active);
@@ -1547,6 +1549,7 @@ function renderSelectedProject() {
 function selectProject(id) {
   if (!currentUser || !projectById(id)) return;
 
+  notebookWorksReady=false;
   researchNotebook.selectProject(currentUser.uid,id,projectById(id).title);
   selectedProjectId = id;
   activeSubprojectFilter = "all";
@@ -1591,6 +1594,7 @@ function selectProject(id) {
     selectedProjectId,
     items => {
       projectWorks = items;
+      notebookWorksReady=true;
       renderSubprojects();
       renderProjectWorks();
       renderProjectAuthors();
@@ -2121,6 +2125,7 @@ function closeSavedAuthorView() {
 }
 
 function renderProjectWorks() {
+  researchNotebook.setArchiveContext(projectWorks,subprojects,activeSubprojectFilter,notebookWorksReady);
   if (!selectedProjectId) {
     projectWorkList.innerHTML = "";
     return;

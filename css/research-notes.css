@@ -54,3 +54,20 @@ blockquote.notes-body{border-inline-start:3px solid var(--profile-accent,#0f62fe
 
 .notes-apa{border-top:1px solid var(--theme-line,#ccc);margin-top:12px;padding-top:10px;font-size:.83rem}
 .notes-apa summary{cursor:pointer;font-weight:600}.notes-apa-preview{display:grid;gap:8px;margin-top:8px}.notes-apa select{max-width:100%;margin-top:8px;background:var(--theme-surface,#fff);color:inherit;border:1px solid var(--theme-line,#ccc);padding:7px;border-radius:6px}.notes-apa-warning{color:var(--theme-text-soft,#666);overflow-wrap:anywhere}.notes-apa-preview blockquote{font-style:normal;margin-inline-start:1em;white-space:pre-wrap}
+
+.notes-archive-controls{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:12px;align-items:end;padding:14px;border:1px solid var(--theme-line,#ccc);border-radius:12px}
+.notes-archive-controls label{display:grid;gap:5px;font-size:.83rem;min-width:0}
+.notes-archive-controls input:not([type=checkbox]),.notes-archive-controls select{width:100%;min-width:0;padding:9px;border:1px solid var(--theme-line,#ccc);border-radius:7px;background:var(--theme-surface,#fff);color:inherit;font:inherit}
+.notes-archive-controls .notes-check{display:flex;align-items:center;gap:7px}
+.notes-archive-list{display:grid;gap:20px}
+.notes-archive-group{min-width:0;border-top:1px solid var(--theme-line,#ccc);padding-top:12px}
+.notes-archive-source{overflow-wrap:anywhere;margin-bottom:10px}
+.notes-archive-source h4{font-size:1.1rem;margin:5px 0}
+.notes-archive-source p,.notes-archive-source small,[data-notes-archive-status]{color:var(--theme-text-soft,#666);font-size:.82rem;margin:5px 0}
+.notes-archive-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+.notes-archive-grid .notes-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;background:var(--theme-surface,#fff)}
+.notes-archive-grid h5{font-size:1rem;margin:4px 0}
+.notes-archive-preview{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+.notes-archive-grid button{margin-top:auto;border:1px solid var(--theme-line,#ccc);border-radius:7px;padding:8px 10px;color:inherit;background:transparent;font:inherit;font-size:.8rem;cursor:pointer}
+.notes-archive-grid button:focus-visible{outline:2px solid var(--profile-accent,#0f62fe);outline-offset:2px}
+@media(max-width:700px){.notes-archive-controls{grid-template-columns:1fr}.notes-archive-controls input:not([type=checkbox]),.notes-archive-controls select{font-size:16px}.notes-archive-grid button{min-height:44px}}
