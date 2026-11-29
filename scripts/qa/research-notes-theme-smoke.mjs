@@ -212,8 +212,25 @@ try {
         await page.locator("[data-notes-archive-list] .notes-card").waitFor();
         await page.locator('[data-notes-layout="board"]').click();
         await page.locator(".board-note").waitFor();
-        const board=await page.locator("[data-board-viewport]").boundingBox();
+        const boardViewport=page.locator("[data-board-viewport]");
+        const board=await boardViewport.boundingBox();
         assert.ok(board.x>=-1&&board.x+board.width<=width+1,JSON.stringify({width,shell,mode,board}));
+        const before=await boardViewport.evaluate(el=>({
+          client:el.clientWidth,scroll:el.scrollWidth,
+          panel:el.closest("#project-view-notes").getBoundingClientRect().toJSON(),
+          documentWidth:document.documentElement.scrollWidth
+        }));
+        assert.ok(before.panel.left>=-1&&before.panel.right<=width+1,JSON.stringify({width,shell,mode,before}));
+        if(width===320)assert.ok(before.scroll>before.client,JSON.stringify({width,shell,mode,before}));
+        await page.locator("[data-board-plus]").click();
+        const after=await boardViewport.evaluate(el=>({
+          client:el.clientWidth,scroll:el.scrollWidth,
+          documentWidth:document.documentElement.scrollWidth
+        }));
+        assert.ok(Math.abs(after.client-before.client)<=1,JSON.stringify({width,shell,mode,before,after}));
+        assert.ok(after.documentWidth<=before.documentWidth+1,JSON.stringify({width,shell,mode,before,after}));
+        if(width===320)assert.ok(after.scroll>before.scroll,JSON.stringify({width,shell,mode,before,after}));
+        await page.locator("[data-board-reset]").click();
         if(width===1440)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-board.png",animations:"disabled"});
         await page.locator('[data-notes-layout="archive"]').click();
         await page.locator('[data-project-view="atlas"]').click();

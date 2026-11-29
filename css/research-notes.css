@@ -302,6 +302,12 @@ html[data-theme="dark"] .profile-page[data-profile-shell="observatory"] :is(.res
 .profile-page .notes-card[data-note-type]{border-inline-start:3px solid var(--note-kind,var(--note-accent));background:var(--note-paper)}
 .profile-page :is(.notes-card-meta,.board-note-head){color:var(--note-kind,var(--note-muted))}
 .profile-page :is(blockquote.notes-body,blockquote.board-note-body){border-inline-start-color:var(--note-kind,var(--note-accent))}
+/* The board world is intentionally larger than its viewport. Keep its intrinsic
+   width out of the project grid's track sizing without clipping page controls. */
+.profile-page #project-detail{min-width:0;grid-template-columns:minmax(0,1fr)}
+.profile-page :is(#project-view-notes,#project-view-atlas,.research-notes-board,.note-atlas-panel){min-width:0;max-width:100%;box-sizing:border-box}
+.profile-page :is(.board-viewport,.note-atlas-graph){width:100%;min-width:0;max-width:100%;box-sizing:border-box;contain:inline-size}
+.profile-page .board-toolbar>div{min-width:0;max-width:100%}
 .profile-page .board-viewport{background:var(--note-map)}
 .profile-page .board-world{background-image:var(--note-pattern);background-size:var(--note-pattern-size)}
 .profile-page .board-note{border-top-color:var(--note-kind,var(--note-accent));border-radius:var(--note-radius);background:var(--note-paper);color:var(--note-ink)}
