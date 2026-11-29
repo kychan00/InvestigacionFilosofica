@@ -117,7 +117,7 @@ export function onSnapshot(ref, callback) {
   const row=(id,data)=>({id,data:()=>data});
   let docs=[];
   if(kind==="projects")docs=[row("theme-project",{title:"Proyecto de prueba",status:"active",keywords:[]})];
-  if(kind==="works")docs=[row("work-theme",{title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],type:"journal-article",year:2026,journal:"Revista de prueba",tags:[]})];
+  if(kind==="works"||kind==="library")docs=[row("work-theme",{title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],type:"journal-article",year:2026,journal:"Revista de prueba",tags:[]})];
   if(kind==="workBibliographies")docs=[row("work-theme",{edition:{year:2025,label:"Edición privada de prueba"},bibliography:{kind:"article",authors:"García, A.",title:"Título bibliográfico privado",journal:"Revista de prueba",volume:"7",issue:"2",pages:"10–60"}})];
   if(kind==="notes")docs=[row("note-theme",{schemaVersion:1,type:"quote",title:"Cita de prueba",body:"Texto de prueba.\\nSegunda línea.",locator:{type:"page",value:"45"},source:{workId:"work-theme",title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],year:2026,type:"journal-article",journal:"Revista de prueba"},bibliography:{authors:"García, A."},tags:["estética"],includeInAtlas:true})];
   // The browser fixture deliberately simulates a durable server across reloads.
@@ -238,9 +238,37 @@ try {
         assert.ok(measured.left>=-1&&measured.right<=width+1,JSON.stringify({width,shell,mode,measured}));
         assert.ok(measured.scroll<=measured.client+2,JSON.stringify({width,shell,mode,measured}));
         assert.notEqual(measured.bg,measured.fg);
+        const ornament=await page.locator("#research-notes-dialog .notes-header").evaluate(h=>{
+          const band=h.querySelector(".notes-ornamental-band"),close=h.querySelector("[data-notes-close]"),svg=h.querySelector(".notes-frontispiece");
+          return {band:band.getBoundingClientRect().width,cornerCount:h.querySelectorAll(".notes-corner").length,pointer:getComputedStyle(band).pointerEvents,close:close.getBoundingClientRect().width,medallion:getComputedStyle(svg).display};
+        });
+        assert.ok(ornament.band>0&&ornament.cornerCount===2&&ornament.pointer==="none"&&ornament.close>=44,JSON.stringify({width,shell,mode,ornament}));
+        if(width>=390)assert.notEqual(ornament.medallion,"none");
+        if(width===320||width===390){
+          const details=page.locator("#research-notes-dialog form > details.notes-edition");
+          for(const d of await details.all())await d.locator("summary").click();
+          const expanded=await page.locator("#research-notes-dialog").evaluate(d=>({scroll:d.scrollWidth,client:d.clientWidth}));
+          assert.ok(expanded.scroll<=expanded.client+2,JSON.stringify({width,shell,mode,expanded}));
+          for(const d of await details.all())await d.locator("summary").click();
+        }
         snapshots.push({shell,mode,bg:measured.bg,fg:measured.fg});
-        if(width===390)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-modal.png",animations:"disabled"});
+        if(width===390||width===1440){await page.locator("#research-notes-dialog").evaluate(d=>d.scrollTop=0);await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-"+width+"-baroque-modal.png",animations:"disabled"});}
         await page.locator("[data-notes-close]").click();
+        // Both modal shells use the same palette; verify every combination.
+        await page.locator('[data-profile-nav="biblioteca"]').click();
+        await page.locator('[data-library-bibliography="work-theme"]').click();
+        const sheet=page.locator("#work-bibliography-dialog");
+        await sheet.waitFor();
+        assert.equal(await sheet.locator('[name="editionYear"]').inputValue(),"2025");
+        const bm=await sheet.evaluate(d=>{const r=d.getBoundingClientRect(),s=getComputedStyle(d);return {left:r.left,right:r.right,scroll:d.scrollWidth,client:d.clientWidth,bg:s.backgroundColor,fg:s.color};});
+        assert.ok(bm.left>=-1&&bm.right<=width+1&&bm.scroll<=bm.client+2,JSON.stringify({width,shell,mode,bm}));
+        assert.equal(bm.bg,measured.bg);assert.equal(bm.fg,measured.fg);
+        assert.equal(await sheet.locator(".notes-header .notes-corner").count(),2);
+        assert.ok(await sheet.locator(".notes-header .notes-ornamental-band").isVisible());
+        if(width===390||width===1440)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-"+width+"-bibliography.png",animations:"disabled"});
+        await sheet.locator("[data-bibliography-close]").click();
+        await page.locator('[data-profile-nav="proyectos"]').click();
+        await page.locator('[data-project-open="theme-project"]').click();
         await page.locator('[data-project-view="notes"]').click();
         await page.locator("[data-notes-archive-list] .notes-card").waitFor();
         if(width===320&&shell==="default"&&mode==="light"){

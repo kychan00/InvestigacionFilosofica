@@ -216,7 +216,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
         const card=element("article","notes-card");
         card.dataset.noteType=n.type;
         const meta=element("div","notes-card-meta");
-        meta.append(element("span","",labels[n.type]||"Anotación"));
+        meta.append(element("span","notes-kind-label",labels[n.type]||"Anotación"));
         if(n.locator?.value)meta.append(element("span","",(locLabels[n.locator.type]||"")+" "+n.locator.value));
         if(n.pinned)meta.append(element("span","","Destacada"));
         card.append(meta);
@@ -254,7 +254,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
       const article=element("article","notes-card");
       article.dataset.noteType=n.type;
       const meta=element("div","notes-card-meta");
-      meta.append(element("span","",labels[n.type]||"Anotación"));
+      meta.append(element("span","notes-kind-label",labels[n.type]||"Anotación"));
       if(n.pinned) meta.append(element("span","","Destacada"));
       if(n.locator?.value) meta.append(element("span","", (locLabels[n.locator.type]||"") +" "+n.locator.value));
       article.append(meta);

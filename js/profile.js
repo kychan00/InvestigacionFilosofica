@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-bibliography-v1";
+import { createResearchNotebook } from "./research-notes.js?v=20261129-editorial-modals-v1";
 import {workBibliographicDefaults,manualBibliography,readBibliographyFields,writeBibliographyFields} from "./research-work-bibliography.js";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
