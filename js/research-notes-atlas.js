@@ -11,7 +11,8 @@ export function createNotesAtlas({panel,onOpen,onLinks=()=>{}}){
  const from=form.elements.fromId,to=form.elements.toId;
  let owner=null,unsub=null,revision=0,active=false,loaded=false,failed=false,busy=false,notes=[],links=[];
  function say(s){status.textContent=s;}
- function lock(v){busy=v;for(const field of form.elements)field.disabled=v;}
+ function disableFields(v){for(const field of form.elements)field.disabled=v;}
+ function lock(v){busy=v;disableFields(v);}
  function clear(){
   if(unsub)unsub();unsub=null;revision++;active=false;owner=null;loaded=false;failed=false;notes=[];links=[];lock(false);
   form.reset();from.replaceChildren();to.replaceChildren();graph.replaceChildren();list.replaceChildren();say("");onLinks([]);
@@ -35,10 +36,10 @@ export function createNotesAtlas({panel,onOpen,onLinks=()=>{}}){
  function render(){
   if(!active)return;
   graph.replaceChildren();list.replaceChildren();
-  if(!loaded){say(failed?"No se pudieron cargar relaciones privadas. Vuelva a abrir el proyecto.":"Cargando relaciones privadas…");lock(true);return;}
+  if(!loaded){say(failed?"No se pudieron cargar relaciones privadas. Vuelva a abrir el proyecto.":"Cargando relaciones privadas…");disableFields(true);return;}
   const data=buildNoteAtlas(notes,links,{suggestions:suggest.checked});
   options(from,data.notes);options(to,data.notes);
-  lock(busy||data.notes.length<2);
+  disableFields(busy||data.notes.length<2);
   say(data.notes.length+" de "+data.total+" notas · "+data.manual.length+" relaciones manuales · "+data.suggested.length+" afinidades sugeridas"+(data.total>data.notes.length?" · límite visual de 90; filtre por colección":""));
   if(!data.notes.length){graph.append(el("p","notes-empty","No hay notas incluidas en este Atlas. Active «Incluir en el Atlas» desde una anotación."));return;}
   const svg=svgEl("svg",{viewBox:"0 0 940 100",role:"img","aria-label":"Constelación de notas y fuentes; utilice el listado para abrir anotaciones."});
@@ -88,9 +89,10 @@ export function createNotesAtlas({panel,onOpen,onLinks=()=>{}}){
  async function remove(l){
   if(!owner||busy||!window.confirm("¿Eliminar esta relación? Las notas se conservan."))return;
   const token=revision,s=owner;lock(true);
-  try{await deleteResearchLink(s.uid,s.projectId,l.fromId,l.toId);if(token===revision)say("Relación eliminada.");}
-  catch{if(token===revision)say("No se pudo eliminar la relación.");}
-  finally{if(token===revision){lock(false);render();}}
+  let feedback="";
+  try{await deleteResearchLink(s.uid,s.projectId,l.fromId,l.toId);feedback="Relación eliminada.";}
+  catch{feedback="No se pudo eliminar la relación.";}
+  finally{if(token===revision){lock(false);render();say(feedback);}}
  }
  form.addEventListener("submit",async e=>{
   e.preventDefault();if(!owner||busy||!loaded)return;
