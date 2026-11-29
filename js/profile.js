@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v5";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v6";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -1444,6 +1444,8 @@ function renderProjects() {
   renderProjectSelectors();
 
   if (!projects.length) {
+    researchNotebook.clear();
+    notebookWorksReady=false;
     projectGrid.innerHTML = `
       <div class="profile-empty">
         Todavía no hay proyectos. Cree el primero y convierta una búsqueda en un espacio de trabajo propio.

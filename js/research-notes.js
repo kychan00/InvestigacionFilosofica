@@ -119,6 +119,7 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   function resetForm() {
     form.reset();editingId="";dirty=false;updateLocator();setBibliography(null);
     form.querySelector("[data-notes-form-title]").textContent="Nueva anotación";
+    form.querySelectorAll("details").forEach(d=>d.open=false);
     submit.textContent="Guardar nota";submit.disabled=detached;
   }
   function clear() {
