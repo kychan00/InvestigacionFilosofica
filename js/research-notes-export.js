@@ -5,7 +5,7 @@ import { groupProjectNotes } from "./research-notes-archive.js";
 const labels={reflection:"Nota personal",idea:"Idea clave",quote:"Cita textual",contradiction:"Contradicción",question:"Pregunta",connection:"Conexión"};
 const str=v=>String(v??"");
 const line=v=>str(v).replace(/[\r\n]+/g," ");
-const loc=n=>n.locator?.value?({page:"p./pp.",paragraph:"párr.",section:"sección",other:"localizador"}[n.locator.type]||"")+" "+n.locator.value:"";
+const loc=n=>n.locator?.value?({page:/[-–—,]/.test(n.locator.value)?"pp.":"p.",paragraph:"párr.",section:"sección",other:"localizador"}[n.locator.type]||"")+" "+n.locator.value:"";
 const edition=n=>[n.edition?.label,n.edition?.year,n.edition?.originalYear?"Original: "+n.edition.originalYear:"",n.edition?.translator,n.edition?.publisher,n.edition?.url].filter(Boolean).join(" · ");
 const md=v=>line(v).replace(/[\\\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g,"\\$&");
 function literal(v){
@@ -27,6 +27,7 @@ export function notebookMarkdown(context){
     out.push("### "+md(r.kind+" · "+(r.title||"Sin título")),"");
     if(r.locator)out.push("Localizador: "+md(r.locator),"");
     if(r.edition)out.push("Edición consultada: "+md(r.edition),"");
+    if(r.doi||r.url)out.push("Identificador de origen: "+md([r.doi,r.url].filter(Boolean).join(" · ")),"");
     if(r.tags)out.push("Etiquetas: "+md(r.tags),"");
     out.push(literal(r.body),"");
     if(r.citation)out.push("Cita APA:","",literal(r.citation),"");
@@ -80,11 +81,11 @@ export function notebookXlsx(context){
   if(rows.length>=1048576)throw new Error("excel-too-many-rows");
   const table=[columns.map(c=>c[1]),...rows.map(r=>columns.map(c=>r[c[0]]))];
   const last="Z"+table.length;
-  const sheet=declaration+'<worksheet xmlns="'+main+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="26" width="22" customWidth="1"/><col min="8" max="8" width="70" customWidth="1"/></cols><sheetData>'+table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>cell(v,j,i+1)).join("")+"</row>").join("")+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>';
+  const sheet=declaration+'<worksheet xmlns="'+main+'"><dimension ref="A1:'+last+'"/><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="7" width="22" customWidth="1"/><col min="8" max="8" width="70" customWidth="1"/><col min="9" max="26" width="22" customWidth="1"/></cols><sheetData>'+table.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>cell(v,j,i+1)).join("")+"</row>").join("")+'</sheetData><autoFilter ref="A1:'+last+'"/></worksheet>';
   return zip({
     "[Content_Types].xml":declaration+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     "_rels/.rels":declaration+'<Relationships xmlns="'+relationships+'"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
-    "xl/workbook.xml":declaration+'<workbook xmlns="'+main+'" xmlns:r="'+office+'"><sheets><sheet name="Anotaciones" sheetId="1" r:id="rId1"/></sheets></workbook>',
+    "xl/workbook.xml":declaration+'<workbook xmlns="'+main+'" xmlns:r="'+office+'"><bookViews><workbookView/></bookViews><sheets><sheet name="Anotaciones" sheetId="1" r:id="rId1"/></sheets></workbook>',
     "xl/_rels/workbook.xml.rels":declaration+'<Relationships xmlns="'+relationships+'"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
     "xl/worksheets/sheet1.xml":sheet
   });
