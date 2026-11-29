@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v1">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -634,7 +635,43 @@
     </div>
   </dialog>
 
+  <dialog id="research-notes-dialog" class="research-notes-dialog" aria-labelledby="research-notes-title">
+    <header class="notes-header">
+      <div><span class="profile-kicker">Φ / CUADERNO PRIVADO</span>
+        <h2 id="research-notes-title" data-notes-work-title></h2>
+        <p data-notes-byline></p><small data-notes-project></small></div>
+      <button type="button" data-notes-close aria-label="Cerrar cuaderno">Cerrar</button>
+    </header>
+    <div class="notes-layout">
+      <section aria-label="Anotaciones guardadas" class="notes-archive">
+        <label class="notes-filter">Anotaciones <select data-notes-filter aria-label="Filtrar anotaciones">
+          <option value="all">Todas</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option>
+        </select></label>
+        <div data-notes-list class="notes-list"></div>
+      </section>
+      <form class="notes-editor">
+        <h3 data-notes-form-title>Nueva anotación</h3>
+        <label>Tipo<select name="type"><option value="reflection">Nota personal</option><option value="idea">Idea clave</option><option value="quote">Cita textual</option><option value="contradiction">Contradicción</option><option value="question">Pregunta</option><option value="connection">Conexión</option></select></label>
+        <label>Título (opcional)<input name="noteTitle" maxlength="240"></label>
+        <label>Contenido<textarea name="body" required maxlength="24000" rows="6" placeholder="Escriba su reflexión o transcriba el fragmento exacto."></textarea></label>
+        <div class="notes-fields"><label>Localizador<select name="locatorType"><option value="page">Página(s)</option><option value="paragraph">Párrafo(s)</option><option value="section">Sección</option><option value="other">Otro</option></select></label><label>Ubicación<input name="locatorValue" maxlength="120" placeholder="45–46"></label></div>
+        <details class="notes-edition"><summary>Edición consultada (opcional)</summary>
+          <label>Edición<input name="editionLabel" maxlength="240"></label>
+          <div class="notes-fields"><label>Año de edición<input name="editionYear" type="number" min="1" max="9999"></label><label>Año original<input name="originalYear" type="number" min="1" max="9999"></label></div>
+          <label>Traductor/a<input name="translator" maxlength="500"></label>
+          <label>Editorial<input name="publisher" maxlength="500"></label>
+          <label>URL<input name="editionUrl" type="url" maxlength="2000"></label>
+        </details>
+        <label>Etiquetas (separadas por comas)<input name="tags" maxlength="2500"></label>
+        <label class="notes-check"><input type="checkbox" name="pinned"> Destacar anotación</label>
+        <label class="notes-check"><input type="checkbox" name="includeInAtlas" checked> Incluir en el futuro Atlas privado</label>
+        <div class="notes-form-actions"><button type="button" data-notes-reset>Limpiar</button><button type="submit" class="notes-primary">Guardar nota</button></div>
+      </form>
+    </div>
+    <footer class="notes-footer"><span>Privado · Solo su cuenta</span><span data-notes-status role="status" aria-live="polite"></span></footer>
+  </dialog>
+
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261127-saved-record-v1"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v1"></script>
 </body>
 </html>

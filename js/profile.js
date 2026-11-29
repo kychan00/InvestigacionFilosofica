@@ -4,6 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v1";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -103,6 +104,7 @@ const subprojectSubmit = document.querySelector("[data-subproject-submit]");
 const atlasCanvas = document.querySelector("#project-atlas");
 const atlasNote = document.querySelector("#project-atlas-note");
 const projectWorkList = document.querySelector("#project-work-list");
+const researchNotebook = createResearchNotebook({dialog:document.querySelector("#research-notes-dialog"),workList:projectWorkList});
 const projectAuthorList = document.querySelector("#project-author-list");
 const projectIdentityReview = document.querySelector("#project-identity-review");
 const manualIdentityReview = document.querySelector("#manual-identity-review");
@@ -665,6 +667,7 @@ function setProfileAppearance() {
 }
 
 function stopRealtimeListeners() {
+  researchNotebook.clear();
   for (const unsubscribe of [
     unsubscribeProjects,
     unsubscribeLibrary,
@@ -1490,6 +1493,7 @@ function renderProjects() {
     selectedProjectId &&
     !projects.some(project => project.id === selectedProjectId)
   ) {
+    researchNotebook.clear();
     selectedProjectId = "";
     projectDetail.hidden = true;
   } else if (selectedProjectId) {
@@ -1543,6 +1547,7 @@ function renderSelectedProject() {
 function selectProject(id) {
   if (!currentUser || !projectById(id)) return;
 
+  researchNotebook.selectProject(currentUser.uid,id,projectById(id).title);
   selectedProjectId = id;
   activeSubprojectFilter = "all";
   activeProjectView = "works";
@@ -2177,7 +2182,7 @@ function renderProjectWorks() {
         <div class="project-work-tags">
           ${tags.map(tag => `<span>${escapeHtml(tag)}</span>`).join("")}
         </div>
-        <div class="project-work-actions">
+        <button type="button" class="project-work-notes-button" data-project-work-notes="${escapeHtml(work.id)}">\n          <span>Notas sobre ${work.type === "journal-article" || work.type === "article" ? "el artículo" : "la obra"}</span><span data-notes-count></span>\n        </button>\n        <div class="project-work-actions">
           <select
             data-project-work-subproject="${escapeHtml(work.id)}"
             aria-label="Colección de esta obra"
@@ -2197,6 +2202,7 @@ function renderProjectWorks() {
     `;
   }).join("");
 
+  researchNotebook.refreshCounts();
   renderProjectAuthors();
   renderProjectStats();
 }
@@ -3023,7 +3029,7 @@ document.querySelector("[data-project-delete]")
     if (!project) return;
 
     const confirmed = confirm(
-      `¿Eliminar "${project.title}" y sus subproyectos/obras asociadas? La biblioteca personal no se elimina.`
+      `¿Eliminar "${project.title}" y sus subproyectos, obras asociadas y todas sus notas privadas? Esta eliminación es irreversible. La biblioteca personal no se elimina.`
     );
     if (!confirmed) return;
 
@@ -3376,6 +3382,12 @@ projectWorkList.addEventListener("change", async event => {
 });
 
 projectWorkList.addEventListener("click", async event => {
+  const note = event.target.closest("[data-project-work-notes]");
+  if (note && currentUser && selectedProjectId) {
+    const work = projectWorks.find(item=>item.id===note.dataset.projectWorkNotes);
+    if(work) researchNotebook.open(work,note);
+    return;
+  }
   const style = event.target.closest("[data-project-work-style]");
   const remove = event.target.closest("[data-project-work-remove]");
 

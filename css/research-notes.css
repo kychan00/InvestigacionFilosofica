@@ -1,0 +1,53 @@
+/* Scoped notebook: no changes to public catalog or card layout system. */
+.research-notes-dialog {
+  color:var(--theme-text,#161616);background:var(--theme-surface,#fff);
+  border:1px solid var(--theme-line,#d7d7d7);border-radius:var(--profile-radius-lg,20px);
+  width:min(960px,calc(100% - 32px));max-width:calc(100% - 32px);max-height:calc(100dvh - 32px);
+  padding:0;overflow:auto;box-sizing:border-box;margin:auto;
+}
+.research-notes-dialog::backdrop{background:rgba(14,18,25,.55)}
+.research-notes-dialog *{box-sizing:border-box;min-width:0}
+.notes-header,.notes-footer{padding:18px 22px;display:flex;gap:16px;align-items:flex-start;justify-content:space-between}
+.notes-header{border-bottom:1px solid var(--theme-line,#d7d7d7)}
+.notes-header h2{font-size:clamp(1.15rem,3vw,1.65rem);margin:6px 0;overflow-wrap:anywhere}
+.notes-header p,.notes-header small,.notes-footer,.notes-source{color:var(--theme-text-soft,#666);overflow-wrap:anywhere}
+.notes-header p{margin:4px 0}
+.notes-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;padding:20px 22px}
+.notes-archive,.notes-editor,.notes-list{display:grid;align-content:start;gap:12px}
+.notes-editor{border-left:1px solid var(--theme-line,#d7d7d7);padding-left:20px}
+.notes-editor h3{margin:0;font-size:1rem}
+.notes-editor label,.notes-filter{display:grid;gap:5px;font-size:.86rem}
+.notes-editor input:not([type=checkbox]),.notes-editor select,.notes-editor textarea,.notes-filter select{width:100%;font:inherit;color:inherit;background:var(--theme-surface,#fff);border:1px solid var(--theme-line,#aaa);border-radius:7px;padding:9px}
+.notes-editor textarea{resize:vertical;min-height:110px;white-space:pre-wrap}
+.notes-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.notes-editor .notes-check{display:flex;align-items:center;gap:8px}
+.notes-edition{border:1px solid var(--theme-line,#ccc);padding:10px;border-radius:7px}
+.notes-edition summary{cursor:pointer;font-size:.85rem}
+.notes-edition[open] label,.notes-edition[open] .notes-fields{margin-top:8px}
+.notes-card{border:1px solid var(--theme-line,#ccc);border-radius:12px;padding:13px;overflow-wrap:anywhere}
+.notes-card h3{margin:8px 0;font-size:1rem}
+.notes-card-meta,.notes-card-actions,.notes-tags,.notes-form-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.notes-card-meta{font-size:.72rem;color:var(--theme-text-soft,#666);text-transform:uppercase;letter-spacing:.04em}
+.notes-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;margin:10px 0}
+blockquote.notes-body{border-inline-start:3px solid var(--profile-accent,#0f62fe);padding:5px 12px;font-family:Georgia,serif;font-style:italic}
+.notes-tags span{border:1px solid var(--theme-line,#ccc);border-radius:12px;padding:3px 8px;font-size:.73rem}
+.notes-card-actions{margin-top:12px}
+.notes-form-actions{justify-content:flex-end}
+.research-notes-dialog button,.project-work-notes-button{font:inherit;cursor:pointer;color:inherit;border:1px solid var(--theme-line,#ccc);border-radius:7px;padding:8px 10px;background:var(--theme-surface,#fff);font-size:.82rem}
+.research-notes-dialog button:focus-visible,.project-work-notes-button:focus-visible{outline:2px solid var(--profile-accent,#0f62fe);outline-offset:2px}
+.research-notes-dialog .notes-primary{background:var(--profile-accent,#0f62fe);color:var(--profile-accent-contrast,#fff);border-color:transparent}
+.research-notes-dialog button:disabled{opacity:.55;cursor:not-allowed}
+.notes-footer{border-top:1px solid var(--theme-line,#ccc);font-size:.78rem;flex-wrap:wrap}
+.notes-footer [data-error=true]{color:var(--theme-text,#161616);font-weight:600}
+.notes-empty{color:var(--theme-text-soft,#666);font-size:.9rem;padding:12px}
+.project-work-notes-button{display:flex;align-items:center;gap:8px;max-width:100%;margin:10px 0;min-height:38px;text-align:start}
+.project-work-notes-button [data-notes-count]:not(:empty){background:color-mix(in srgb,var(--profile-accent,#0f62fe) 12%,transparent);border-radius:12px;padding:2px 7px}
+@media(max-width:700px){
+ .research-notes-dialog{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100dvh - 16px);border-radius:12px}
+ .notes-layout{grid-template-columns:minmax(0,1fr);padding:14px;gap:18px}
+ .notes-editor{border-left:0;border-top:1px solid var(--theme-line,#ccc);padding:16px 0 0}
+ .notes-header,.notes-footer{padding:14px;gap:8px}
+ .notes-editor input,.notes-editor select,.notes-editor textarea{font-size:16px!important}
+ .research-notes-dialog button,.project-work-notes-button{min-height:44px}
+}
+@media(max-width:360px){.notes-fields{grid-template-columns:1fr}}
