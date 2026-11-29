@@ -1,5 +1,5 @@
 import { CARD_WIDTH,CARD_HEIGHT,boardPosition,boardZoom,zoomAnchor,layoutBoard,boardExtent } from "./research-notes-board-model.js";
-import { subscribeResearchBoard,saveResearchBoardPosition } from "./research-notes-store.js";
+import { subscribeResearchBoard,saveResearchBoardPosition } from "./research-notes-store.js?v=20261128-notebook-v9-audit";
 const labels={reflection:"Nota personal",idea:"Idea clave",quote:"Cita textual",contradiction:"Contradicción",question:"Pregunta",connection:"Conexión"};
 function el(tag,cls,content){const node=document.createElement(tag);node.className=cls||"";if(content!=null)node.textContent=content;return node;}
 export function createNotesBoard({panel,onOpen}){

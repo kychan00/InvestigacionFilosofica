@@ -4,7 +4,7 @@ import {
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
 
-import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v8-export";
+import { createResearchNotebook } from "./research-notes.js?v=20261128-notebook-v9-audit";
 import { savedWorkRecordUrl } from "./record-deeplink.js?v=20261127-saved-record-v1";
 
 import {
@@ -41,7 +41,7 @@ import {
   updateSubproject,
   updateUserProfileDocument,
   updateUserProfileShell
-} from "./user-data.js?v=20261128-notebook-v2";
+} from "./user-data.js?v=20261128-notebook-v9-audit";
 
 import {
   clearVerifiedAuthHint,
@@ -1475,7 +1475,7 @@ function renderProjects() {
       >
         <div>
           <div class="project-card-top">
-            <span>${escapeHtml(project.status || "active")}</span>
+            <span>${escapeHtml(project.deleting===true?"Eliminación pendiente":project.status || "active")}</span>
             <span>${escapeHtml(project.area || "Investigación")}</span>
           </div>
           <h3>${escapeHtml(project.title || "Proyecto sin título")}</h3>
@@ -1502,6 +1502,9 @@ function renderProjects() {
     researchNotebook.clear();
     selectedProjectId = "";
     projectDetail.hidden = true;
+  } else if (selectedProjectId && projectById(selectedProjectId)?.deleting===true) {
+    researchNotebook.clear();notebookWorksReady=false;selectedProjectId="";projectDetail.hidden=true;
+    history.replaceState(null,"","#proyectos");
   } else if (selectedProjectId) {
     renderSelectedProject();
   }
@@ -1553,8 +1556,15 @@ function renderSelectedProject() {
 function selectProject(id) {
   if (!currentUser || !projectById(id)) return;
 
+  const ownerUid=currentUser.uid;
+  if(projectById(id).deleting===true){
+    if(confirm("Este proyecto tiene una eliminación pendiente. ¿Reintentar el borrado irreversible?")){
+      void deleteProject(ownerUid,id).catch(()=>{if(currentUser?.uid===ownerUid)alert("No se pudo completar el borrado. Reintente desde la tarjeta.");});
+    }
+    return;
+  }
   notebookWorksReady=false;
-  researchNotebook.selectProject(currentUser.uid,id,projectById(id).title);
+  researchNotebook.selectProject(ownerUid,id,projectById(id).title);
   selectedProjectId = id;
   activeSubprojectFilter = "all";
   activeProjectView = "works";
@@ -1585,6 +1595,7 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       subprojects = items;
       renderSubprojects();
       renderProjectWorks();
@@ -1597,6 +1608,7 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       projectWorks = items;
       notebookWorksReady=true;
       renderSubprojects();
@@ -1610,6 +1622,7 @@ function selectProject(id) {
     currentUser.uid,
     selectedProjectId,
     items => {
+      if(currentUser?.uid!==ownerUid||selectedProjectId!==id)return;
       projectAuthors = items;
       projectAuthorIndex.set(selectedProjectId, items);
       renderSubprojects();
@@ -3045,10 +3058,17 @@ document.querySelector("[data-project-delete]")
     );
     if (!confirmed) return;
 
-    const id = selectedProjectId;
+    const id = selectedProjectId, uid = currentUser.uid;
+    researchNotebook.clear();notebookWorksReady=false;
+    for (const unsubscribe of [unsubscribeSubprojects,unsubscribeProjectWorks,unsubscribeProjectAuthors]) {
+      if (typeof unsubscribe === "function") unsubscribe();
+    }
+    unsubscribeSubprojects=unsubscribeProjectWorks=unsubscribeProjectAuthors=null;
     selectedProjectId = "";
     projectDetail.hidden = true;
-    await deleteProject(currentUser.uid, id);
+    history.replaceState(null,"","#proyectos");
+    try{await deleteProject(uid,id);}
+    catch{if(currentUser?.uid===uid)alert("No se completó la eliminación. Seleccione el proyecto y reintente.");}
   });
 
 subprojectForm.addEventListener("submit", async event => {

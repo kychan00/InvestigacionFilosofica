@@ -1,5 +1,5 @@
 import {buildNoteAtlas,RELATION_TYPES} from "./research-notes-atlas-model.js";
-import {subscribeResearchLinks,saveResearchLink,deleteResearchLink} from "./research-notes-store.js";
+import {subscribeResearchLinks,saveResearchLink,deleteResearchLink} from "./research-notes-store.js?v=20261128-notebook-v9-audit";
 const NS="http://www.w3.org/2000/svg";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);n.className=cls||"";if(text!=null)n.textContent=text;return n;};
 const svgEl=(tag,attrs,text)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));if(text!=null)n.textContent=text;return n;};

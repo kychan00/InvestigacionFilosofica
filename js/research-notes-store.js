@@ -16,6 +16,9 @@ function scope(uid, projectId) {
   requireOwner(uid);
   return noteScope(uid, projectId);
 }
+function activeProject(snapshot) {
+  return snapshot.exists() && snapshot.data().deleting !== true;
+}
 function refFor(path, noteId) {
   return doc(db, ...path, "notes", noteDocumentId(noteId));
 }
@@ -40,7 +43,7 @@ export async function createResearchNote(uid, projectId, workId, input) {
     requireOwner(uid);
     const project = await tx.get(doc(db, ...path));
     const work = await tx.get(workRef);
-    if (!project.exists() || !work.exists()) throw new Error("missing-project-or-work");
+    if (!activeProject(project) || !work.exists()) throw new Error("missing-project-or-work");
     const data = newResearchNote({...work.data(), id:work.id}, input);
     tx.set(noteRef, {...data, createdAt:serverTimestamp(), updatedAt:serverTimestamp()});
   });
@@ -54,7 +57,7 @@ export async function updateResearchNote(uid, projectId, noteId, input) {
     requireOwner(uid);
     const project = await tx.get(doc(db, ...path));
     const existing = await tx.get(noteRef);
-    if (!project.exists() || !existing.exists()) throw new Error("missing-project-or-note");
+    if (!activeProject(project) || !existing.exists()) throw new Error("missing-project-or-note");
     tx.update(noteRef, {...editResearchNote(existing.data(), input), updatedAt:serverTimestamp()});
   });
 }
@@ -66,7 +69,7 @@ export async function deleteResearchNote(uid, projectId, noteId) {
     const project = await tx.get(doc(db, ...path));
     const noteRef = refFor(path, noteId);
     const note = await tx.get(noteRef);
-    if (!project.exists() || !note.exists()) throw new Error("missing-project-or-note");
+    if (!activeProject(project) || !note.exists()) throw new Error("missing-project-or-note");
     const links=await Promise.all(linkIds(note.data()).map(id=>tx.get(doc(db,...path,"noteLinks",id))));
     const neighbors=new Map();
     for(const l of links){
@@ -104,7 +107,7 @@ export async function saveResearchBoardPosition(uid,projectId,noteId,value){
     requireOwner(uid);
     const project=await tx.get(doc(db,...path));
     const note=await tx.get(refFor(path,id));
-    if(!project.exists()||!note.exists())throw new Error("missing-project-or-note");
+    if(!activeProject(project)||!note.exists())throw new Error("missing-project-or-note");
     tx.set(doc(db,...path,"noteBoards",id),{...position,updatedAt:serverTimestamp()});
   });
 }
@@ -126,7 +129,7 @@ export async function saveResearchLink(uid,projectId,input){
     requireOwner(uid);
     const project=await tx.get(doc(db,...path));
     const from=await tx.get(refFor(path,link.fromId)),to=await tx.get(refFor(path,link.toId));
-    if(!project.exists()||!from.exists()||!to.exists())throw new Error("missing-project-or-note");
+    if(!activeProject(project)||!from.exists()||!to.exists())throw new Error("missing-project-or-note");
     if(from.data().includeInAtlas===false||to.data().includeInAtlas===false)throw new Error("note-excluded");
     const a=[...new Set([...linkIds(from.data()),link.id])],b=[...new Set([...linkIds(to.data()),link.id])];
     if(a.length>MAX_LINKS_PER_NOTE||b.length>MAX_LINKS_PER_NOTE)throw new Error("relation-limit");
@@ -141,7 +144,7 @@ export async function deleteResearchLink(uid,projectId,fromId,toId){
     const project=await tx.get(doc(db,...path));
     const link=await tx.get(doc(db,...path,"noteLinks",id));
     const from=await tx.get(refFor(path,fromId)),to=await tx.get(refFor(path,toId));
-    if(!project.exists()||!link.exists())throw new Error("missing-project-or-link");
+    if(!activeProject(project)||!link.exists())throw new Error("missing-project-or-link");
     if(from.exists())tx.update(from.ref,{linkIds:linkIds(from.data()).filter(x=>x!==id)});
     if(to.exists())tx.update(to.ref,{linkIds:linkIds(to.data()).filter(x=>x!==id)});
     tx.delete(link.ref);
