@@ -1,6 +1,6 @@
 import { subscribeResearchNotes, createResearchNote, updateResearchNote, deleteResearchNote } from "./research-notes-store.js?v=20261128-notebook-v9-audit";
 import { createNotesAtlas } from "./research-notes-atlas.js?v=20261128-notebook-v9-audit";
-import { createNotesBoard } from "./research-notes-board.js?v=20261128-notebook-v9-audit";
+import { createNotesBoard } from "./research-notes-board.js?v=20261128-notebook-v9b-gestures";
 import { selectProjectNotes, groupProjectNotes } from "./research-notes-archive.js";
 import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.js";
 import { captureNoteSource, NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";

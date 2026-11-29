@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const BASE =
@@ -119,6 +119,12 @@ export function onSnapshot(ref, callback) {
   if(kind==="projects")docs=[row("theme-project",{title:"Proyecto de prueba",status:"active",keywords:[]})];
   if(kind==="works")docs=[row("work-theme",{title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],type:"journal-article",year:2026,journal:"Revista de prueba",tags:[]})];
   if(kind==="notes")docs=[row("note-theme",{schemaVersion:1,type:"quote",title:"Cita de prueba",body:"Texto de prueba.\\nSegunda línea.",locator:{type:"page",value:"45"},source:{workId:"work-theme",title:"Artículo de prueba con título extenso",authors:[{name:"Ana García"}],year:2026,type:"journal-article",journal:"Revista de prueba"},bibliography:{authors:"García, A."},tags:["estética"],includeInAtlas:true})];
+  // The browser fixture deliberately simulates a durable server across reloads.
+  // Production never stores note positions in sessionStorage.
+  if(kind==="noteBoards"){
+    const saved=JSON.parse(sessionStorage.getItem("qa-notebook-board")||"{}");
+    docs=Object.entries(saved).map(([id,data])=>row(id,data));
+  }
   queueMicrotask(() => callback({ docs }));
   return () => {};
 }
@@ -126,6 +132,20 @@ export function onSnapshot(ref, callback) {
 export async function setDoc() {}
 export async function updateDoc() {}
 export async function deleteDoc() {}
+export async function runTransaction(db,callback){
+  const writes=[];
+  await callback({
+    async get(ref){return {exists:()=>true,data:()=>({}),ref,id:ref.parts.at(-1)};},
+    set(ref,data){writes.push({ref,data});}
+  });
+  if(globalThis.__qaRejectBoardWrite)throw new Error("simulated offline");
+  const saved=JSON.parse(sessionStorage.getItem("qa-notebook-board")||"{}");
+  for(const {ref,data} of writes){
+    if(ref.parts.at(-2)!=="noteBoards")throw new Error("unexpected transaction");
+    saved[ref.parts.at(-1)]={x:data.x,y:data.y};
+  }
+  sessionStorage.setItem("qa-notebook-board",JSON.stringify(saved));
+}
 `;
 
 await page.route("**/*", async route => {
@@ -215,6 +235,14 @@ try {
           const downloadButton=page.locator('[data-notes-export-format="md"]');
           const [download]=await Promise.all([page.waitForEvent("download"),downloadButton.click()]);
           assert.equal(download.suggestedFilename(),"cuaderno-Proyecto-de-prueba.md");
+          assert.match(await readFile(await download.path(),"utf8"),/Texto de prueba/);
+          for(const [format,extension] of [["xlsx",".xlsx"],["apa","-apa.txt"]]){
+            const [file]=await Promise.all([page.waitForEvent("download"),page.locator('[data-notes-export-format="'+format+'"]').click()]);
+            assert.equal(file.suggestedFilename(),"cuaderno-Proyecto-de-prueba"+extension);
+            const bytes=await readFile(await file.path());
+            if(format==="xlsx")assert.equal(bytes.readUInt32LE(0),0x04034b50);
+            else assert.match(bytes.toString("utf8"),/García, 2026, p\. 45/);
+          }
           await page.locator("[data-notes-export] select").selectOption("filtered");
           await page.locator("[data-notes-search]").fill("sin coincidencias xyz");
           assert.equal(await downloadButton.isDisabled(),true);
@@ -253,7 +281,76 @@ try {
     }
   }
   assert.equal(new Set(snapshots.filter(x=>x.mode==="light").map(x=>x.bg)).size>=3,true);
+  // Actual Chromium input events (storage is mocked; real transactions have
+  // their separate Firestore Emulator workflow).
+  await page.setViewportSize({width:1440,height:900});
+  await page.locator('[data-project-view="notes"]').click();
+  await page.locator('[data-notes-layout="board"]').click();
+  const viewport=page.locator("[data-board-viewport]");
+  const card=page.locator('[data-board-note="note-theme"]');
+  const handle=card.locator("[data-board-move]");
+  const status=page.locator("[data-board-status]");
+  const zoom=page.locator("[data-board-zoom]");
+  await card.waitFor();
+  await page.locator("[data-board-reset]").click();
+  await handle.scrollIntoViewIfNeeded();
+  const position=()=>card.evaluate(el=>({x:parseInt(el.style.left),y:parseInt(el.style.top)}));
+  const saved=()=>page.evaluate(()=>JSON.parse(sessionStorage.getItem("qa-notebook-board")||"{}")["note-theme"]);
+  const first=await position();
+  const grip=await handle.boundingBox();
+  await page.mouse.move(grip.x+grip.width/2,grip.y+grip.height/2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x+grip.width/2+60,grip.y+grip.height/2+35,{steps:6});
+  await page.mouse.up();
+  await page.waitForFunction(()=>document.querySelector("[data-board-status]").textContent==="Posición guardada.");
+  assert.deepEqual(await position(),{x:first.x+60,y:first.y+35});
+  assert.deepEqual(await saved(),await position());
+  await handle.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.waitForFunction(()=>document.querySelector("[data-board-status]").textContent==="Posición guardada.");
+  assert.equal(await handle.evaluate(el=>document.activeElement===el),true);
+  assert.deepEqual(await position(),{x:first.x+72,y:first.y+35});
+  const confirmed=await position();
+  await page.evaluate(()=>globalThis.__qaRejectBoardWrite=true);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.waitForFunction(()=>document.querySelector("[data-board-status]").textContent.includes("se restauró"));
+  assert.deepEqual(await position(),confirmed);
+  assert.deepEqual(await saved(),confirmed);
+  assert.equal(await handle.evaluate(el=>document.activeElement===el),true);
+  await page.evaluate(()=>globalThis.__qaRejectBoardWrite=false);
+
+  await page.setViewportSize({width:390,height:900});
+  await page.locator("[data-board-reset]").click();
+  await viewport.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  const bounds=await viewport.boundingBox();
+  const x=bounds.x+Math.min(50,bounds.width/4),y=bounds.y+bounds.height-70;
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});
+  const touch=(type,touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+  await touch("touchStart",[{x:x+90,y,id:1}]);
+  await touch("touchMove",[{x:x+15,y,id:1}]);
+  await touch("touchEnd",[]);
+  assert.ok(await viewport.evaluate(el=>el.scrollLeft)>0,"touch pan must move the viewport");
+  await page.locator("[data-board-reset]").click();
+  await viewport.evaluate(el=>el.scrollIntoView({block:"center",behavior:"instant"}));
+  const b=await viewport.boundingBox(),cx=b.x+b.width/2,cy=b.y+b.height-70;
+  await touch("touchStart",[{x:cx-25,y:cy,id:1},{x:cx+25,y:cy,id:2}]);
+  await touch("touchMove",[{x:cx-60,y:cy,id:1},{x:cx+60,y:cy,id:2}]);
+  await touch("touchEnd",[]);
+  assert.ok(parseInt(await zoom.textContent())>100,"pinch must increase zoom");
+  await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});
+  await cdp.detach();
+  await page.locator("[data-board-reset]").click();
+  await page.reload({waitUntil:"domcontentloaded"});
+  await page.locator('[data-project-work-notes="work-theme"]').waitFor();
+  await page.locator('[data-project-view="notes"]').click();
+  await page.locator('[data-notes-layout="board"]').click();
+  await card.waitFor();
+  assert.deepEqual(await position(),confirmed,"reloaded board restores last saved coordinates");
+  await page.locator('[data-notes-layout="archive"]').click();
+  await page.locator('[data-notes-archive-list] .notes-card').waitFor();
   assert.deepEqual(pageErrors,[]);
+  process.stdout.write("Research notebook gestures, keyboard focus, rollback, downloads and reload OK\\n");
   process.stdout.write("Research notebook theme matrix: 4 shells x 2 modes x 4 widths OK\n");
 } finally {
   await browser.close();

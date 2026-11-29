@@ -103,9 +103,11 @@ export function createNotesBoard({panel,onOpen}){
         event.preventDefault();const old=positions.get(n.id),step=event.shiftKey?50:12;
         void persist(n.id,boardPosition({x:old.x+delta[0]*step,y:old.y+delta[1]*step}));
       });
-      if(pending.has(n.id))move.disabled=true;
+      // Keep the handle focusable during the asynchronous write. Pointer and key
+      // handlers already reject pending positions; aria-disabled announces that state.
+      if(pending.has(n.id))move.setAttribute("aria-disabled","true");
       world.append(card);
-      if(focused===n.id&&focusedMove&&!move.disabled)move.focus({preventScroll:true});
+      if(focused===n.id&&focusedMove)move.focus({preventScroll:true});
     }
   }
   async function persist(id,p){

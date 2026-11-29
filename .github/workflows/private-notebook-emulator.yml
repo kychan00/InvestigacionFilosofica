@@ -25,6 +25,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify XLSX with independent reader
+        run: |
+          python -m pip install openpyxl==3.1.5
+          node scripts/qa/firebase-emulator/export-fixture.mjs "${RUNNER_TEMP}/notebook.xlsx"
+          python scripts/qa/firebase-emulator/verify-xlsx.py "${RUNNER_TEMP}/notebook.xlsx"
       - name: Install isolated emulator test dependencies
         run: npm install --prefix scripts/qa/firebase-emulator --no-package-lock --no-audit --no-fund
       - name: Verify private notebook with local Firestore rules and transactions
