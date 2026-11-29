@@ -589,11 +589,11 @@ html[data-theme="dark"] .profile-page[data-profile-shell="marginalia"] .research
    grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:stretch
  }
  .profile-page .research-notes-dialog :is(.notes-archive,.notes-editor){padding:22px var(--notes-inset);gap:18px}
- .profile-page .research-notes-dialog .notes-editor textarea{min-height:clamp(200px,32dvh,330px);font-size:17px;line-height:1.8}
  .profile-page .research-notes-dialog :is(.notes-editor,.notes-bibliography-fields,.notes-filter) :is(input:not([type=checkbox]),select,textarea){
    font-size:16px;min-height:48px
  }
- .profile-page .research-notes-dialog .notes-editor textarea{font-size:17px}
+ /* Target the writing field explicitly: the generic input :is() selector has higher specificity than textarea alone. */
+ .profile-page .research-notes-dialog .notes-editor textarea[name="body"]{min-height:clamp(200px,32dvh,330px);font-size:17px;line-height:1.8}
  .profile-page .research-notes-dialog :is(.notes-editor,.notes-bibliography-fields) label:not(.notes-check){font-size:.9rem}
  .profile-page .research-notes-dialog .notes-check{min-height:44px}
  .profile-page .research-notes-dialog .notes-check input{width:20px;height:20px}
@@ -616,7 +616,7 @@ html[data-theme="dark"] .profile-page[data-profile-shell="marginalia"] .research
 @media (min-width:701px) and (max-width:1366px) and (orientation:portrait), (min-width:701px) and (max-width:899px) and (orientation:landscape){
  .profile-page .research-notes-dialog .notes-layout{display:flex;flex-direction:column;align-items:stretch}
  .profile-page .research-notes-dialog .notes-editor{order:-1;border-left:0;border-bottom:3px double var(--notes-rule)}
- .profile-page .research-notes-dialog .notes-editor textarea{min-height:260px}
+ .profile-page .research-notes-dialog .notes-editor textarea[name="body"]{min-height:260px}
  .profile-page .research-notes-dialog .notes-tablet-index{
    position:sticky;top:0;z-index:4;display:grid;grid-template-columns:1fr 1fr auto;gap:8px;
    padding:8px var(--notes-inset);background:var(--note-paper);border-bottom:3px double var(--notes-rule)
@@ -637,5 +637,5 @@ html[data-theme="dark"] .profile-page[data-profile-shell="marginalia"] .research
  .profile-page .research-notes-dialog .notes-tablet-index{position:static}
  .profile-page .research-notes-dialog .notes-frontispiece{width:60px;height:60px}
  .profile-page .research-notes-dialog .notes-header{padding-block:6px 10px}
- .profile-page .research-notes-dialog .notes-editor textarea{min-height:180px}
+ .profile-page .research-notes-dialog .notes-editor textarea[name="body"]{min-height:180px}
 }

@@ -255,9 +255,9 @@ try {
         if(tablet){
           const geometry=await page.locator("#research-notes-dialog").evaluate(d=>{
             const editor=d.querySelector(".notes-editor").getBoundingClientRect(),archive=d.querySelector(".notes-archive").getBoundingClientRect(),body=d.querySelector('[name="body"]'),jump=d.querySelector(".notes-tablet-index");
-            return {editor:editor.toJSON(),archive:archive.toJSON(),font:parseFloat(getComputedStyle(body).fontSize),bodyHeight:body.getBoundingClientRect().height,jump:getComputedStyle(jump).display};
+            return {editor:editor.toJSON(),archive:archive.toJSON(),font:parseFloat(getComputedStyle(body).fontSize),minHeight:parseFloat(getComputedStyle(body).minHeight),bodyHeight:body.getBoundingClientRect().height,jump:getComputedStyle(jump).display};
           });
-          assert.ok(geometry.font>=16&&geometry.bodyHeight>=200,JSON.stringify({width,height,shell,mode,geometry}));
+          assert.ok(geometry.font>=17&&geometry.minHeight>=(portrait?260:200)&&geometry.bodyHeight>=(portrait?260:200),JSON.stringify({width,height,shell,mode,geometry}));
           if(portrait){
             assert.ok(geometry.editor.top<geometry.archive.top&&Math.abs(geometry.editor.width-geometry.archive.width)<=2&&geometry.jump!=="none",JSON.stringify(geometry));
             await page.locator('[data-notes-jump="archive"]').click();
