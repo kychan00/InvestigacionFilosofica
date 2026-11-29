@@ -51,3 +51,6 @@ blockquote.notes-body{border-inline-start:3px solid var(--profile-accent,#0f62fe
  .research-notes-dialog button,.project-work-notes-button{min-height:44px}
 }
 @media(max-width:360px){.notes-fields{grid-template-columns:1fr}}
+
+.notes-apa{border-top:1px solid var(--theme-line,#ccc);margin-top:12px;padding-top:10px;font-size:.83rem}
+.notes-apa summary{cursor:pointer;font-weight:600}.notes-apa-preview{display:grid;gap:8px;margin-top:8px}.notes-apa select{max-width:100%;margin-top:8px;background:var(--theme-surface,#fff);color:inherit;border:1px solid var(--theme-line,#ccc);padding:7px;border-radius:6px}.notes-apa-warning{color:var(--theme-text-soft,#666);overflow-wrap:anywhere}.notes-apa-preview blockquote{font-style:normal;margin-inline-start:1em;white-space:pre-wrap}

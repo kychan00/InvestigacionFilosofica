@@ -1,5 +1,6 @@
 import { subscribeResearchNotes, createResearchNote, updateResearchNote, deleteResearchNote } from "./research-notes-store.js";
-import { NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";
+import { formatApa, initialApaAuthors, apaKind } from "./research-citations-apa.js";
+import { captureNoteSource, NOTE_TYPES, normalizeNoteInput } from "./research-notes-model.js";
 
 const labels = {reflection:"Nota personal",idea:"Idea clave",quote:"Cita textual",contradiction:"Contradicción",question:"Pregunta",connection:"Conexión"};
 const locLabels = {page:"p.",paragraph:"párr.",section:"sección",other:"localizador"};
@@ -37,8 +38,52 @@ export function createResearchNotebook({dialog, workList}) {
     submit.textContent = value ? "Guardando…" : editingId ? "Guardar cambios" : "Guardar nota";
   }
   function updateLocator() {form.elements.locatorValue.required=form.elements.type.value==="quote";}
+  const bibKeys=["authors","title","journal","volume","issue","pages","publisher","institution","thesisType","doi","url"];
+  const bibField=key=>form.elements["apa"+key[0].toUpperCase()+key.slice(1)];
+  function setBibliography(n){
+    const source=n?.source||(work?captureNoteSource(work):{});
+    const bib=n?.bibliography||{};
+    form.elements.apaKind.value=bib.kind||apaKind(source);
+    form.elements.apaNoAuthor.checked=bib.noAuthor===true;
+    for(const key of bibKeys)bibField(key).value=bib[key]??(key==="authors"?initialApaAuthors(source):"");
+  }
+  async function copyApa(value,rich){
+    const token=revision,target=work?.id;
+    try{
+      if(navigator.clipboard?.write&&typeof ClipboardItem!=="undefined"){
+        try{await navigator.clipboard.write([new ClipboardItem({"text/plain":new Blob([value],{type:"text/plain"}),"text/html":new Blob([rich],{type:"text/html"})})]);}
+        catch{await navigator.clipboard.writeText(value);}
+      }else await navigator.clipboard.writeText(value);
+      if(current(token,target))message("Copiado.");
+    }catch{if(current(token,target))message("No se pudo copiar. Seleccione el texto de la vista previa.",true);}
+  }
+  function apaPanel(n){
+    const panel=element("details","notes-apa");
+    panel.append(element("summary","","Citas y referencia · APA 7"));
+    const mode=element("select","");
+    mode.setAttribute("aria-label","Estilo de cita");
+    for(const [v,t] of [["parenthetical","Parentética"],["narrative","Narrativa"]]){const opt=element("option","",t);opt.value=v;mode.append(opt);}
+    const preview=element("div","notes-apa-preview");
+    panel.append(mode,preview);
+    function draw(){
+      preview.replaceChildren();
+      const f=formatApa(n,{mode:mode.value});
+      for(const warning of f.warnings)preview.append(element("small","notes-apa-warning",warning));
+      if(f.citationReady){
+        const text=element(f.block?"blockquote":"p","notes-body",f.text);
+        preview.append(text,button(n.type==="quote"?"Copiar cita APA":"Copiar referencia en texto",()=>void copyApa(f.text,f.html)));
+        if(n.type!=="quote")preview.append(button("Copiar texto como paráfrasis",()=>{
+          if(!window.confirm("Use esta opción solo si el texto expresa ideas de la fuente, no reflexiones propias."))return;
+          const p=formatApa(n,{mode:mode.value,asParaphrase:true});void copyApa(p.text,p.html);
+        }));
+      }
+      if(f.referenceReady)preview.append(element("p","notes-body",f.reference),button("Copiar referencia bibliográfica",()=>void copyApa(f.reference,f.referenceHtml)));
+      else preview.append(button("Completar datos APA",()=>{beginEdit(n);form.querySelector("[data-apa-fields]").open=true;}));
+    }
+    mode.addEventListener("change",draw);draw();return panel;
+  }
   function resetForm() {
-    form.reset();editingId="";dirty=false;updateLocator();
+    form.reset();editingId="";dirty=false;updateLocator();setBibliography(null);
     form.querySelector("[data-notes-form-title]").textContent="Nueva anotación";
     submit.textContent="Guardar nota";
   }
@@ -81,7 +126,7 @@ export function createResearchNotebook({dialog, workList}) {
       const edit=button("Editar",()=>beginEdit(n));
       const remove=button("Eliminar",()=>void removeNote(n));
       edit.disabled=remove.disabled=busy;
-      actions.append(edit,remove);article.append(actions);list.append(article);
+      actions.append(edit,remove);article.append(actions,apaPanel(n));list.append(article);
     }
   }
   function allowDiscard() {return !busy && (!dirty || window.confirm("¿Descartar los cambios sin guardar?"));}
@@ -118,13 +163,14 @@ export function createResearchNotebook({dialog, workList}) {
     form.elements.body.value=n.body;form.elements.locatorType.value=n.locator?.type||"page";
     form.elements.locatorValue.value=n.locator?.value||"";
     for(const [name,key] of [["editionLabel","label"],["editionYear","year"],["originalYear","originalYear"],["translator","translator"],["publisher","publisher"],["editionUrl","url"]])form.elements[name].value=n.edition?.[key]??"";
+    setBibliography(n);
     form.elements.tags.value=(n.tags||[]).join(", ");form.elements.pinned.checked=!!n.pinned;
     form.elements.includeInAtlas.checked=n.includeInAtlas!==false;dirty=false;updateLocator();
     form.querySelector("[data-notes-form-title]").textContent="Editar anotación";submit.textContent="Guardar cambios";form.elements.body.focus();
   }
   function payload() {
     const f=form.elements;
-    return {type:f.type.value,title:f.noteTitle.value,body:f.body.value,locator:{type:f.locatorType.value,value:f.locatorValue.value},edition:{label:f.editionLabel.value,year:f.editionYear.value,originalYear:f.originalYear.value,translator:f.translator.value,publisher:f.publisher.value,url:f.editionUrl.value},tags:f.tags.value.split(",").map(t=>t.trim()).filter(Boolean),pinned:f.pinned.checked,includeInAtlas:f.includeInAtlas.checked};
+    return {bibliography:{kind:f.apaKind.value,noAuthor:f.apaNoAuthor.checked,...Object.fromEntries(bibKeys.map(k=>[k,bibField(k).value]))},type:f.type.value,title:f.noteTitle.value,body:f.body.value,locator:{type:f.locatorType.value,value:f.locatorValue.value},edition:{label:f.editionLabel.value,year:f.editionYear.value,originalYear:f.originalYear.value,translator:f.translator.value,publisher:f.publisher.value,url:f.editionUrl.value},tags:f.tags.value.split(",").map(t=>t.trim()).filter(Boolean),pinned:f.pinned.checked,includeInAtlas:f.includeInAtlas.checked};
   }
   form.addEventListener("input",()=>{dirty=true;updateLocator();});
   form.addEventListener("change",()=>{dirty=true;updateLocator();});

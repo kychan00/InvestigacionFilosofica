@@ -43,7 +43,7 @@ function authorSnapshot(value) {
   return (Array.isArray(value) ? value : []).slice(0, 40).map(a => {
     const name = typeof a === "string" ? a : a?.name;
     return {name: field(name, 300, "author"), id: field(a?.id, 500, "authorId"),
-      orcid: field(a?.orcid, 120, "orcid")};
+      orcid: field(a?.orcid, 120, "orcid"), sourceName: field(a?.sourceName, 300, "sourceName")};
   }).filter(a => a.name);
 }
 
@@ -55,7 +55,7 @@ export function captureNoteSource(work) {
     workId: noteDocumentId(work.id),
     sourceRecordId: field(work.sourceRecordId || snapshot.id, 700, "sourceRecordId"),
     title: field(work.title || snapshot.title, 600, "title", {required:true}),
-    authors: authorSnapshot(work.authors?.length ? work.authors : snapshot.authors),
+    authors: authorSnapshot(snapshot.authors?.length ? snapshot.authors : work.authors),
     year: yearValue(work.year ?? snapshot.year),
     type: field(work.type || snapshot.type, 120, "type"),
     journal: field(work.journal || snapshot.journal, 500, "journal"),
@@ -90,6 +90,21 @@ export function normalizeNoteInput(input) {
       translator: field(edition.translator, 500, "translator"),
       publisher: field(edition.publisher, 500, "editionPublisher"),
       url: safeUrl(edition.url)
+    },
+    bibliography: {
+      kind: ["article","book","thesis"].includes(input.bibliography?.kind) ? input.bibliography.kind : "",
+      authors: field(input.bibliography?.authors, 12000, "apaAuthors"),
+      noAuthor: input.bibliography?.noAuthor === true,
+      title: field(input.bibliography?.title, 600, "apaTitle"),
+      journal: field(input.bibliography?.journal, 500, "apaJournal"),
+      volume: field(input.bibliography?.volume, 80, "apaVolume"),
+      issue: field(input.bibliography?.issue, 80, "apaIssue"),
+      pages: field(input.bibliography?.pages, 100, "apaPages"),
+      publisher: field(input.bibliography?.publisher, 500, "apaPublisher"),
+      institution: field(input.bibliography?.institution, 500, "apaInstitution"),
+      thesisType: field(input.bibliography?.thesisType, 120, "apaThesisType"),
+      doi: field(input.bibliography?.doi, 300, "apaDoi"),
+      url: safeUrl(input.bibliography?.url)
     },
     tags, pinned: input.pinned === true,
     includeInAtlas: input.includeInAtlas !== false

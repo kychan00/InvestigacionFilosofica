@@ -15,7 +15,7 @@ test("notebook lifecycle clears private contents, guards stale callbacks and ret
  const controller=read("js/research-notes.js"),profile=read("js/profile.js");
  assert.match(profile,/function stopRealtimeListeners\(\) \{\s*researchNotebook.clear\(\)/);
  assert.match(profile,/researchNotebook.selectProject\(currentUser.uid,id/);
- assert.match(controller,/if\(unsubscribe\) unsubscribe\(\)/);
+ assert.match(controller,/if\s*\(unsubscribe\)\s*unsubscribe\(\)/);
  assert.match(controller,/token!==revision/);
  assert.match(controller,/token === revision/);
  assert.match(controller,/Su borrador sigue aquí/);

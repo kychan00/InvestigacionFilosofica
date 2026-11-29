@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
-  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v1">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261128-notebook-v2">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -662,6 +662,7 @@
           <label>Editorial<input name="publisher" maxlength="500"></label>
           <label>URL<input name="editionUrl" type="url" maxlength="2000"></label>
         </details>
+        <details class="notes-edition" data-apa-fields><summary>Datos bibliográficos · APA 7</summary><label>Tipo de fuente<select name="apaKind"><option value="">Sin confirmar</option><option value="article">Artículo de revista</option><option value="book">Libro</option><option value="thesis">Tesis</option></select></label><label>Autoría APA (Apellido, I.; Apellido, I. o =Institución)<input name="apaAuthors" maxlength="12000"></label><label>Título consultado<input name="apaTitle" maxlength="600"></label><label>Revista<input name="apaJournal" maxlength="500"></label><label>Volumen<input name="apaVolume" maxlength="80"></label><label>Número<input name="apaIssue" maxlength="80"></label><label>Páginas de la publicación (no de la cita)<input name="apaPages" maxlength="100"></label><label>Editorial<input name="apaPublisher" maxlength="500"></label><label>Institución de tesis<input name="apaInstitution" maxlength="500"></label><label>Tipo de tesis<input name="apaThesisType" maxlength="120"></label><label>DOI de la edición consultada<input name="apaDoi" maxlength="300"></label><label>URL de referencia<input name="apaUrl" maxlength="2000"></label><label class="notes-check"><input type="checkbox" name="apaNoAuthor"> La publicación no identifica autoría</label><small>Confirme los datos contra su edición. Use el apellido compuesto tal como aparece en la fuente.</small></details>
         <label>Etiquetas (separadas por comas)<input name="tags" maxlength="2500"></label>
         <label class="notes-check"><input type="checkbox" name="pinned"> Destacar anotación</label>
         <label class="notes-check"><input type="checkbox" name="includeInAtlas" checked> Incluir en el futuro Atlas privado</label>
@@ -672,6 +673,6 @@
   </dialog>
 
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261128-notebook-v1"></script>
+  <script type="module" src="./js/profile.js?v=20261128-notebook-v2"></script>
 </body>
 </html>
