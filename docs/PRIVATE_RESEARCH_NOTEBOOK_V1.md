@@ -1,0 +1,22 @@
+# Constelaciones de pensamiento — cuaderno privado V1
+
+PR único: feature/private-research-notebook. Fase 01: contrato y persistencia; aún sin UI.
+
+## Alcance y fases
+1. Modelo y persistencia privada (esta fase).
+2. Modal de anotaciones por lectura, gestión de borradores y ciclo de sesión.
+3. APA 7: fuente, edición consultada, locadores, cita literal/paráfrasis, bibliografía y copiado.
+4. Archivo de notas por proyecto y colección.
+5. Tabloide 2D con posiciones, zoom, pan, acceso por teclado y alternativa de lista.
+6. Atlas privado: vínculos explícitos y afinidades locales, distinguibles; sin enviar texto fuera.
+7. Temas existentes, claro/oscuro, móvil y escritorio.
+8. Exportación privada iniciada por el propietario.
+9. Auditoría integral y revisión antes de fusionar.
+
+## Modelo
+users/{uid}/projects/{projectId}/notes/{noteId}: documento independiente de la lectura, con schemaVersion, source (referencia bibliográfica capturada de la obra guardada), type, title, body literal, locator, edition, tags, pinned, includeInAtlas, createdAt/updatedAt. El ID de lectura se conserva incluso al retirarla del proyecto. No se reescribe la fuente en una edición ordinaria. Los campos desconocidos permanecen vacíos; las páginas de la publicación y el localizador de cita son distintos. No se adivinan DOI, edición ni año. Una cita literal requiere localizador; se preservan saltos de línea y espacios. Límites validan sin truncar el cuerpo.
+
+Se reservan noteLinks y noteBoards como colecciones hermanas para fases posteriores. La eliminación de proyecto las limpia; quitar una lectura no borra notas. Antes de activar enlaces/posiciones, implementar su limpieza al borrar una nota y verificar la eliminación concurrente de proyectos. En la UI, confirmar explícitamente el borrado irreversible del proyecto con sus notas; considerar exportación previa.
+
+## Privacidad
+Se reutilizan reglas Firestore de propietario autenticado y correo verificado (no se modifican en esta fase). El adaptador comprueba además la sesión, valida segmentos de ruta y usa transacciones para comprobar que existen proyecto y lectura al crear, y proyecto y nota al editar/eliminar. Los datos no se añaden al catálogo público, analítica, almacenamiento local propio ni servicios de IA. No son cifrado de extremo a extremo: Firebase es el proveedor de almacenamiento. No hay sincronización a otros proyectos. El futuro controlador debe cancelar listeners y limpiar vistas/borradores al cambiar de proyecto o cuenta y manejar errores sin afirmar guardado antes de confirmación. Pruebas de modelo y reglas estáticas no sustituyen las pruebas con Firebase Emulator y dos cuentas (pendientes antes de liberar UI). No se despliega nada en producción en esta fase.
