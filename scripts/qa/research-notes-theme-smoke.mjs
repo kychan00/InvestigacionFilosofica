@@ -253,6 +253,7 @@ try {
         if(width===390||width===1440)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-"+width+"-bibliography.png",animations:"disabled"});
         await sheet.locator("[data-bibliography-close]").click();
         await page.locator('[data-profile-nav="proyectos"]').click();
+        await page.locator('[data-project-open="theme-project"]').click();
         await page.locator('[data-project-view="notes"]').click();
         await page.locator("[data-notes-archive-list] .notes-card").waitFor();
         if(width===320&&shell==="default"&&mode==="light"){
