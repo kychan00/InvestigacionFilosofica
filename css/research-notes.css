@@ -564,3 +564,78 @@ html[data-theme="dark"] .profile-page[data-profile-shell="marginalia"] .research
 @media(prefers-reduced-motion:reduce){
  .profile-page .research-notes-dialog :is(.notes-ornamental-band,.notes-corner,.notes-frontispiece){animation:none!important;transition:none!important}
 }
+
+/* Tablet codex: portrait as a single spacious folio, landscape as an open book.
+   A single scroll container stays stable on rotation and with the soft keyboard.
+   No responsive DOM cloning: the current annotation and its fields stay intact. */
+.profile-page .notes-tablet-index{display:none}
+@media (min-width:701px) and (max-width:1366px){
+ .profile-page .research-notes-dialog,.profile-page #work-bibliography-dialog{
+   --notes-inset:clamp(20px,3vw,32px);
+   width:calc(100% - 32px);max-width:calc(100% - 32px);
+   max-height:calc(100dvh - 32px);
+   border-radius:max(10px,var(--note-radius));
+ }
+ .profile-page .research-notes-dialog .notes-header{
+   grid-template-columns:minmax(0,1fr) 92px 48px;gap:8px 18px;
+   padding:8px var(--notes-inset) 18px;
+ }
+ .profile-page .research-notes-dialog .notes-header h2{font-size:clamp(1.65rem,3vw,2.25rem);line-height:1.18}
+ .profile-page .research-notes-dialog .notes-frontispiece{width:92px;height:92px;display:block}
+ .profile-page .research-notes-dialog .notes-corner{width:43px;height:43px}
+ .profile-page .research-notes-dialog .notes-ornamental-band{height:26px}
+ .profile-page .research-notes-dialog .notes-close{width:48px;height:48px;min-height:48px}
+ .profile-page .research-notes-dialog .notes-layout{
+   grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:stretch
+ }
+ .profile-page .research-notes-dialog :is(.notes-archive,.notes-editor){padding:22px var(--notes-inset);gap:18px}
+ .profile-page .research-notes-dialog .notes-editor textarea{min-height:clamp(200px,32dvh,330px);font-size:17px;line-height:1.8}
+ .profile-page .research-notes-dialog :is(.notes-editor,.notes-bibliography-fields,.notes-filter) :is(input:not([type=checkbox]),select,textarea){
+   font-size:16px;min-height:48px
+ }
+ .profile-page .research-notes-dialog .notes-editor textarea{font-size:17px}
+ .profile-page .research-notes-dialog :is(.notes-editor,.notes-bibliography-fields) label:not(.notes-check){font-size:.9rem}
+ .profile-page .research-notes-dialog .notes-check{min-height:44px}
+ .profile-page .research-notes-dialog .notes-check input{width:20px;height:20px}
+ .profile-page .research-notes-dialog button:not(.notes-close){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .profile-page .research-notes-dialog .notes-edition>summary{min-height:60px}
+ .profile-page .research-notes-dialog .notes-form-actions{gap:12px}
+ .profile-page .research-notes-dialog .notes-form-actions .notes-primary{min-height:50px;padding-inline:22px}
+ .profile-page .research-notes-dialog .notes-footer{position:static}
+ .profile-page .research-notes-dialog .notes-footer .notes-ornamental-band{height:18px}
+ .profile-page #work-bibliography-dialog{width:min(1000px,calc(100% - 32px));max-width:calc(100% - 32px)}
+ .profile-page #work-bibliography-dialog .notes-bibliography-fields{gap:20px}
+ .profile-page #work-bibliography-dialog .notes-bibliography-fields .notes-edition{align-self:start}
+}
+@media (min-width:701px) and (max-width:1366px) and (orientation:landscape) and (min-width:900px){
+ .profile-page #work-bibliography-dialog .notes-bibliography-fields{grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+ .profile-page .research-notes-dialog .notes-header{padding-bottom:12px}
+ .profile-page .research-notes-dialog .notes-frontispiece{width:76px;height:76px}
+ .profile-page .research-notes-dialog .notes-ornamental-band{height:22px}
+}
+@media (min-width:701px) and (max-width:1366px) and (orientation:portrait), (min-width:701px) and (max-width:899px) and (orientation:landscape){
+ .profile-page .research-notes-dialog .notes-layout{display:flex;flex-direction:column;align-items:stretch}
+ .profile-page .research-notes-dialog .notes-editor{order:-1;border-left:0;border-bottom:3px double var(--notes-rule)}
+ .profile-page .research-notes-dialog .notes-editor textarea{min-height:260px}
+ .profile-page .research-notes-dialog .notes-tablet-index{
+   position:sticky;top:0;z-index:4;display:grid;grid-template-columns:1fr 1fr auto;gap:8px;
+   padding:8px var(--notes-inset);background:var(--note-paper);border-bottom:3px double var(--notes-rule)
+ }
+ .profile-page .research-notes-dialog .notes-tablet-index button{
+   color:var(--note-ink);min-height:44px;padding:9px 12px;border:1px solid var(--notes-rule);
+   background:var(--note-paper);font-weight:600;font-size:.85rem
+ }
+ .profile-page .research-notes-dialog .notes-tablet-index button span{color:var(--note-accent);font-family:var(--note-serif);margin-right:4px}
+ .profile-page .research-notes-dialog [data-notes-section]{scroll-margin-top:82px}
+ .profile-page .research-notes-dialog [data-notes-section]:focus-visible{outline:2px solid var(--note-accent);outline-offset:4px}
+ .profile-page .research-notes-dialog .notes-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ .profile-page .research-notes-dialog .notes-list>.notes-empty{grid-column:1/-1}
+ .profile-page #work-bibliography-dialog .notes-bibliography-fields{grid-template-columns:minmax(0,1fr)}
+}
+@media (min-width:701px) and (max-width:1366px) and (max-height:570px){
+ .profile-page .research-notes-dialog,.profile-page #work-bibliography-dialog{max-height:calc(100dvh - 16px)}
+ .profile-page .research-notes-dialog .notes-tablet-index{position:static}
+ .profile-page .research-notes-dialog .notes-frontispiece{width:60px;height:60px}
+ .profile-page .research-notes-dialog .notes-header{padding-block:6px 10px}
+ .profile-page .research-notes-dialog .notes-editor textarea{min-height:180px}
+}

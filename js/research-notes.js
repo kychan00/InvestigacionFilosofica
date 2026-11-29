@@ -340,6 +340,12 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
     finally{if(current(token,target)){setBusy(false);render();}}
   }
   filter.addEventListener("change",render);
+  dialog.querySelectorAll("[data-notes-jump]").forEach(button=>button.addEventListener("click",()=>{
+    if(!dialog.open)return;
+    if(button.dataset.notesJump==="top"){dialog.scrollTop=0;closeButton.focus({preventScroll:true});return;}
+    const heading=dialog.querySelector('[data-notes-section="'+button.dataset.notesJump+'"]');
+    if(heading){heading.focus({preventScroll:true});heading.scrollIntoView({block:"start",behavior:"auto"});}
+  }));
   closeButton.addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
   form.querySelector("[data-notes-reset]").addEventListener("click",()=>{if(allowDiscard()){resetForm();message("");}});
