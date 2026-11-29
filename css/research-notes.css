@@ -465,3 +465,102 @@ html[data-theme="dark"] .profile-page[data-profile-shell="observatory"] :is(.res
  .profile-page .research-notes-dialog .notes-edition>summary{gap:6px;padding:10px}
 }
 @media(prefers-reduced-motion:reduce){.profile-page .research-notes-dialog{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Baroque bookbinding · ornamental architecture for both private dialogs.
+   Artwork is original inline SVG; never intercepts pointer or keyboard input. */
+.profile-page .research-notes-dialog{
+ --notes-gilt:color-mix(in srgb,var(--note-accent) 70%,var(--note-ink));
+ --notes-rule:color-mix(in srgb,var(--notes-gilt) 44%,var(--note-line));
+ --notes-ornate-wash:color-mix(in srgb,var(--note-map) 76%,var(--note-paper));
+ border:3px double var(--notes-rule);
+ box-shadow:0 28px 90px #0005,0 0 0 4px color-mix(in srgb,var(--notes-gilt) 12%,transparent),0 0 0 9px #0002;
+}
+.profile-page[data-profile-shell="marginalia"] .research-notes-dialog{--notes-gilt:#94702d;--notes-rule:color-mix(in srgb,var(--notes-gilt) 54%,var(--note-line))}
+.profile-page[data-profile-shell="territory"] .research-notes-dialog{--notes-gilt:var(--note-accent)}
+.profile-page[data-profile-shell="observatory"] .research-notes-dialog{--notes-gilt:var(--note-accent)}
+html[data-theme="dark"] .profile-page[data-profile-shell="marginalia"] .research-notes-dialog{--notes-gilt:#d3b47a}
+.profile-page .research-notes-dialog .notes-header{
+ grid-template-columns:minmax(0,1fr) auto auto;column-gap:18px;row-gap:7px;
+ padding:10px var(--notes-inset) 22px;
+ border-top:3px double var(--notes-rule);border-bottom:3px double var(--notes-rule);
+ background:radial-gradient(ellipse at 80% 25%,color-mix(in srgb,var(--notes-gilt) 9%,transparent),transparent 54%),repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--notes-gilt) 4%,transparent) 6px 7px),var(--notes-ornate-wash);
+}
+.profile-page .research-notes-dialog .notes-ornamental-band{
+ grid-column:1/-1;display:block;width:min(340px,72%);height:32px;margin-inline:auto;color:var(--notes-gilt);opacity:.9;
+ pointer-events:none;flex:none;
+}
+.profile-page .research-notes-dialog .notes-corner{position:absolute;top:5px;width:56px;height:56px;color:var(--notes-gilt);opacity:.75;pointer-events:none}
+.profile-page .notes-corner-left{left:5px}
+.profile-page .notes-corner-right{right:5px;transform:scaleX(-1)}
+.profile-page .notes-corner-engraving{display:block;width:100%;height:100%}
+.profile-page .research-notes-dialog .notes-heading-copy{align-self:center}
+.profile-page .research-notes-dialog .notes-heading-copy .notes-eyebrow{letter-spacing:.13em}
+.profile-page .research-notes-dialog .notes-header h2{font-size:clamp(1.65rem,3.3vw,2.6rem);text-wrap:pretty}
+.profile-page .research-notes-dialog .notes-frontispiece{
+ width:clamp(96px,12vw,142px);height:auto;aspect-ratio:1;opacity:.94;align-self:center;
+ color:var(--notes-gilt);filter:drop-shadow(0 1px 0 color-mix(in srgb,var(--notes-gilt) 20%,transparent));
+}
+.profile-page .research-notes-dialog .notes-frontispiece .notes-medallion-frame{display:block}
+.profile-page .research-notes-dialog .notes-project-seal{border:3px double var(--notes-rule);border-radius:2px;padding:4px 10px;background:var(--note-paper);letter-spacing:.02em}
+.profile-page .research-notes-dialog .notes-close{width:44px;height:44px;min-height:44px;border:3px double var(--notes-rule);position:relative}
+.profile-page .research-notes-dialog .notes-section-heading{
+ padding-bottom:13px;border-bottom:3px double var(--notes-rule);position:relative
+}
+.profile-page .research-notes-dialog .notes-section-heading::after{
+ content:"";position:absolute;width:7px;height:7px;bottom:-5px;left:calc(50% - 4px);transform:rotate(45deg);
+ background:var(--notes-gilt);outline:3px solid var(--note-paper);pointer-events:none
+}
+.profile-page .research-notes-dialog .notes-archive .notes-section-heading::after{outline-color:var(--notes-wash)}
+.profile-page .research-notes-dialog .notes-editor{border-left:3px double var(--notes-rule)}
+.profile-page .research-notes-dialog .notes-card{
+ border:1px solid var(--notes-rule);border-inline-start:3px solid var(--note-kind,var(--note-accent));
+ box-shadow:inset 0 0 0 3px var(--note-paper),inset 0 0 0 4px color-mix(in srgb,var(--notes-rule) 65%,transparent),0 3px 9px #0000000a;
+ padding:18px;
+}
+.profile-page .research-notes-dialog .notes-kind-label{border:3px double var(--notes-rule);border-radius:2px;padding:3px 6px}
+.profile-page .research-notes-dialog blockquote.notes-body{
+ position:relative;border-inline-start:3px double var(--note-kind,var(--note-accent));
+ border-block-end:1px solid var(--notes-rule);padding:14px 31px 14px 13px;
+}
+.profile-page .research-notes-dialog blockquote.notes-body::after{
+ content:"";position:absolute;top:9px;right:8px;width:20px;height:20px;pointer-events:none;
+ background:var(--notes-gilt);opacity:.58;
+ -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M2 5h8v8H6c0 3 1 5 3 6l-2 2C3 18 2 14 2 10zm12 0h8v8h-4c0 3 1 5 3 6l-2 2c-4-3-5-7-5-11z'/%3E%3C/svg%3E") center/contain no-repeat;
+ mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M2 5h8v8H6c0 3 1 5 3 6l-2 2C3 18 2 14 2 10zm12 0h8v8h-4c0 3 1 5 3 6l-2 2c-4-3-5-7-5-11z'/%3E%3C/svg%3E") center/contain no-repeat
+}
+.profile-page .research-notes-dialog .notes-apa-preview blockquote::after{display:none}
+.profile-page .research-notes-dialog .notes-edition{border:3px double var(--notes-rule)}
+.profile-page .research-notes-dialog .notes-detail-index{border:3px double var(--notes-rule);border-radius:50%;color:var(--note-accent)}
+.profile-page .research-notes-dialog .notes-edition>summary{
+ background:linear-gradient(90deg,color-mix(in srgb,var(--notes-gilt) 7%,transparent),transparent 60%)
+}
+.profile-page .research-notes-dialog .notes-bibliography-actions{border:3px double var(--notes-rule);padding:13px}
+.profile-page .research-notes-dialog .notes-primary{
+ border:3px double var(--note-on-accent);box-shadow:0 0 0 1px var(--note-accent);min-height:46px;
+}
+.profile-page .research-notes-dialog .notes-footer{border-top:3px double var(--notes-rule);flex-wrap:wrap;padding-top:4px}
+.profile-page .research-notes-dialog .notes-footer .notes-ornamental-band{width:min(220px,66%);height:21px;flex:0 0 100%;object-fit:contain;max-width:100%}
+.profile-page #work-bibliography-dialog .notes-bibliography-intro{
+ border-bottom:1px solid var(--notes-rule);margin:0 var(--notes-inset);padding:18px 0 12px
+}
+.profile-page #work-bibliography-dialog .notes-bibliography-fields{padding-top:18px}
+@media(max-width:700px){
+ .profile-page .research-notes-dialog,.profile-page #work-bibliography-dialog{--notes-inset:14px}
+ .profile-page .research-notes-dialog .notes-header{grid-template-columns:minmax(0,1fr) 44px;gap:6px 8px;padding:7px var(--notes-inset) 13px}
+ .profile-page .research-notes-dialog .notes-header h2{font-size:1.48rem}
+ .profile-page .research-notes-dialog .notes-ornamental-band{width:72%;height:22px}
+ .profile-page .research-notes-dialog .notes-corner{width:30px;height:30px;top:4px;opacity:.65}
+ .profile-page .research-notes-dialog .notes-corner-left{left:4px}
+ .profile-page .research-notes-dialog .notes-corner-right{right:4px}
+ .profile-page .research-notes-dialog .notes-editor{border-left:0;border-bottom:3px double var(--notes-rule)}
+ .profile-page .research-notes-dialog .notes-card{padding:14px}
+ .profile-page .research-notes-dialog .notes-section-heading{padding-bottom:10px}
+ .profile-page .research-notes-dialog .notes-footer .notes-ornamental-band{height:17px}
+}
+@media(min-width:390px) and (max-width:700px){
+ .profile-page .research-notes-dialog .notes-header{grid-template-columns:minmax(0,1fr) 48px 44px}
+ .profile-page .research-notes-dialog .notes-frontispiece{display:block;width:48px;align-self:start}
+}
+@media(prefers-reduced-motion:reduce){
+ .profile-page .research-notes-dialog :is(.notes-ornamental-band,.notes-corner,.notes-frontispiece){animation:none!important;transition:none!important}
+}

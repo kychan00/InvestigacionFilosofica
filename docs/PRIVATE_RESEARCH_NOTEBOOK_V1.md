@@ -55,3 +55,6 @@ Pruebas adicionales: precarga de ficha guardada frente a edición histórica en 
 
 ## Rediseño editorial de modales
 Cabeceras con frontispicios SVG locales por tema (monograma, rosa cartográfica, libro y carta celeste), jerarquía editorial, separación de archivo y escritura, controles y tarjetas de cita refinados, acordeones de metadatos, ficha bibliográfica con los mismos tokens que el cuaderno. En móvil se prioriza escritura, se oculta el ornamento y se conserva un único flujo de scroll. No cambian modelo, reglas ni persistencia. Smoke de geometría y tema en los dos modales: 64 combinaciones, con capturas. Pendiente CI.
+
+### Variante barroca de los modales
+Se añaden marcos dobles de encuadernación, frisos simétricos de volutas, esquinas de acanto grabadas, medallones ornamentales con cuatro motivos, cartelas de sección, comillas decorativas y sellos. Paletas existentes; dorado de tinta en Marginalia, contraste claro/oscuro, miniatura del medallón a partir de 390 px, sin ornamento encima de campos ni recursos externos. SVG originales e inertes. Smoke ampliado a comprobar ornamentos, controles de cierre de 44 px, geometría de acordeones abiertos y capturas de escritorio y móvil; no se alteran datos, reglas ni flujos. Pendiente CI de la variante.

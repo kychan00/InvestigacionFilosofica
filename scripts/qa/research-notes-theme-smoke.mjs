@@ -238,8 +238,21 @@ try {
         assert.ok(measured.left>=-1&&measured.right<=width+1,JSON.stringify({width,shell,mode,measured}));
         assert.ok(measured.scroll<=measured.client+2,JSON.stringify({width,shell,mode,measured}));
         assert.notEqual(measured.bg,measured.fg);
+        const ornament=await page.locator("#research-notes-dialog .notes-header").evaluate(h=>{
+          const band=h.querySelector(".notes-ornamental-band"),close=h.querySelector("[data-notes-close]"),svg=h.querySelector(".notes-frontispiece");
+          return {band:band.getBoundingClientRect().width,cornerCount:h.querySelectorAll(".notes-corner").length,pointer:getComputedStyle(band).pointerEvents,close:close.getBoundingClientRect().width,medallion:getComputedStyle(svg).display};
+        });
+        assert.ok(ornament.band>0&&ornament.cornerCount===2&&ornament.pointer==="none"&&ornament.close>=44,JSON.stringify({width,shell,mode,ornament}));
+        if(width>=390)assert.notEqual(ornament.medallion,"none");
+        if(width===320||width===390){
+          const details=page.locator("#research-notes-dialog form > details.notes-edition");
+          for(const d of await details.all())await d.locator("summary").click();
+          const expanded=await page.locator("#research-notes-dialog").evaluate(d=>({scroll:d.scrollWidth,client:d.clientWidth}));
+          assert.ok(expanded.scroll<=expanded.client+2,JSON.stringify({width,shell,mode,expanded}));
+          for(const d of await details.all())await d.locator("summary").click();
+        }
         snapshots.push({shell,mode,bg:measured.bg,fg:measured.fg});
-        if(width===390)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-modal.png",animations:"disabled"});
+        if(width===390||width===1440){await page.locator("#research-notes-dialog").evaluate(d=>d.scrollTop=0);await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-"+width+"-baroque-modal.png",animations:"disabled"});}
         await page.locator("[data-notes-close]").click();
         // Both modal shells use the same palette; verify every combination.
         await page.locator('[data-profile-nav="biblioteca"]').click();
@@ -250,6 +263,8 @@ try {
         const bm=await sheet.evaluate(d=>{const r=d.getBoundingClientRect(),s=getComputedStyle(d);return {left:r.left,right:r.right,scroll:d.scrollWidth,client:d.clientWidth,bg:s.backgroundColor,fg:s.color};});
         assert.ok(bm.left>=-1&&bm.right<=width+1&&bm.scroll<=bm.client+2,JSON.stringify({width,shell,mode,bm}));
         assert.equal(bm.bg,measured.bg);assert.equal(bm.fg,measured.fg);
+        assert.equal(await sheet.locator(".notes-header .notes-corner").count(),2);
+        assert.ok(await sheet.locator(".notes-header .notes-ornamental-band").isVisible());
         if(width===390||width===1440)await page.screenshot({path:"artifacts/research-notes-theme/"+shell+"-"+mode+"-"+width+"-bibliography.png",animations:"disabled"});
         await sheet.locator("[data-bibliography-close]").click();
         await page.locator('[data-profile-nav="proyectos"]').click();
