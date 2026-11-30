@@ -49,3 +49,13 @@ test("review revision is rechecked against current displayed work",async()=>{
 test("offline compiler refuses unapproved publication before reading corpus",()=>{
  assert.throws(()=>compileRelease({approval:{},corpus:"missing"}),/attestations/);
 });
+
+test("non-article documents retain public search but never fetch automatic recovery",async()=>{
+ const {loader,calls}=setup();
+ for(const type of ["book","book-chapter","thesis",undefined]){
+  const r=await loader.access({...work,type});
+  assert.ok(r.searchUrl);
+  assert.equal(r.recordUrl,null);
+ }
+ assert.equal(calls.length,0);
+});

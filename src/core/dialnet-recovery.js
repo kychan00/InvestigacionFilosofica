@@ -1,6 +1,6 @@
 // Phase 05: offline recovery orchestration. No network, writes or production enablement.
 import { resolveDialnetCandidates, MATCH_POLICY_VERSION } from "./dialnet-contrast.js";
-import { buildDialnetSearchUrl } from "./dialnet-search.js";
+import { buildDialnetSearchUrl, isDialnetRecoveryArticle } from "./dialnet-search.js?v=20261130-all-types-v1";
 
 export const RECOVERY_POLICY = "dialnet-recovery-v1";
 const DAY = 86400000;
@@ -83,7 +83,7 @@ export function planDialnetRecovery(work, {snapshot=null, doiObservation=null, r
   const result = {policy:RECOVERY_POLICY, doiHealth, reason:recoveryReason(doiHealth.state),
     searchUrl, status:searchUrl?"search-only":"unsupported", recordUrl:null, candidate:null,
     publisherAccess:"unchecked", fullText:"unknown", evaluations:[]};
-  if (!searchUrl) return result;
+  if (!searchUrl || !isDialnetRecoveryArticle(work)) return result;
   // Snapshot is supplied by an authorized local index, not live client requests.
   // A partial/truncated candidate batch cannot establish uniqueness.
   if (snapshot?.provider !== "dialnet" || snapshot.schemaVersion !== 1 ||

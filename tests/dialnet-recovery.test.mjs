@@ -73,7 +73,13 @@ test("contradictory and deleted records never promoted",()=>{
 });
 test("not an article and immutable inputs",()=>{
  const before=JSON.stringify([work,snapshot,review,health]);
- assert.equal(plan({...work,type:"book"},opts).status,"unsupported");
+ for(const type of ["book","book-chapter","thesis","preprint","unknown",undefined]){
+   const r=plan({...work,type},{...opts,reviews:[review],allowReviewedLinks:true});
+   assert.equal(r.status,"search-only");
+   assert.ok(r.searchUrl);
+   assert.equal(r.recordUrl,null);
+   assert.deepEqual(r.evaluations,[]);
+ }
  plan(work,{...opts,reviews:[review],doiObservation:health,allowReviewedLinks:true});
  assert.equal(JSON.stringify([work,snapshot,review,health]),before);
 });

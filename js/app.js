@@ -7,9 +7,9 @@ import {
 import {
   buildInstitutionalLinks
 } from "../src/core/institutional-links.js";
-import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-v1";
-import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-v6";
-import { publicDialnetRelease } from "../src/core/dialnet-release.js?v=20261130-v11";
+import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-all-types-v1";
+import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-all-types-v1";
+import { publicDialnetRelease } from "../src/core/dialnet-release.js?v=20261130-all-types-v1";
 
 import {
   effectiveLanguage
