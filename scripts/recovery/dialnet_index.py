@@ -65,7 +65,7 @@ def begin_delta(db, since):
         db.execute("DELETE FROM tokens")
         put(db,"checkpoint",{"complete":False,"next":None,"pages":0,"mode":"delta","since":since})
 
-def apply_page(db, payload, expected_token=None):
+def apply_page(db, payload, expected_token=None, *, evidence=None, expected_pages=None):
     if expected_token is not None and (not isinstance(expected_token,str) or not expected_token or len(expected_token)>MAX_TOKEN):
         raise ValueError("Invalid expected token")
     page = parse_records(payload)
@@ -75,7 +75,7 @@ def apply_page(db, payload, expected_token=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         cp = get(db,"checkpoint")
-        if cp["complete"] or cp["next"] != expected_token:
+        if cp["complete"] or cp["next"] != expected_token or (expected_pages is not None and cp["pages"] != expected_pages):
             raise ValueError("Checkpoint mismatch")
         if nxt is not None and db.execute("SELECT 1 FROM tokens WHERE token=?",(nxt,)).fetchone():
             raise ValueError("Continuation cycle")
@@ -104,6 +104,9 @@ def apply_page(db, payload, expected_token=None):
         if nxt is not None:
             db.execute("INSERT INTO tokens VALUES (?)",(nxt,))
         cp.update(complete=nxt is None,next=nxt,pages=cp["pages"]+1)
+        if evidence is not None:
+            db.execute("CREATE TABLE IF NOT EXISTS page_evidence (seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
+            db.execute("INSERT INTO page_evidence(payload) VALUES (?)", (json.dumps(evidence, sort_keys=True),))
         put(db,"checkpoint",cp)
         return cp
 
