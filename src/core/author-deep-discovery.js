@@ -118,7 +118,7 @@ export function mergeAuthorArchives(initial = [], additions = []) {
     const historical = item => item?.attributionEvidence === "curated-historical-authority";
     const authorMatch = item => (item?.authors || []).some(person => {
       const name = normalizeAuthorName(person.name || person.displayName || "");
-      const id = String(person.id || "").match(/(?:openalex\\.org\\/)?A?(\\d+)$/i)?.[1];
+      const id = String(person.id || "").match(/(?:openalex\.org\/)?A?(\d+)$/i)?.[1];
       return (!id || id === "5101074400") && ["martin heidegger","heidegger martin"].includes(name);
     });
     const conflict = candidate && (historical(candidate) || historical(work)) &&
