@@ -8,6 +8,7 @@ import {
   buildInstitutionalLinks
 } from "../src/core/institutional-links.js";
 import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-v1";
+import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-v6";
 
 import {
   effectiveLanguage
@@ -2074,7 +2075,18 @@ function renderRecordDetails(
   }
 
 
-  const dialnetSearchUrl = buildDialnetSearchUrl(item);
+  const dialnetAccess = publicDialnetSession.access(item);
+  const dialnetSearchUrl = dialnetAccess.searchUrl;
+  if (dialnetAccess.status === "reviewed-record" && dialnetAccess.recordUrl) {
+    accessLinks.push(`
+      <a class="cinematic-action"
+         href="${escapeHtml(dialnetAccess.recordUrl)}"
+         target="_blank" rel="noopener noreferrer"
+         title="Registro bibliográfico revisado; acceso al texto completo no comprobado">
+        Registro en Dialnet ↗
+      </a>
+    `);
+  }
   if (dialnetSearchUrl) {
     accessLinks.push(`
       <a class="cinematic-action"
