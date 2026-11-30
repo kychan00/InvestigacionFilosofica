@@ -12,10 +12,11 @@ const heideggerNames = new Set(["Martin Heidegger","Martín Heidegger","Heidegge
 function historicalBibliography(author) {
   const name = normalizeAuthorName(author.displayName || author.sourceDisplayName || "");
   const sourceName = normalizeAuthorName(author.sourceDisplayName || author.displayName || "");
-  const id = String(author.id || "").match(/(?:openalex\.org\/)?(A\d+)$/i)?.[1]?.toUpperCase();
+  const id = String(author.id || "").match(/^(?:https?:\/\/openalex\.org\/)?A?(\d+)$/i)?.[1];
+  const openalexId = id ? "A"+id : null;
   const qid = String(author.wikidataId || "").replace(/^https?:\/\/www\.wikidata\.org\/entity\//i,"");
   if (author.orcid || author.orcidId || (qid && qid !== HEIDEGGER_WIKIDATA_ID) ||
-      (id && id !== HEIDEGGER_OPENALEX_ID)) return null;
+      (openalexId && openalexId !== HEIDEGGER_OPENALEX_ID)) return null;
   if (!heideggerNames.has(name) || !heideggerNames.has(sourceName)) return null;
   // Exact identifiers are never replaced by a name-only match.
   if (author.id && !id && !qid && !String(author.id).startsWith("name:") &&
