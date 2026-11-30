@@ -12,7 +12,7 @@ import {
   fetchOrcidPublicProfile
 } from "../sources/orcid.js?v=20261112-orcid-profile-v1";
 import { normalizedAuthorOrcid, authorWorkSources } from "./author-provenance.js";
-import { getCuratedAuthorBibliography } from "./curated-author-bibliography.js?v=20261101-curated-bibliography-v1";
+import { getCuratedAuthorBibliography } from "./curated-author-bibliography.js?v=20261130-heidegger-v1";
 
 /*
  * Author catalogue policy: NEVER contact api.openalex.org from the
@@ -110,9 +110,21 @@ export function mergeAuthorArchives(initial = [], additions = []) {
     const aliasIndex=curated
       ? titleAliases(work).map(alias=>byTitleOnly.get(alias)).find(index=>index!==undefined)
       : byCuratedTitleOnly.get(normalizeAuthorName(work.title||""));
-    const index = byId.get(key) ??
+    const candidateIndex = byId.get(key) ??
       (titleKey !== ":" ? byTitle.get(titleKey) : undefined) ??
       aliasIndex;
+    // Historical volumes must not inherit a review or homonymous work by title.
+    const candidate = merged[candidateIndex];
+    const historical = item => item?.attributionEvidence === "curated-historical-authority";
+    const authorMatch = item => (item?.authors || []).some(person => {
+      const name = normalizeAuthorName(person.name || person.displayName || "");
+      const id = String(person.id || "").match(/(?:openalex\\.org\\/)?A?(\\d+)$/i)?.[1];
+      return (!id || id === "5101074400") && ["martin heidegger","heidegger martin"].includes(name);
+    });
+    const conflict = candidate && (historical(candidate) || historical(work)) &&
+      (historical(candidate) && historical(work) ? candidate.volume !== work.volume :
+        !authorMatch(historical(candidate) ? work : candidate));
+    const index = conflict ? undefined : candidateIndex;
 
     if (index === undefined) {
       const enriched=enrichedWork({
@@ -127,6 +139,7 @@ export function mergeAuthorArchives(initial = [], additions = []) {
     const existing = merged[index];
     const existingCurated=existing.metadataAuthority==="curated"||existing.reviewed===true;
     const preferIncoming =
+      historical(work) !== historical(existing) ? historical(work) :
       (curated && !existingCurated) ||
       Boolean(work.doi && !existing.doi) ||
       Boolean(work.abstract && !existing.abstract);
