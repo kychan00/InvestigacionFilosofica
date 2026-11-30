@@ -56,9 +56,11 @@ export function contrastDialnetRecord(work, candidate) {
   const aVariants = normalized([work.title, ...arr(work.titleVariants).map(v => typeof v === "string" ? v : v?.title)]);
   const titleExact = Boolean(aTitle && bTitles.includes(aTitle));
   const variantExact = intersect(aVariants, bTitles);
-  const titleSim = Math.max(0, ...aVariants.flatMap(a => bTitles.map(b => similarity(a,b))));
+  let titleSim = 0;
+  for (const a of aVariants) for (const b of bTitles) titleSim = Math.max(titleSim, similarity(a,b));
   const aAuthors = authors(work.authors), bAuthors = authors(m.creator);
-  const authorExact = fullNames(aAuthors) && fullNames(bAuthors) && sameAuthors(aAuthors,bAuthors);
+  const completeRoster = aAuthors.length === arr(work.authors).length && bAuthors.length === arr(m.creator).length;
+  const authorExact = completeRoster && fullNames(aAuthors) && fullNames(bAuthors) && sameAuthors(aAuthors,bAuthors);
   const authorConflict = fullNames(aAuthors) && fullNames(bAuthors) && !intersect(aAuthors,bAuthors);
   const aDoi = distinct([doi(work.doi)]), bDois = distinct(arr(m.identifier).map(doi));
   const doiExact = aDoi.length === 1 && bDois.length === 1 && aDoi[0] === bDois[0];
@@ -70,7 +72,8 @@ export function contrastDialnetRecord(work, candidate) {
   const genericTitle = !aTitle || GENERIC.has(aTitle) || aTitle.split(" ").length < 2;
   const url = officialUrl(candidate.record_url);
   const urlCandidates = distinct(arr(candidate.record_url_candidates).map(officialUrl));
-  const urlConsistent = Boolean(url && urlCandidates.length === 1 && urlCandidates[0] === url);
+  const allUrlsOfficial = Array.isArray(candidate.record_url_candidates) && candidate.record_url_candidates.every(officialUrl);
+  const urlConsistent = Boolean(url && allUrlsOfficial && urlCandidates.length === 1 && urlCandidates[0] === url);
   const ev = (condition, code, weight=0) => {
     if (condition) { result.evidence.push(code); result.score += weight; }
   };
