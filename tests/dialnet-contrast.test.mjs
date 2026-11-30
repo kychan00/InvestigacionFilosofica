@@ -78,3 +78,8 @@ test("does not mutate input or overwrite DOI or source provenance",()=>{
  resolve(work,[base]);
  assert.equal(JSON.stringify([work,base]),before);
 });
+
+test("malformed additional evidence cannot be discarded to promote a candidate",()=>{
+ assert.equal(contrast(work,candidate({creator:[...base.metadata.creator,null]})).status,"ambiguous");
+ assert.equal(contrast(work,{...base,record_url_candidates:[url,"javascript:alert(1)"]}).status,"contradictory");
+});
