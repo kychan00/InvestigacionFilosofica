@@ -34,12 +34,12 @@ export function benchmarkDialnet({size=10000}={}){
   if(got==="ambiguous"||got==="insufficient")abstained++;
   return {id,expected,got,label,pass:got===expected};
  });
- const decoys=Array.from({length:size},(_,i)=>record({title:["Historia de la filosofía política "+i],identifier:[]},{oai_id:"fixture:decoy:"+i}));
+ const decoys=Array.from({length:size},(_,i)=>record({title:["Historia de la filosofía política moderna crítica y pensamiento social "+i],identifier:[]},{oai_id:"fixture:decoy:"+i}));
  const snapshot={provider:"dialnet",schemaVersion:1,id:"synthetic-v1",observedAt:"2026-11-29T15:00:00Z",complete:true,records:[r,...decoys]};
  const t0=performance.now(),index=buildDialnetIndex(snapshot),buildMs=performance.now()-t0;
  const query={...w,title:"Arte y negatividad en Adorno"};
  // All decoys share common words with this separate probe.
- const common={...w,title:"Historia de la filosofía política 12",doi:null};
+ const common={...w,title:"Historia de la filosofía política moderna crítica y pensamiento social 12",doi:null};
  const t1=performance.now(),result=index.lookup(query),commonResult=index.lookup(common),lookupMs=performance.now()-t1;
  const recovery=planDialnetRecovery(w,{snapshot:result,now:NOW});
  const duplicate=resolveDialnetCandidates(w,[r,{...r,oai_id:"fixture:another"}]);
