@@ -7,6 +7,7 @@ import {
 import {
   buildInstitutionalLinks
 } from "../src/core/institutional-links.js";
+import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-v1";
 
 import {
   effectiveLanguage
@@ -2073,6 +2074,18 @@ function renderRecordDetails(
   }
 
 
+  const dialnetSearchUrl = buildDialnetSearchUrl(item);
+  if (dialnetSearchUrl) {
+    accessLinks.push(`
+      <a class="cinematic-action"
+         href="${escapeHtml(dialnetSearchUrl)}"
+         target="_blank" rel="noopener noreferrer"
+         title="Buscar por título y autor; coincidencia y texto completo no verificados">
+        Buscar en Dialnet ↗
+      </a>
+    `);
+  }
+
   const institutionalButtons =
     institutionalLinks.length
       ? `
@@ -3254,6 +3267,7 @@ function renderResult(
     item.doi
       ? `https://doi.org/${item.doi}`
       : null;
+  const dialnetSearchUrl = buildDialnetSearchUrl(item);
 
 
   const language =
@@ -3627,6 +3641,15 @@ function renderResult(
               `
               : ""
           }
+
+          ${dialnetSearchUrl ? `
+            <a class="result-secondary-link result-dialnet-link"
+               href="${escapeHtml(dialnetSearchUrl)}"
+               target="_blank" rel="noopener noreferrer"
+               title="Buscar por título y autor; coincidencia y texto completo no verificados">
+              Buscar en Dialnet ↗
+            </a>
+          ` : ""}
 
         </div>
 
