@@ -135,3 +135,56 @@ test("discoverAuthorArchive integra la bibliografía verificada aunque Hugging F
   assert.equal(adorno[0].metadataAuthority,"curated");
   assert.equal(result.complete,false);
 });
+
+
+test("Heidegger: authority-backed GA corpus with Spanish priority titles",()=>{
+  for(const id of ["https://openalex.org/A5101074400","5101074400",null]){
+    const {works}=getCuratedAuthorBibliography({id,displayName:"Martín Heidegger",sourceDisplayName:"Martin Heidegger"});
+    assert.equal(works.length,102);
+    assert.equal(new Set(works.map(w=>w.id)).size,102);
+    for(const [volume,title,year] of [
+      ["3","Kant y el problema de la metafísica",1981],
+      ["24","Los problemas fundamentales de la fenomenología",2000],
+      ["40","Introducción a la metafísica",1995]
+    ]){
+      const work=works.find(w=>w.volume===volume);
+      assert.equal(work.title,title);
+      assert.equal(work.year,year);
+      assert.equal(work.openAccess,null);
+      assert.ok(work.alternativeTitles.length>=2);
+    }
+  }
+  for(const author of [
+    {id:"https://openalex.org/A9999999999"},
+    {id:"9999999999"},
+    {wikidataId:"Q42"},
+    {orcid:"0000-0002-2222-2222"}
+  ]) assert.equal(getCuratedAuthorBibliography({...author,displayName:"Martin Heidegger"}).works.length,0);
+});
+
+test("Heidegger: federated metadata cannot replace curated edition or absorb a namesake article",()=>{
+  const works=getCuratedAuthorBibliography({id:"A5101074400",displayName:"Martin Heidegger"}).works;
+  const title="Los problemas fundamentales de la fenomenología";
+  const review={id:"https://openalex.org/W4415050644",title,year:1999,type:"article",authors:[{name:"William Betancourt Delgado"}],doi:"10.25100/pfilosofica.nsv0i10/11.15305",providers:["OpenAlex"]};
+  const german={id:"ia:ga24",title:"Die Grundprobleme der Phänomenologie",year:1975,authors:[{name:"Martin Heidegger"}],providers:["Internet Archive"]};
+  const merged=mergeAuthorArchives(works,[german,review]);
+  const ga24=merged.find(w=>w.volume==="24");
+  assert.equal(ga24.title,title);
+  assert.equal(ga24.year,2000);
+  assert.equal(ga24.doi,null);
+  assert.ok(ga24.providers.includes("Internet Archive"));
+  assert.ok(merged.find(w=>w.volume==="58"));
+  assert.ok(merged.find(w=>w.id===review.id));
+});
+
+test("Heidegger: curated corpus appears with empty federated responses",async()=>{
+  const result=await discoverAuthorArchive({
+    author:{id:"A5101074400",displayName:"Martin Heidegger"},
+    initialWorks:[],
+    snapshotImpl:async()=>({works:[],total:null,complete:false,pages:0,reason:"no-id"}),
+    federatedImpl:async()=>({status:"resolved",works:[],author:{catalogSources:[]}})
+  });
+  assert.equal(result.curatedWorks,102);
+  assert.ok(result.works.some(w=>w.volume==="24"));
+  assert.equal(result.complete,false);
+});
