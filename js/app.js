@@ -9,6 +9,7 @@ import {
 } from "../src/core/institutional-links.js";
 import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-v1";
 import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-v6";
+import { publicDialnetRelease } from "../src/core/dialnet-release.js?v=20261130-v11";
 
 import {
   effectiveLanguage
@@ -2092,6 +2093,7 @@ function renderRecordDetails(
       <a class="cinematic-action"
          href="${escapeHtml(dialnetSearchUrl)}"
          target="_blank" rel="noopener noreferrer"
+         data-dialnet-detail-search
          title="Buscar por título y autor; coincidencia y texto completo no verificados">
         Buscar en Dialnet ↗
       </a>
@@ -2604,6 +2606,23 @@ function openRecord(
   const saveAuthors = (item.authors || []).map(authorForSave).filter(Boolean);
   recordModalContent.innerHTML =
     renderRecordDetails(item, saveWork, saveAuthors);
+
+  // Only public record details, never saved/private library items. Default off.
+  const dialnetAnchor = recordModalContent.querySelector("[data-dialnet-detail-search]");
+  if (publicDialnetRelease.enabled && dialnetAnchor && !item.savedRecordView && item === saveWork) {
+    publicDialnetRelease.access(item).then(result => {
+      if (!dialnetAnchor.isConnected || recordModal.classList.contains("hidden") ||
+          result.status !== "reviewed-record" || !result.recordUrl) return;
+      const link = document.createElement("a");
+      link.className = "cinematic-action";
+      link.href = result.recordUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = "Registro bibliográfico revisado; acceso al texto completo no comprobado";
+      link.textContent = "Registro en Dialnet ↗";
+      dialnetAnchor.before(link);
+    }).catch(() => {});
+  }
 
   // Bind to the exact displayed record, including library deep links, rather
   // than looking up a possibly empty or unrelated search-results array.
