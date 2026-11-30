@@ -1,0 +1,207 @@
+{
+  "schemaVersion": 1,
+  "kind": "citation-pilot",
+  "notes": "Manual transcription of public citation facts; synthetic OAI envelopes/IDs, no OAI harvest or independent adjudication. Godoy article detail returned 503, so issue and author bibliography corroborate citation; direct URL not verified in this session. Missing identifier means not observed, not absent in source. Do not use for release approval.",
+  "cases": [
+    {
+      "id": "vilar-positive",
+      "stratum": "exact",
+      "label": "same",
+      "work": {
+        "id": "pilot:vilar-2018",
+        "type": "journal-article",
+        "title": "Arte y negatividad: releyendo a Adorno",
+        "authors": [
+          {
+            "name": "Gerard Vilar"
+          }
+        ],
+        "year": 2018,
+        "journal": "ArtCultura",
+        "doi": "10.14393/ArtC-V20n36-2018-1-02"
+      },
+      "candidate": {
+        "schema_version": 1,
+        "provider": "dialnet",
+        "status": "active",
+        "oai_id": "pilot:8227130",
+        "record_url": "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130",
+        "record_url_candidates": [
+          "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130"
+        ],
+        "metadata": {
+          "title": [
+            "Arte y negatividad: releyendo a Adorno"
+          ],
+          "creator": [
+            "Gerard Vilar"
+          ],
+          "date": [
+            "2018"
+          ],
+          "source": [
+            "Artcultura: Revista de História, Cultura e Arte"
+          ],
+          "identifier": []
+        }
+      },
+      "sources": [
+        "https://seer.ufu.br/index.php/artcultura/article/view/45621",
+        "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130",
+        "https://portalrecerca.uab.cat/en/publications/arte-y-negatividad-releyendo-a-adorno/"
+      ],
+      "rationale": "Same title, author, journal, volume and year; journal naming differs and pagination discrepancy retained in audit."
+    },
+    {
+      "id": "godoy-positive",
+      "stratum": "no-doi",
+      "label": "same",
+      "work": {
+        "id": "pilot:godoy-2018",
+        "type": "journal-article",
+        "title": "Negatividad y recepción estética: Las emociones difíciles a la luz del pensamiento dialéctico de Adorno",
+        "authors": [
+          {
+            "name": "María Jesús Godoy Domínguez"
+          }
+        ],
+        "year": 2018,
+        "journal": "Contrastes: Revista Internacional de Filosofía"
+      },
+      "candidate": {
+        "schema_version": 1,
+        "provider": "dialnet",
+        "status": "active",
+        "oai_id": "pilot:6794923",
+        "record_url": "https://dialnet.unirioja.es/servlet/articulo?codigo=6794923",
+        "record_url_candidates": [
+          "https://dialnet.unirioja.es/servlet/articulo?codigo=6794923"
+        ],
+        "metadata": {
+          "title": [
+            "Negatividad y recepción estética: Las emociones difíciles a la luz del pensamiento dialéctico de Adorno"
+          ],
+          "creator": [
+            "María Jesús Godoy Domínguez"
+          ],
+          "date": [
+            "2018"
+          ],
+          "source": [
+            "Contrastes: revista internacional de filosofía"
+          ],
+          "identifier": []
+        }
+      },
+      "sources": [
+        "https://revistas.uma.es/index.php/contrastes/article/view/5466",
+        "https://dialnet.unirioja.es/ejemplar/509229",
+        "https://www.seyta.org/socios-as/maria-jesus-godoy-dominguez-us/"
+      ],
+      "rationale": "Same title, author, journal, year and issue; DOI not established in this observation."
+    },
+    {
+      "id": "vilar-vs-godoy",
+      "stratum": "same-topic",
+      "label": "different",
+      "work": {
+        "id": "pilot:vilar-2018",
+        "type": "journal-article",
+        "title": "Arte y negatividad: releyendo a Adorno",
+        "authors": [
+          {
+            "name": "Gerard Vilar"
+          }
+        ],
+        "year": 2018,
+        "journal": "ArtCultura",
+        "doi": "10.14393/ArtC-V20n36-2018-1-02"
+      },
+      "candidate": {
+        "schema_version": 1,
+        "provider": "dialnet",
+        "status": "active",
+        "oai_id": "pilot:6794923",
+        "record_url": "https://dialnet.unirioja.es/servlet/articulo?codigo=6794923",
+        "record_url_candidates": [
+          "https://dialnet.unirioja.es/servlet/articulo?codigo=6794923"
+        ],
+        "metadata": {
+          "title": [
+            "Negatividad y recepción estética: Las emociones difíciles a la luz del pensamiento dialéctico de Adorno"
+          ],
+          "creator": [
+            "María Jesús Godoy Domínguez"
+          ],
+          "date": [
+            "2018"
+          ],
+          "source": [
+            "Contrastes: revista internacional de filosofía"
+          ],
+          "identifier": []
+        }
+      },
+      "sources": [
+        "https://seer.ufu.br/index.php/artcultura/article/view/45621",
+        "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130",
+        "https://portalrecerca.uab.cat/en/publications/arte-y-negatividad-releyendo-a-adorno/",
+        "https://revistas.uma.es/index.php/contrastes/article/view/5466",
+        "https://dialnet.unirioja.es/ejemplar/509229",
+        "https://www.seyta.org/socios-as/maria-jesus-godoy-dominguez-us/"
+      ],
+      "rationale": "Distinct authors and titles, same topic and year."
+    },
+    {
+      "id": "godoy-vs-vilar",
+      "stratum": "same-topic",
+      "label": "different",
+      "work": {
+        "id": "pilot:godoy-2018",
+        "type": "journal-article",
+        "title": "Negatividad y recepción estética: Las emociones difíciles a la luz del pensamiento dialéctico de Adorno",
+        "authors": [
+          {
+            "name": "María Jesús Godoy Domínguez"
+          }
+        ],
+        "year": 2018,
+        "journal": "Contrastes: Revista Internacional de Filosofía"
+      },
+      "candidate": {
+        "schema_version": 1,
+        "provider": "dialnet",
+        "status": "active",
+        "oai_id": "pilot:8227130",
+        "record_url": "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130",
+        "record_url_candidates": [
+          "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130"
+        ],
+        "metadata": {
+          "title": [
+            "Arte y negatividad: releyendo a Adorno"
+          ],
+          "creator": [
+            "Gerard Vilar"
+          ],
+          "date": [
+            "2018"
+          ],
+          "source": [
+            "Artcultura: Revista de História, Cultura e Arte"
+          ],
+          "identifier": []
+        }
+      },
+      "sources": [
+        "https://revistas.uma.es/index.php/contrastes/article/view/5466",
+        "https://dialnet.unirioja.es/ejemplar/509229",
+        "https://www.seyta.org/socios-as/maria-jesus-godoy-dominguez-us/",
+        "https://seer.ufu.br/index.php/artcultura/article/view/45621",
+        "https://dialnet.unirioja.es/servlet/articulo?codigo=8227130",
+        "https://portalrecerca.uab.cat/en/publications/arte-y-negatividad-releyendo-a-adorno/"
+      ],
+      "rationale": "Reverse pairing of distinct documents; not an independent new work."
+    }
+  ]
+}
