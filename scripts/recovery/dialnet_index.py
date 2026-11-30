@@ -46,6 +46,8 @@ def open_index(path, set_spec):
             if existing is None:
                 put(db,"set",set_spec)
                 put(db,"schema",1)
+                put(db,"totalPages",0)
+                put(db,"untrackedPages",0)
                 put(db,"checkpoint",{"complete":False,"next":None,"pages":0,"mode":"baseline"})
             elif existing != set_spec or get(db,"schema") != 1:
                 raise ValueError("Set or schema mismatch")
@@ -104,6 +106,12 @@ def apply_page(db, payload, expected_token=None, *, evidence=None, expected_page
         if nxt is not None:
             db.execute("INSERT INTO tokens VALUES (?)",(nxt,))
         cp.update(complete=nxt is None,next=nxt,pages=cp["pages"]+1)
+        total = get(db,"totalPages")
+        untracked = get(db,"untrackedPages")
+        # Unknown older databases are not retroactively certified.
+        if total is not None and untracked is not None:
+            put(db,"totalPages",total+1)
+            put(db,"untrackedPages",untracked+(evidence is None))
         if evidence is not None:
             db.execute("CREATE TABLE IF NOT EXISTS page_evidence (seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)")
             db.execute("INSERT INTO page_evidence(payload) VALUES (?)", (json.dumps(evidence, sort_keys=True),))
