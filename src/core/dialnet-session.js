@@ -1,7 +1,7 @@
 // Session-scoped public record lookup; no localStorage, fetch, or private-note access.
 import { buildDialnetIndex } from "./dialnet-index.js";
-import { planDialnetRecovery } from "./dialnet-recovery.js";
-import { buildDialnetSearchUrl } from "./dialnet-search.js";
+import { planDialnetRecovery } from "./dialnet-recovery.js?v=20261130-all-types-v1";
+import { buildDialnetSearchUrl, isDialnetRecoveryArticle } from "./dialnet-search.js?v=20261130-all-types-v1";
 
 export function createDialnetSession({manifest=null,maxEntries=64,clock=Date.now}={}){
   if(!Number.isSafeInteger(maxEntries)||maxEntries<1||maxEntries>256)throw new TypeError("Invalid cache limit");
@@ -18,7 +18,7 @@ export function createDialnetSession({manifest=null,maxEntries=64,clock=Date.now
   return Object.freeze({
     access(work){
       const searchUrl=buildDialnetSearchUrl(work);
-      if(!searchUrl||!index||!enabled)return {searchUrl,recordUrl:null,status:searchUrl?"search-only":"unsupported"};
+      if(!searchUrl||!isDialnetRecoveryArticle(work)||!index||!enabled)return {searchUrl,recordUrl:null,status:searchUrl?"search-only":"unsupported"};
       // Public bibliographic projection only. Never cache arbitrary object fields.
       const w={id:work.id,type:work.type,title:work.title,doi:work.doi,year:work.year,journal:work.journal,venue:work.venue,
         authors:(Array.isArray(work.authors)?work.authors:[]).map(a=>typeof a==="string"?a:{name:a?.name}),

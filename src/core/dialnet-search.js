@@ -8,9 +8,13 @@ function cleanTerm(value) {
     : "";
 }
 
+// Automatic bibliographic matching still supports articles only.
+export function isDialnetRecoveryArticle(item) {
+  return ARTICLE_TYPES.has(String(item?.type || "").trim().toLowerCase());
+}
+
 export function buildDialnetSearchUrl(item) {
-  if (!ARTICLE_TYPES.has(String(item?.type || "").trim().toLowerCase())) return null;
-  const title = cleanTerm(item.title);
+  const title = cleanTerm(item?.title);
   if (!title) return null;
   const author = (Array.isArray(item.authors) ? item.authors : [])
     .map(entry => cleanTerm(typeof entry === "string" ? entry : entry?.name))

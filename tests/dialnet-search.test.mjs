@@ -10,9 +10,13 @@ test("searches public Dialnet by title and first author, independently of DOI", 
   assert.equal(result.searchParams.get("querysDismax.DOCUMENTAL_TODO"), '"Arte y negatividad: releyendo a Adorno" "María Pérez"');
   assert.equal(buildDialnetSearchUrl({ ...item, doi: "10.1234/broken" }), result.href);
 });
-test("supports title-only article search and skips books or blank titles", () => {
+test("supports title-only search for any document type and skips blank titles", () => {
   assert.ok(buildDialnetSearchUrl({ type: "article", title: "Ética" }));
-  assert.equal(buildDialnetSearchUrl({ ...item, type: "book" }), null);
+  for (const type of ["book", "book-chapter", "thesis", "dissertation", "preprint", "conference-paper", "unknown", "", undefined, null]) {
+    assert.equal(buildDialnetSearchUrl({ ...item, type }), buildDialnetSearchUrl(item));
+  }
+  assert.ok(buildDialnetSearchUrl({ title: "Kant y el problema de la metafísica" }));
+  assert.equal(buildDialnetSearchUrl({ title: 42 }), null);
   assert.equal(buildDialnetSearchUrl({ ...item, title: "  " }), null);
   assert.equal(buildDialnetSearchUrl(null), null);
 });

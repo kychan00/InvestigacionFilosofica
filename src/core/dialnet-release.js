@@ -1,6 +1,6 @@
 // First-party, integrity-pinned, selective recovery packages. Disabled by default.
-import { planDialnetRecovery } from "./dialnet-recovery.js";
-import { buildDialnetSearchUrl } from "./dialnet-search.js";
+import { planDialnetRecovery } from "./dialnet-recovery.js?v=20261130-all-types-v1";
+import { buildDialnetSearchUrl, isDialnetRecoveryArticle } from "./dialnet-search.js?v=20261130-all-types-v1";
 
 const HEX=/^[a-f0-9]{64}$/;
 const ROOT=new URL("../../data/dialnet-recovery/",import.meta.url);
@@ -65,7 +65,7 @@ export function createDialnetReleaseLoader({config=DIALNET_RELEASE,fetcher=globa
  }
  return Object.freeze({enabled,async access(work){
   const safe=fallback(work);
-  if(!enabled||!safe.searchUrl||typeof work?.id!=="string"||!work.id.trim()||work.id.length>512)return safe;
+  if(!enabled||!safe.searchUrl||!isDialnetRecoveryArticle(work)||typeof work?.id!=="string"||!work.id.trim()||work.id.length>512)return safe;
   try{
    const m=await manifest(),now=clock(),observed=Date.parse(m.observedAt);
    if(!Number.isFinite(observed)||observed>now||now-observed>30*86400000)return safe;
