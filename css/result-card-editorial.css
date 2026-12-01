@@ -169,3 +169,95 @@ html body #results .result-card .result-links .result-doi-link:not(.dialnet-bran
   html body #results .result-card { background-image: none !important; box-shadow: none !important; }
   html body #results .result-card .result-links > :is(button,a) { forced-color-adjust: auto; }
 }
+
+/* Mobile illuminated folios. Ornaments are paint-only, embedded SVG masks and
+   background layers: no layout boxes, no extra requests, no running animation. */
+@media (max-width: 800px) and (forced-colors: none) {
+  html #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%2357728f%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%2357728f%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M0%208h45q13%200%2023-5l12%205-12%205Q58%208%2045%208M160%208h-45q-13%200-23-5l-12%205%2012%205q10-5%2023-5%22%2F%3E%3Cpath%20d%3D%22m80%202%207%206-7%206-7-6z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme="dark"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%239ab3cb%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%239ab3cb%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-corpus-shell="territory"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%2398734c%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%2398734c%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M0%208h40l17-4%2012%204-12%204-17-4M160%208h-40l-17-4-12%204%2012%204%2017-4%22%2F%3E%3Ccircle%20cx%3D%2280%22%20cy%3D%228%22%20r%3D%226%22%2F%3E%3Cpath%20d%3D%22M80%200v16M72%208h16m-12-4%208%208m0-8-8%208%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme="dark"][data-corpus-shell="territory"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%23dec0a0%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%23dec0a0%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-corpus-shell="marginalia"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%23a07a49%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%23a07a49%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M0%208h34c15%200%2012-7%2021-6s13%2011%203%2011c-6%200-5-6-1-6l16%201M160%208h-34c-15%200-12-7-21-6s-13%2011-3%2011c6%200%205-6%201-6l-16%201%22%2F%3E%3Cpath%20d%3D%22M80%201q-9%207%200%2014q9-7%200-14zm0%203v8M75%208h10%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme="dark"][data-corpus-shell="marginalia"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%23dfbd86%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%23dfbd86%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-corpus-shell="observatory"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%23947343%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%23947343%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-divider: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20160%2016%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.15%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M0%208h44m72%200h44M48%208h8m-4-4v8m56-4h8m-4-4v8M80%200v16M72%208h16%22%2F%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%228%22%20rx%3D%2220%22%20ry%3D%225%22%2F%3E%3Cellipse%20cx%3D%2280%22%20cy%3D%228%22%20rx%3D%229%22%20ry%3D%227%22%20transform%3D%22rotate(-28%2080%208)%22%2F%3E%3Ccircle%20cx%3D%2280%22%20cy%3D%228%22%20r%3D%222%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+  html[data-theme="dark"][data-corpus-shell="observatory"] #results .result-card {
+    --folio-mobile-corner-start: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20%20fill%3D%22none%22%20stroke%3D%22%23d9bc7b%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+    --folio-mobile-corner-end: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2048%2024%22%3E%3Cg%20transform%3D%22translate(48%2024)%20rotate(180)%22%20fill%3D%22none%22%20stroke%3D%22%23d9bc7b%22%20stroke-opacity%3D%22.56%22%20stroke-width%3D%22.85%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M2%2022V2H46M5%2018V5H31M8%2014V8H20M8%208Q18%200%2026%208Q32%2014%2038%205M8%208Q0%2018%208%2020M25%208q5%205%2010-1%22%2F%3E%3Cpath%20d%3D%22m12%205%203-3%203%203-3%203z%22%2F%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%225%22%20r%3D%221.2%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E");
+  }
+
+  html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results > .result-card,
+  html body #results .result-card {
+    background-image: var(--folio-mobile-corner-start), var(--folio-mobile-corner-end),
+      linear-gradient(130deg, var(--folio-tint), var(--folio-paper) 43%) !important;
+    background-size: 48px 24px, 48px 24px, 100% 100% !important;
+    background-position: left 5px top 5px, right 5px bottom 5px, center !important;
+    background-repeat: no-repeat !important;
+    box-shadow: inset 0 0 0 2px var(--folio-paper),
+      inset 0 0 0 3px var(--folio-ornament),
+      inset 0 0 0 5px var(--folio-paper),
+      inset 0 0 0 6px color-mix(in srgb, var(--folio-rule) 60%, transparent),
+      0 3px 12px #0000000b !important;
+  }
+  /* Preserve the frame when a touch browser keeps :hover active. */
+  html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results > .result-card:hover,
+  html body #results .result-card:hover {
+    box-shadow: inset 0 0 0 2px var(--folio-paper),
+      inset 0 0 0 3px var(--folio-ornament),
+      inset 0 0 0 5px var(--folio-paper),
+      inset 0 0 0 6px color-mix(in srgb, var(--folio-rule) 60%, transparent),
+      0 3px 12px #0000000b !important;
+  }
+  #results .result-card .result-visual {
+    outline: 1px solid color-mix(in srgb, currentColor 55%, transparent);
+    outline-offset: -4px;
+  }
+  #results .result-card .result-links::before {
+    top: -8px;
+    left: 50%;
+    width: min(80%, 160px);
+    height: 16px;
+    transform: translateX(-50%);
+    background: var(--folio-accent);
+    -webkit-mask: var(--folio-mobile-divider) center / contain no-repeat;
+    mask: var(--folio-mobile-divider) center / contain no-repeat;
+    pointer-events: none;
+  }
+  /* Engraved edge, not a thicker border: never change a button's tap geometry. */
+  html body #results .result-card .result-links > :is(button,a) {
+    background-image:
+      linear-gradient(180deg, #ffffff12, transparent 44%, #00000008),
+      linear-gradient(90deg, transparent, #ffffff26 20%, #ffffff26 80%, transparent) !important;
+    background-size: 100% 100%, calc(100% - 12px) 1px !important;
+    background-position: center, center top 3px !important;
+    background-repeat: no-repeat !important;
+  }
+  #results .result-card .result-title-row h2 {
+    font-variant-ligatures: common-ligatures;
+    text-wrap: pretty;
+  }
+}

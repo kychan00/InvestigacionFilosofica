@@ -156,6 +156,41 @@ try {
       assert.deepEqual(brandPaint, expectedBrands,
         "Brand colors must survive " + JSON.stringify({ width, mode, shell }));
 
+      const cardPaint = await page.evaluate(() => {
+        const card = document.querySelector("#results > .result-card");
+        const links = card.querySelector(".result-links");
+        const ornament = getComputedStyle(links, "::before");
+        const box = card.getBoundingClientRect();
+        return {
+          corner: getComputedStyle(card).backgroundImage,
+          mask: ornament.maskImage || ornament.webkitMaskImage,
+          pointer: ornament.pointerEvents,
+          actions: [...links.querySelectorAll(":scope > :is(button,a)")].map(el => {
+            const r = el.getBoundingClientRect();
+            return {
+              label: el.textContent.trim(),
+              width: r.width, height: r.height,
+              visible: getComputedStyle(el).display !== "none",
+              inside: r.left >= box.left - 1 && r.right <= box.right + 1 &&
+                r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+            };
+          })
+        };
+      });
+      const stateLabel = JSON.stringify({ width, mode, shell });
+      assert.equal(cardPaint.actions.length, 5, "All five actions are covered");
+      for (const action of cardPaint.actions) {
+        assert.ok(action.visible && action.inside && action.width >= 44 && action.height >= 44,
+          "Action geometry " + stateLabel + " " + JSON.stringify(action));
+      }
+      if (width <= 800) {
+        assert.ok(cardPaint.corner.includes("data:image/svg+xml"), "Missing mobile corner filigree " + stateLabel);
+        assert.ok(cardPaint.mask && cardPaint.mask !== "none", "Missing mobile divider ornament " + stateLabel);
+        assert.equal(cardPaint.pointer, "none", "Ornament must never intercept taps");
+      } else {
+        assert.ok(!cardPaint.corner.includes("data:image/svg+xml"), "Mobile corner leaked to desktop");
+      }
+
       if (shell === "territory") {
         const kant = await page.evaluate(async () => {
           const hero = getComputedStyle(document.querySelector(".hero-shell"), "::after");
