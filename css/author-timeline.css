@@ -1166,3 +1166,7 @@ html[data-theme="dark"] .author-page #author-timeline-root {
 #author-timeline-root .author-timeline-date-audit strong {color:var(--tl-ink);font-size:11px;line-height:1.5;}
 #author-timeline-root .author-timeline-review-notice {margin-top:8px;}
 #author-timeline-root .author-timeline-review-jump {margin:0 0 12px;}
+
+/* Attribution flags are textual and do not rely on color alone. */
+.author-page .author-attribution-review-tag{white-space:normal;overflow-wrap:anywhere;max-width:100%;border-style:dashed;}
+.author-page .author-attribution-review-notice{overflow-wrap:anywhere;line-height:1.6;}

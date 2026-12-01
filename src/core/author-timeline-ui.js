@@ -1,3 +1,4 @@
+import { createHistoricalArchiveReview } from "./author-historical-attribution.js?v=20261201-history-attribution-07d-v1";
 import { timelineHistoryAuthor } from "./author-timeline-history-identity.js?v=20261127-history-context-07ab-v1";
 import { intellectualHistory } from "./author-intellectual-history.js?v=20261127-history-evidence-v1";
 import { buildIntellectualHistoryPanel } from "./author-intellectual-history-ui.js?v=20261127-history-context-07ab-v1";
@@ -38,6 +39,7 @@ function renderTimeline(root, works, state, options) {
   const { onOpenWork, loading, authorOrcid } = options;
   const author=timelineHistoryAuthor(options.author,works);
   const verifiedHistory = intellectualHistory(author);
+  const attributionReview=createHistoricalArchiveReview(options.author,works);
   const regionalContexts={
     latin:{region:"latin",label:"Contexto de la filosofía latinoamericana",motif:"republic"},
     china:{region:"china",label:"Tradición filosófica china",motif:"china"},
@@ -207,6 +209,13 @@ function renderTimeline(root, works, state, options) {
       provenance.append(tag);
     }
     copy.append(provenance);
+    const attribution=attributionReview.decisions.get(work);
+    if(attribution&&attribution.reason!=="temporal-review"){
+      const note=el("span","author-timeline-date-audit");
+      note.dataset.attributionReview=attribution.status;
+      note.append(el("strong","",attribution.label),el("span","",attribution.detail));
+      copy.append(note);
+    }
     if(entry.dateAudit){
       const note=el("span","author-timeline-date-audit");
       note.dataset.dateAudit=entry.dateAudit.code;
