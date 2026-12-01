@@ -155,6 +155,10 @@ on:
       - "src/core/author-timeline.js"
       - "src/core/author-timeline-ui.js"
       - "tests/author-timeline.test.mjs"
+      - "src/core/author-temporal-review.js"
+      - "tests/author-temporal-review.test.mjs"
+      - "src/core/author-historical-attribution.js"
+      - "tests/author-historical-attribution.test.mjs"
       - "tests/remote-author-resolution.test.mjs"
       - ".github/workflows/mobile-ui-regression.yml"
   workflow_dispatch:
