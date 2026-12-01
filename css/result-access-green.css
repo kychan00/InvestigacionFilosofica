@@ -1,0 +1,42 @@
+/* External original-record access keeps its own calm green in every corpus theme. */
+:root {
+  --result-access-green: #32684e;
+  --result-access-hover: #28543f;
+  --result-access-border: #28543f;
+  --result-access-text: #ffffff;
+  --result-access-focus: #32684e;
+}
+html[data-theme="dark"] {
+  --result-access-green: #386b52;
+  --result-access-hover: #2d5943;
+  --result-access-border: #83aa93;
+  --result-access-focus: #a4c9b3;
+}
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-open-link.result-access-green,
+html body .result-links .result-open-link.result-access-green {
+  background: var(--result-access-green) !important;
+  border-color: var(--result-access-border) !important;
+  color: var(--result-access-text) !important;
+  box-shadow: none !important;
+}
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-open-link.result-access-green:is(:hover,:active),
+html body .result-links .result-open-link.result-access-green:is(:hover,:active) {
+  background: var(--result-access-hover) !important;
+  color: var(--result-access-text) !important;
+  transform: none !important;
+}
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-open-link.result-access-green:focus-visible,
+html body .result-links .result-open-link.result-access-green:focus-visible {
+  outline: 2px solid var(--result-access-focus) !important;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-open-link.result-access-green,
+  html body .result-links .result-open-link.result-access-green {
+    --result-access-green: ButtonFace;
+    --result-access-hover: ButtonFace;
+    --result-access-border: ButtonText;
+    --result-access-text: ButtonText;
+    --result-access-focus: Highlight;
+  }
+}
