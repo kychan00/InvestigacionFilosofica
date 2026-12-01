@@ -19,7 +19,10 @@ const result = [
   '<p class="result-abstract">Estudio académico sobre el movimiento de la conciencia.</p>',
   '<span class="provider">OpenAlex Philosophy</span>',
   '<div class="result-links"><button type="button" class="record-open">Ver ficha</button>',
-  '<a href="#results" class="result-doi-link">DOI</a></div></div>',
+  '<button type="button" class="result-secondary-link result-atlas-link">Ver en atlas</button>',
+  '<a href="#results" class="result-secondary-link result-open-link result-access-green">Registro original</a>',
+  '<a href="#results" class="result-doi-link">DOI</a>',
+  '<a href="#results" class="result-secondary-link result-dialnet-link dialnet-brand-link">Buscar en Dialnet ↗</a></div></div>',
   '<div class="score-panel"><span class="score">95</span></div>',
   '</article>'
 ].join("");
@@ -131,6 +134,27 @@ try {
         }));
       }, { mode, shell });
 
+      // Brand actions are independent of the selected corpus theme. Test all
+      // 32 combinations, outside the theme-specific navigation assertions.
+      await page.mouse.move(0, 0);
+      const expectedBrands = {
+        accessGreen: mode === "dark" ? "rgb(56, 107, 82)" : "rgb(50, 104, 78)",
+        dialnetRed: mode === "dark" ? "rgb(161, 75, 85)" : "rgb(150, 61, 71)"
+      };
+      // Read the settled colors after the editorial layer's transitions.
+      await page.waitForFunction(expected => {
+        const access = document.querySelector("#results .result-access-green");
+        const dialnet = document.querySelector("#results .dialnet-brand-link");
+        return access && dialnet &&
+          getComputedStyle(access).backgroundColor === expected.accessGreen &&
+          getComputedStyle(dialnet).backgroundColor === expected.dialnetRed;
+      }, expectedBrands, { timeout: 3000 });
+      const brandPaint = await page.evaluate(() => ({
+        accessGreen: getComputedStyle(document.querySelector("#results .result-access-green")).backgroundColor,
+        dialnetRed: getComputedStyle(document.querySelector("#results .dialnet-brand-link")).backgroundColor
+      }));
+      assert.deepEqual(brandPaint, expectedBrands,
+        "Brand colors must survive " + JSON.stringify({ width, mode, shell }));
 
       if (shell === "territory") {
         const kant = await page.evaluate(async () => {
