@@ -102,6 +102,25 @@ try {
 
     await page.goto(BASE, {waitUntil: "domcontentloaded"});
     await page.waitForTimeout(250);
+    // Verify real DOM identity and event handlers across incremental rendering.
+    await page.evaluate(async () => {
+      const { reconcileResultMarkup } = await import("./js/result-card-reconcile.js");
+      const root = document.createElement("div");
+      const card = '<article class="result-card" data-result-card-key="fixture:1"><button>Ver ficha</button></article>';
+      const second = '<article class="result-card" data-result-card-key="fixture:2"><button>Ver ficha</button></article>';
+      reconcileResultMarkup(root, card);
+      const first = root.firstElementChild;
+      let clicks = 0;
+      first.querySelector("button").addEventListener("click", () => clicks++);
+      reconcileResultMarkup(root, card + second);
+      if (root.firstElementChild !== first) throw Error("unchanged card was replaced");
+      first.querySelector("button").click();
+      if (clicks !== 1) throw Error("card action listener lost");
+      reconcileResultMarkup(root, second + card);
+      if (root.lastElementChild !== first) throw Error("card identity lost on reorder");
+      reconcileResultMarkup(root, card.replace("Ver ficha", "Updated"));
+      if (root.firstElementChild === first || root.children.length !== 1) throw Error("changed card not refreshed");
+    });
     externalRequests.length = 0;
 
     await page.evaluate(response => {

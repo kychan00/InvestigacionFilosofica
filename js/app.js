@@ -97,6 +97,7 @@ import {
 import { workSaveKey } from "./work-save-identity.js";
 import { authorSaveKey } from "./author-save-identity.js";
 import { createSearchResultAutoScroll } from "./search-result-auto-scroll.js";
+import { reconcileResultMarkup } from "./result-card-reconcile.js?v=20261130-v1";
 
 
 function bookmarkSaveSvg() {
@@ -3216,6 +3217,17 @@ function renderWorkAggregate(
 }
 
 
+function resultActionIcon(kind) {
+  const paths = {
+    record: '<path d="M4 3h11l5 5v13H4zM15 3v6h5M8 13h8M8 17h6"/>',
+    atlas: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 7 3 3m4 4 3 3m0-10-3 3m-4 4-3 3"/>',
+    external: '<path d="M13 5h6v6m0-6-9 9M19 14v5H5V5h5"/>',
+    doi: '<path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/>',
+    dialnet: '<path d="M4 4h11l5 5v11H4zM15 4v5h5M8 12h8M8 16h5"/>'
+  };
+  return `<svg class="result-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths[kind] || ""}</svg>`;
+}
+
 function renderResult(
   item,
   index
@@ -3385,6 +3397,7 @@ function renderResult(
     <article
       class="result-card"
       data-rank="${index + 1}"
+      data-result-card-key="${escapeHtml(resultIdentityKey(item) || "")}"
     >
       ${renderWorkSaveControl(item)}
 
@@ -3615,7 +3628,7 @@ function renderResult(
               recordId(item)
             )}"
           >
-            Ver ficha
+            ${resultActionIcon("record")}<span>Ver ficha</span>
           </button>
 
           ${atlasWorkIdentity ? `
@@ -3624,7 +3637,7 @@ function renderResult(
               data-research-atlas-work="${escapeHtml(atlasWorkIdentity)}"
               aria-controls="research-atlas-panel"
               title="Centrar esta obra en el Atlas de la búsqueda">
-              Ver en atlas
+              ${resultActionIcon("atlas")}<span>Ver en atlas</span>
             </button>
           ` : ""}
 
@@ -3659,9 +3672,9 @@ function renderResult(
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  ${escapeHtml(
+                  ${resultActionIcon("external")}<span>${escapeHtml(
                     resultLinkLabel
-                  )}
+                  )}</span>
                 </a>
               `
               : ""
@@ -3679,7 +3692,7 @@ function renderResult(
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  DOI
+                  ${resultActionIcon("doi")}<span>DOI</span>
                 </a>
               `
               : ""
@@ -3690,7 +3703,7 @@ function renderResult(
                href="${escapeHtml(dialnetSearchUrl)}"
                target="_blank" rel="noopener noreferrer"
                title="Buscar por título y autor; coincidencia y texto completo no verificados">
-              Buscar en Dialnet ↗
+              ${resultActionIcon("dialnet")}<span>Buscar en Dialnet ↗</span>
             </a>
           ` : ""}
 
@@ -5152,6 +5165,7 @@ window.addEventListener(
 );
 
 
+const boundResultActions = new WeakSet();
 function bindResultActions() {
   document
     .querySelectorAll(
@@ -5159,6 +5173,8 @@ function bindResultActions() {
     )
     .forEach(
       button => {
+        if (boundResultActions.has(button)) return;
+        boundResultActions.add(button);
         button.addEventListener(
           "click",
           () => {
@@ -5189,6 +5205,8 @@ function bindResultActions() {
     )
     .forEach(
       button => {
+        if (boundResultActions.has(button)) return;
+        boundResultActions.add(button);
         button.addEventListener(
           "click",
           () => {
@@ -7672,7 +7690,7 @@ function renderFilteredResults() {
   );
 
 
-  resultsEl.innerHTML =
+  let nextResultMarkup =
     errorHtml +
     (
       semanticResults ||
@@ -7691,9 +7709,7 @@ function renderFilteredResults() {
     currentFilteredResults.length >
     visibleLimit
   ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      `
+    nextResultMarkup += `
         <div class="load-more-wrap">
 
           <button
@@ -7710,10 +7726,34 @@ function renderFilteredResults() {
           </span>
 
         </div>
-      `
-    );
+      `;
 
 
+  } else if (
+    currentFilteredResults.length
+  ) {
+    nextResultMarkup += `
+        <div class="load-more-wrap">
+          <span>
+            Mostrando todos los
+            ${currentFilteredResults.length}
+            resultados cargados
+          </span>
+        </div>
+      `;
+  }
+
+
+  if (
+    !semanticResults &&
+    !authorOnlyResults
+  ) {
+    nextResultMarkup += fetchMoreButton("bottom");
+  }
+
+
+  reconcileResultMarkup(resultsEl, nextResultMarkup);
+  // Pager nodes are refreshed on every update; result cards are not.
     document
       .querySelector(
         "#load-more"
@@ -7725,34 +7765,6 @@ function renderFilteredResults() {
           renderFilteredResults();
         }
       );
-  } else if (
-    currentFilteredResults.length
-  ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      `
-        <div class="load-more-wrap">
-          <span>
-            Mostrando todos los
-            ${currentFilteredResults.length}
-            resultados cargados
-          </span>
-        </div>
-      `
-    );
-  }
-
-
-  if (
-    !semanticResults &&
-    !authorOnlyResults
-  ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      fetchMoreButton("bottom")
-    );
-  }
-
 
   document
     .querySelectorAll(
@@ -8166,9 +8178,11 @@ function renderSearchLoadingCards() {
         },
         () => `
           <div class="search-loading-card">
-            <span></span>
-            <span></span>
-            <span></span>
+            <div class="loading-folio-mark"></div>
+            <div class="loading-folio-body">
+              <span></span><span></span><span></span><span></span>
+              <div class="loading-folio-actions"><i></i><i></i><i></i></div>
+            </div>
           </div>
         `
       ).join("")}
@@ -8300,7 +8314,7 @@ function renderProgressiveSearch(
         );
 
 
-  resultsEl.innerHTML = `
+  reconcileResultMarkup(resultsEl, `
     <div class="search-live-progress has-results">
       <span class="search-live-spinner" aria-hidden="true"></span>
 
@@ -8323,7 +8337,7 @@ function renderProgressiveSearch(
     </div>
 
     ${resultMarkup}
-  `;
+  `);
 
 
   bindResultActions();
@@ -8833,10 +8847,7 @@ async function runSemanticSearch(
           ) / 1000
         );
 
-      resultsEl.innerHTML =
-        renderSemanticSearchLoading(
-          elapsedSeconds
-        );
+      reconcileResultMarkup(resultsEl, renderSemanticSearchLoading(elapsedSeconds));
 
       status.textContent =
         `Búsqueda semántica activa · ${elapsedSeconds} s transcurridos`;

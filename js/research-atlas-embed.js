@@ -1473,7 +1473,8 @@ function findCardWork(identity) {
 function cancelCardFocus() {
   if (pendingCardFocus?.button?.isConnected) {
     pendingCardFocus.button.removeAttribute("aria-busy");
-    pendingCardFocus.button.textContent = "Ver en atlas";
+    const label = pendingCardFocus.button.querySelector("span") || pendingCardFocus.button;
+    label.textContent = "Ver en atlas";
   }
   pendingCardFocus = null;
 }
@@ -1522,7 +1523,8 @@ resultsPanel.addEventListener("click", event => {
   cancelCardFocus();
   pendingCardFocus = { identity, query: currentQuery, button };
   button.setAttribute("aria-busy", "true");
-  button.textContent = "Preparando atlas…";
+  const label = button.querySelector("span") || button;
+  label.textContent = "Preparando atlas…";
   applyCardFocus(!topologyBuilding && Boolean(viewModel));
 });
 
