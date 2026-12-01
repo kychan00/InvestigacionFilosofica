@@ -19,7 +19,10 @@ const result = [
   '<p class="result-abstract">Estudio académico sobre el movimiento de la conciencia.</p>',
   '<span class="provider">OpenAlex Philosophy</span>',
   '<div class="result-links"><button type="button" class="record-open">Ver ficha</button>',
-  '<a href="#results" class="result-doi-link">DOI</a></div></div>',
+  '<button type="button" class="result-secondary-link result-atlas-link">Ver en atlas</button>',
+  '<a href="#results" class="result-secondary-link result-open-link result-access-green">Registro original</a>',
+  '<a href="#results" class="result-doi-link">DOI</a>',
+  '<a href="#results" class="result-secondary-link result-dialnet-link dialnet-brand-link">Buscar en Dialnet ↗</a></div></div>',
   '<div class="score-panel"><span class="score">95</span></div>',
   '</article>'
 ].join("");
@@ -308,9 +311,13 @@ try {
             note: getComputedStyle(document.querySelector(".hero-shell .search-panel"), "::before").color,
             activeUnderline: getComputedStyle(document.querySelector(".search-mode-option.is-active"), "::after").backgroundColor,
             recordAction: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).backgroundColor,
-            recordActionInk: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).color
+            recordActionInk: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).color,
+            accessGreen: getComputedStyle(document.querySelector(".result-access-green")).backgroundColor,
+            dialnetRed: getComputedStyle(document.querySelector(".dialnet-brand-link")).backgroundColor
           };
         });
+        assert.equal(openMenuPaint.accessGreen, mode === "dark" ? "rgb(56, 107, 82)" : "rgb(50, 104, 78)");
+        assert.equal(openMenuPaint.dialnetRed, mode === "dark" ? "rgb(161, 75, 85)" : "rgb(150, 61, 71)");
         for (const key of ["panel", "toolbar", "nav", "rail", "drawer"]) {
           assert.equal(p[key], surface,
             "Marginalia surface mismatch: " + JSON.stringify({ width, mode, key, p }));

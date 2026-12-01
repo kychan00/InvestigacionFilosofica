@@ -6,15 +6,26 @@
   --folio-rule: var(--corpus-record-border, var(--theme-line, #d5cec2));
   --folio-accent: var(--corpus-record-accent, var(--pg-blue, #344d69));
   --folio-tint: color-mix(in srgb, var(--folio-paper) 94%, var(--folio-accent));
+  --folio-ornament: color-mix(in srgb, var(--folio-accent) 42%, var(--folio-rule));
 }
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results > .result-card,
 html body #results .result-card {
   border-radius: 12px 12px 12px 4px !important;
-  background-image: linear-gradient(130deg, var(--folio-tint), var(--folio-paper) 42%) !important;
+  background-image:
+    linear-gradient(90deg, var(--folio-ornament) 28px, transparent 28px),
+    linear-gradient(0deg, var(--folio-ornament) 12px, transparent 12px),
+    linear-gradient(270deg, var(--folio-ornament) 28px, transparent 28px),
+    linear-gradient(180deg, var(--folio-ornament) 12px, transparent 12px),
+    linear-gradient(130deg, var(--folio-tint), var(--folio-paper) 42%) !important;
+  background-size: 28px 1px, 1px 12px, 28px 1px, 1px 12px, 100% 100% !important;
+  background-position: left 8px top 8px, left 8px top 8px, right 8px bottom 8px, right 8px bottom 8px, center !important;
+  background-repeat: no-repeat !important;
   box-shadow: inset 0 0 0 3px var(--folio-paper), inset 0 0 0 4px color-mix(in srgb, var(--folio-rule) 65%, transparent), 0 3px 12px #0000000b !important;
   animation: none !important;
   transform: none !important;
   transition: border-color .18s ease, box-shadow .18s ease !important;
 }
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results > .result-card:hover,
 html body #results .result-card:hover {
   box-shadow: inset 0 0 0 3px var(--folio-paper), inset 0 0 0 4px color-mix(in srgb, var(--folio-accent) 28%, var(--folio-rule)), 0 5px 16px #00000012 !important;
 }
@@ -29,6 +40,16 @@ html body #results .result-card:hover {
 #results .result-card .meta { line-height: 1.55; }
 #results .result-card .result-abstract { line-height: 1.58; }
 #results .result-card .result-visual { border-radius: 8px 8px 8px 2px; }
+@media (min-width: 821px) {
+  #results .result-card .result-visual {
+    outline: 1px solid color-mix(in srgb, var(--folio-ornament) 65%, transparent);
+    outline-offset: -5px;
+  }
+  #results .result-card .result-initial {
+    font-family: var(--corpus-folio-heading, Georgia, "Times New Roman", serif);
+    text-shadow: 0 1px 0 color-mix(in srgb, var(--folio-paper) 40%, transparent);
+  }
+}
 #results .result-card :is(.provider, .relevance-pill) {
   border-radius: 5px !important;
 }
@@ -75,14 +96,17 @@ html body #results .result-card .result-links > :is(button, a) {
 }
 #results .result-action-icon { width: 16px; height: 16px; flex: 0 0 16px; }
 #results .result-links > :is(button,a) span { min-width: 0; }
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-atlas-link.result-secondary-link,
 html[data-corpus-shell] body #results .result-card .result-links .result-atlas-link.result-secondary-link {
   background: var(--folio-tint) !important;
   border-color: var(--folio-accent) !important;
   color: var(--folio-ink) !important;
 }
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-atlas-link.result-secondary-link:is(:hover,:active),
 html[data-corpus-shell] body #results .result-card .result-links .result-atlas-link.result-secondary-link:is(:hover,:active) {
   background: color-mix(in srgb, var(--folio-tint) 88%, var(--folio-accent)) !important;
 }
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-doi-link:not(.dialnet-brand-link),
 html body #results .result-card .result-links .result-doi-link:not(.dialnet-brand-link) {
   background: var(--folio-paper) !important;
   color: var(--folio-ink) !important;
@@ -141,6 +165,7 @@ html body #results .result-card .result-links .result-doi-link:not(.dialnet-bran
   #results .search-live-spinner { animation: none !important; }
 }
 @media (forced-colors: active) {
+  html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results > .result-card,
   html body #results .result-card { background-image: none !important; box-shadow: none !important; }
   html body #results .result-card .result-links > :is(button,a) { forced-color-adjust: auto; }
 }
