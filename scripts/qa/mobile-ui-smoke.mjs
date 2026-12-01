@@ -208,7 +208,14 @@ try {
         doiBackground:
           getComputedStyle(document.querySelector(".result-card:nth-of-type(2) .result-doi-link")).backgroundColor,
         dialnetBackground: getComputedStyle(document.querySelector(".dialnet-brand-link")).backgroundColor,
-        allActions: [...document.querySelectorAll(".result-card .result-links > *")].map(el => ({ rect: rect(el), card: rect(el.closest(".result-card")) })),
+        allActions: [...document.querySelectorAll(".result-card .result-links > *")].map(el => ({
+          label: el.textContent.trim(),
+          institutional: el.classList.contains("institutional-card-link"),
+          display: getComputedStyle(el).display,
+          visibility: getComputedStyle(el).visibility,
+          rect: rect(el),
+          card: rect(el.closest(".result-card"))
+        })),
         cardBackground:
           getComputedStyle(document.querySelector(".result-card")).backgroundColor,
         cardBorderLeft:
@@ -304,8 +311,22 @@ try {
     );
     assert.equal(values.cardBackground, "rgb(244, 244, 244)", "Card must use neutral surface");
     assert.equal(values.dialnetBackground, "rgb(150, 61, 71)", "Dialnet must retain burgundy");
-    for (const {rect,card} of values.allActions) {
-      assert.ok(rect.height >= 44 && rect.left >= card.left - 1 && rect.right <= card.right + 1, "Every action remains within its card");
+    // Institutional access is intentionally hidden on result cards by redesign.css;
+    // its existing entry point is the bibliographic record. All other actions must
+    // actually be visible and have usable geometry, not merely exist in the DOM.
+    assert.equal(values.allActions.length, 8, "Fixture must exercise all eight actions");
+    for (const action of values.allActions) {
+      const {rect, card, label, institutional, display, visibility} = action;
+      if (institutional) {
+        assert.equal(display, "none", "Preserve existing institutional-card visibility policy");
+        continue;
+      }
+      assert.notEqual(display, "none", label + " unexpectedly hidden");
+      assert.equal(visibility, "visible", label + " unexpectedly invisible");
+      assert.ok(rect.width >= 44 && rect.height >= 44 &&
+        rect.left >= card.left - 1 && rect.right <= card.right + 1 &&
+        rect.top >= card.top - 1 && rect.bottom <= card.bottom + 1,
+        width + "px · action must fit: " + JSON.stringify(action));
     }
     assert.equal(values.cardBorderLeft, "rgb(15, 98, 254)", "Card accent should use the single blue token");
     for (const [name, radius] of [
