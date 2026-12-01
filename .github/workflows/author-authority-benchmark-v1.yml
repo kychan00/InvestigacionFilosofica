@@ -21,6 +21,12 @@ on:
       - "scripts/authority/build-documentary-review-v2.mjs"
       - "scripts/authority/build-scoped-review-v2.mjs"
       - "scripts/authority/build-review-workbench-v2.mjs"
+      - "src/ai/qwen3-authority-audit-contract.js"
+      - "src/ai/qwen3-browser-q8-runtime.js"
+      - "src/core/author-authority-qwen-triage-v2.js"
+      - "scripts/authority/qwen-authority-triage-browser-v2.js"
+      - "benchmark/author-authority/v2/qwen-triage.html"
+      - "tests/author-authority-qwen-triage-v2.test.mjs"
       - "scripts/authority/review-workbench-v2-browser.js"
       - "src/core/author-authority-review-workbench-v2.js"
       - "tests/author-authority-review-workbench-v2.test.mjs"
@@ -150,6 +156,9 @@ jobs:
 
       - name: Test offline review workbench contracts
         run: node --test tests/author-authority-review-workbench-v2.test.mjs
+
+      - name: Test automatic Qwen authority triage contracts (mock scorer, no GPU)
+        run: node --test tests/author-authority-qwen-triage-v2.test.mjs tests/qwen3-browser-q8-product-opt-in.test.mjs
 
       - name: Build self-contained scientific review workbench
         run: node scripts/authority/build-review-workbench-v2.mjs artifacts/author-authority-v2/snapshot artifacts/author-authority-v2/documentary-review artifacts/author-authority-v2/scoped-review artifacts/author-authority-v2/review-workbench

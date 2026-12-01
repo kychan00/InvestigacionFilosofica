@@ -8,6 +8,7 @@ import {
 import {
   QWEN3_BROWSER_Q8_CONTRACT
 } from "./qwen3-browser-q8-contract.js";
+import {AUTHORITY_QWEN_INSTRUCTION} from "./qwen3-authority-audit-contract.js";
 
 
 const SYSTEM_PREFIX =
@@ -452,20 +453,18 @@ export async function createQwen3BrowserQ8Scorer({
     suffixIds.length;
 
 
-  async function score(
+  async function scoreWithInstruction(
     record,
+    instruction,
     {
-      signal
+      signal,
+      strictLength=false
     } = {}
   ) {
     if (signal?.aborted) {
       throw abortError();
     }
 
-
-    const instruction =
-      QWEN3_BROWSER_Q8_CONTRACT
-        .instruction;
 
     const separator =
       instruction.endsWith("\n")
@@ -486,7 +485,7 @@ export async function createQwen3BrowserQ8Scorer({
           padding:
             false,
           truncation:
-            true,
+            !strictLength,
           max_length:
             contentMaxLength,
           return_tensor:
@@ -506,9 +505,9 @@ export async function createQwen3BrowserQ8Scorer({
       QWEN3_BROWSER_Q8_CONTRACT
         .maxLength
     ) {
-      throw new Error(
-        "La entrada tokenizada excedió 1024 tokens"
-      );
+      const error=new Error("La entrada tokenizada excedió 1024 tokens");
+      error.code="input-too-long";
+      throw error;
     }
 
 
@@ -659,7 +658,14 @@ export async function createQwen3BrowserQ8Scorer({
       sessionConfigs
     },
 
-    score,
+    score(record,options={}) {
+      return scoreWithInstruction(record,QWEN3_BROWSER_Q8_CONTRACT.instruction,options);
+    },
+
+    // Research-only alternate task; never used to change search ranking.
+    scoreAuthorityEvidence(record,{signal}={}) {
+      return scoreWithInstruction(record,AUTHORITY_QWEN_INSTRUCTION,{signal,strictLength:true});
+    },
 
     async dispose() {
       await model.dispose?.();
