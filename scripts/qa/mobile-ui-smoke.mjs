@@ -67,7 +67,7 @@ async function prepareFixture(page) {
       '<div class="result-links">',
       '<button class="record-open">Ver ficha</button>',
       '<button class="institutional-card-link">Biblioteca Virtual UdeG ↗</button>',
-      '<a class="result-secondary-link result-open-link" href="#results">Abrir</a>',
+      '<a class="result-secondary-link result-open-link result-access-green" href="#results">Abrir</a>',
       '<a class="result-secondary-link result-doi-link" href="#results">DOI</a>',
       '</div>',
       '</div>',
@@ -115,7 +115,9 @@ async function prepareFixture(page) {
     second.querySelector(".result-links").insertAdjacentHTML(
       "beforeend",
       '<button class="institutional-card-link">Biblioteca Virtual UdeG ↗</button>' +
-      '<a class="result-secondary-link result-doi-link" href="#results">DOI</a>'
+      '<a class="result-secondary-link result-doi-link" href="#results">DOI</a>' +
+      '<button type="button" class="result-secondary-link result-atlas-link">Ver en atlas</button>' +
+      '<a class="result-secondary-link result-dialnet-link dialnet-brand-link" href="#results">Buscar en Dialnet ↗</a>'
     );
     results.append(second);
     results.insertAdjacentHTML(
@@ -205,6 +207,15 @@ try {
           getComputedStyle(document.querySelector(".result-open-link")).backgroundColor,
         doiBackground:
           getComputedStyle(document.querySelector(".result-card:nth-of-type(2) .result-doi-link")).backgroundColor,
+        dialnetBackground: getComputedStyle(document.querySelector(".dialnet-brand-link")).backgroundColor,
+        allActions: [...document.querySelectorAll(".result-card .result-links > *")].map(el => ({
+          label: el.textContent.trim(),
+          institutional: el.classList.contains("institutional-card-link"),
+          display: getComputedStyle(el).display,
+          visibility: getComputedStyle(el).visibility,
+          rect: rect(el),
+          card: rect(el.closest(".result-card"))
+        })),
         cardBackground:
           getComputedStyle(document.querySelector(".result-card")).backgroundColor,
         cardBorderLeft:
@@ -295,20 +306,38 @@ try {
     );
     assert.deepEqual(
       [values.primaryBackground, values.secondaryBackground, values.doiBackground],
-      ["rgb(15, 98, 254)", "rgb(57, 57, 57)", "rgb(255, 255, 255)"],
-      "Result actions must use blue, graphite and white; no green legacy overrides"
+      ["rgb(15, 98, 254)", "rgb(50, 104, 78)", "rgb(255, 255, 255)"],
+      "Result actions must use blue, forest green and white"
     );
     assert.equal(values.cardBackground, "rgb(244, 244, 244)", "Card must use neutral surface");
+    assert.equal(values.dialnetBackground, "rgb(150, 61, 71)", "Dialnet must retain burgundy");
+    // Institutional access is intentionally hidden on result cards by redesign.css;
+    // its existing entry point is the bibliographic record. All other actions must
+    // actually be visible and have usable geometry, not merely exist in the DOM.
+    assert.equal(values.allActions.length, 8, "Fixture must exercise all eight actions");
+    for (const action of values.allActions) {
+      const {rect, card, label, institutional, display, visibility} = action;
+      if (institutional) {
+        assert.equal(display, "none", "Preserve existing institutional-card visibility policy");
+        continue;
+      }
+      assert.notEqual(display, "none", label + " unexpectedly hidden");
+      assert.equal(visibility, "visible", label + " unexpectedly invisible");
+      assert.ok(rect.width >= 44 && rect.height >= 44 &&
+        rect.left >= card.left - 1 && rect.right <= card.right + 1 &&
+        rect.top >= card.top - 1 && rect.bottom <= card.bottom + 1,
+        width + "px · action must fit: " + JSON.stringify(action));
+    }
     assert.equal(values.cardBorderLeft, "rgb(15, 98, 254)", "Card accent should use the single blue token");
     for (const [name, radius] of [
       ["Card", values.cardBorderRadius],
       ["Primary action", values.recordBorderRadius],
       ["Open action", values.openBorderRadius]
     ]) {
-      assert.equal(radius, "0px", name + " must have flat corners");
+      assert.ok(parseFloat(radius) >= 6 && parseFloat(radius) <= 12, name + " must use restrained rounded corners");
     }
     assert.equal(values.openShadow, "none", "Legacy green button shadow must be removed");
-    assert.match(values.resultTitleFont, /Helvetica Neue|Avenir Next|Arial/, "Card title uses design-system sans typography");
+    assert.match(values.resultTitleFont, /Georgia|Times New Roman/, "Card title uses editorial serif typography");
     assert.ok(
       values.doiButton.height >= 44 &&
         values.doiButton.left >= values.result.left &&

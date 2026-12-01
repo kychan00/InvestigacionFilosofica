@@ -395,3 +395,16 @@ test("Atlas stage reports persistent semantic connection counts after each final
     /Respaldo RA11 ·/
   );
 });
+
+test("card Atlas navigation uses canonical identity, not a new query or title match", () => {
+  assert.match(app, /atlasWorkIdentity = document.body.classList.contains\("author-view"\) \? null : resultIdentityKey\(item\)/);
+  assert.match(app, /data-research-atlas-work=/);
+  assert.match(app, /Ver en atlas/);
+  assert.match(embed, /n.identity === identity/);
+  assert.match(embed, /exact.length === 1/);
+  assert.match(embed, /pendingCardFocus/);
+  assert.match(embed, /request.query !== currentQuery/);
+  assert.match(embed, /setView\("atlas", \{ focus: true, fit: false, fromCard: true \}\)/);
+  assert.match(embed, /selectNode\(node.id, \{ center: true, fromCard: true \}\)/);
+  assert.match(embed, /view.zoom = Math.max\(2, view.zoom\)/);
+});

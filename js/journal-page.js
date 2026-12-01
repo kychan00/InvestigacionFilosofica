@@ -546,10 +546,11 @@ function journalSavePayload(record) {
   return {
     id: record.id || record.doi || record.title,
     title: record.title || "Sin título",
-    authors: authors(record).map(name => ({ name })),
+    authors: Array.isArray(record.authors)&&record.authors.length?record.authors.map(a=>typeof a==="string"?{name:a,sourceName:a}:{name:a.name||a.sourceName||"",sourceName:a.sourceName||""}).filter(a=>a.name):authors(record).map(name => ({ name,sourceName:name })),
     year: record.year ?? null,
     type: record.type || "journal-article",
     journal: record.journal || config.label,
+    volume: record.volume ?? "", issue: record.issueNumber ?? record.issue ?? "", pages: record.pages ?? record.publicationPages ?? "", publisher:record.publisher || "",
     doi: record.doi || "",
     abstract: record.abstract || "",
     tags: [

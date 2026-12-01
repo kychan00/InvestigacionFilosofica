@@ -19,7 +19,10 @@ const result = [
   '<p class="result-abstract">Estudio académico sobre el movimiento de la conciencia.</p>',
   '<span class="provider">OpenAlex Philosophy</span>',
   '<div class="result-links"><button type="button" class="record-open">Ver ficha</button>',
-  '<a href="#results" class="result-doi-link">DOI</a></div></div>',
+  '<button type="button" class="result-secondary-link result-atlas-link">Ver en atlas</button>',
+  '<a href="#results" class="result-secondary-link result-open-link result-access-green">Registro original</a>',
+  '<a href="#results" class="result-doi-link">DOI</a>',
+  '<a href="#results" class="result-secondary-link result-dialnet-link dialnet-brand-link">Buscar en Dialnet ↗</a></div></div>',
   '<div class="score-panel"><span class="score">95</span></div>',
   '</article>'
 ].join("");
@@ -131,6 +134,62 @@ try {
         }));
       }, { mode, shell });
 
+      // Brand actions are independent of the selected corpus theme. Test all
+      // 32 combinations, outside the theme-specific navigation assertions.
+      await page.mouse.move(0, 0);
+      const expectedBrands = {
+        accessGreen: mode === "dark" ? "rgb(56, 107, 82)" : "rgb(50, 104, 78)",
+        dialnetRed: mode === "dark" ? "rgb(161, 75, 85)" : "rgb(150, 61, 71)"
+      };
+      // Read the settled colors after the editorial layer's transitions.
+      await page.waitForFunction(expected => {
+        const access = document.querySelector("#results .result-access-green");
+        const dialnet = document.querySelector("#results .dialnet-brand-link");
+        return access && dialnet &&
+          getComputedStyle(access).backgroundColor === expected.accessGreen &&
+          getComputedStyle(dialnet).backgroundColor === expected.dialnetRed;
+      }, expectedBrands, { timeout: 3000 });
+      const brandPaint = await page.evaluate(() => ({
+        accessGreen: getComputedStyle(document.querySelector("#results .result-access-green")).backgroundColor,
+        dialnetRed: getComputedStyle(document.querySelector("#results .dialnet-brand-link")).backgroundColor
+      }));
+      assert.deepEqual(brandPaint, expectedBrands,
+        "Brand colors must survive " + JSON.stringify({ width, mode, shell }));
+
+      const cardPaint = await page.evaluate(() => {
+        const card = document.querySelector("#results > .result-card");
+        const links = card.querySelector(".result-links");
+        const ornament = getComputedStyle(links, "::before");
+        const box = card.getBoundingClientRect();
+        return {
+          corner: getComputedStyle(card).backgroundImage,
+          mask: ornament.maskImage || ornament.webkitMaskImage,
+          pointer: ornament.pointerEvents,
+          actions: [...links.querySelectorAll(":scope > :is(button,a)")].map(el => {
+            const r = el.getBoundingClientRect();
+            return {
+              label: el.textContent.trim(),
+              width: r.width, height: r.height,
+              visible: getComputedStyle(el).display !== "none",
+              inside: r.left >= box.left - 1 && r.right <= box.right + 1 &&
+                r.top >= box.top - 1 && r.bottom <= box.bottom + 1
+            };
+          })
+        };
+      });
+      const stateLabel = JSON.stringify({ width, mode, shell });
+      assert.equal(cardPaint.actions.length, 5, "All five actions are covered");
+      for (const action of cardPaint.actions) {
+        assert.ok(action.visible && action.inside && action.width >= 44 && action.height >= 44,
+          "Action geometry " + stateLabel + " " + JSON.stringify(action));
+      }
+      if (width <= 800) {
+        assert.ok(cardPaint.corner.includes("data:image/svg+xml"), "Missing mobile corner filigree " + stateLabel);
+        assert.ok(cardPaint.mask && cardPaint.mask !== "none", "Missing mobile divider ornament " + stateLabel);
+        assert.equal(cardPaint.pointer, "none", "Ornament must never intercept taps");
+      } else {
+        assert.ok(!cardPaint.corner.includes("data:image/svg+xml"), "Mobile corner leaked to desktop");
+      }
 
       if (shell === "territory") {
         const kant = await page.evaluate(async () => {

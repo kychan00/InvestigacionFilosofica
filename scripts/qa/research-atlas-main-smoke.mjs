@@ -102,6 +102,36 @@ try {
 
     await page.goto(BASE, {waitUntil: "domcontentloaded"});
     await page.waitForTimeout(250);
+    // Verify real DOM identity and event handlers across incremental rendering.
+    await page.evaluate(async () => {
+      const { reconcileResultMarkup } = await import("./js/result-card-reconcile.js");
+      const root = document.createElement("div");
+      const card = '<article class="result-card" data-result-card-key="fixture:1"><button>Ver ficha</button></article>';
+      const second = '<article class="result-card" data-result-card-key="fixture:2"><button>Ver ficha</button></article>';
+      reconcileResultMarkup(root, card);
+      const first = root.firstElementChild;
+      let clicks = 0;
+      first.querySelector("button").addEventListener("click", () => clicks++);
+      reconcileResultMarkup(root, card + second);
+      if (root.firstElementChild !== first) throw Error("unchanged card was replaced");
+      first.querySelector("button").click();
+      if (clicks !== 1) throw Error("card action listener lost");
+      reconcileResultMarkup(root, second + card);
+      if (root.lastElementChild !== first) throw Error("card identity lost on reorder");
+      reconcileResultMarkup(root, card.replace("Ver ficha", "Updated"));
+      if (root.firstElementChild === first || root.children.length !== 1) throw Error("changed card not refreshed");
+      const skeleton = '<div class="search-loading-grid"><div class="search-loading-card">Placeholder</div></div>';
+      const progress = label => '<div class="search-live-progress"><span class="search-live-spinner"></span><div><strong>'+label+'</strong></div></div>';
+      reconcileResultMarkup(root, progress("1 s") + skeleton);
+      const spinner = root.querySelector(".search-live-spinner"), grid = root.lastElementChild;
+      reconcileResultMarkup(root, progress("2 s") + skeleton);
+      if (root.querySelector(".search-live-spinner") !== spinner || root.lastElementChild !== grid) throw Error("loading skeleton or spinner remounted");
+      if (!root.textContent.includes("2 s")) throw Error("progress text not updated");
+      reconcileResultMarkup(root, card + card);
+      const duplicates = [...root.children];
+      reconcileResultMarkup(root, card);
+      if (duplicates.includes(root.firstElementChild)) throw Error("ambiguous identity reused");
+    });
     externalRequests.length = 0;
 
     await page.evaluate(response => {
@@ -265,7 +295,39 @@ try {
       "true"
     );
 
-    await page.locator("#research-view-atlas").click();
+    // Test the delegated action with the exact identity of a known fixture.
+    // The separate static contract verifies that actual result cards emit it.
+    await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Ver en atlas";
+      button.dataset.researchAtlasWork = "openalex:w700001";
+      document.querySelector("#results").append(button);
+      document.querySelector("#research-atlas-filter").value = "Quine";
+      document.querySelector("#research-atlas-filter").dispatchEvent(new Event("input"));
+    });
+    await page.locator('[data-research-atlas-work="openalex:w700001"]').click();
+    await page.waitForFunction(() => {
+      const title = document.querySelector("#research-atlas-detail .research-atlas-detail-title");
+      return title?.textContent === "Moral freedom and autonomy after Kant 2";
+    });
+    assert.equal(await page.locator("#research-view-atlas").getAttribute("aria-selected"), "true");
+    assert.equal(await page.locator("#research-atlas-filter").inputValue(), "");
+    assert.ok(parseInt(await page.locator("#research-atlas-zoom").innerText(), 10) >= 200);
+    await page.locator("#research-view-results").click();
+
+    // A click arriving during asynchronous topology construction is queued.
+    await page.evaluate(response => {
+      window.dispatchEvent(new CustomEvent("research-atlas:reset", { detail: { query: response.query } }));
+      window.dispatchEvent(new CustomEvent("research-atlas:search-response", {
+        detail: { response, phase: "complete", searchMode: "traditional" }
+      }));
+      document.querySelector('[data-research-atlas-work="openalex:w700001"]').click();
+    }, makeResponse(20));
+    await page.waitForFunction(() =>
+      document.querySelector("#research-atlas-detail .research-atlas-detail-title")?.textContent === "Moral freedom and autonomy after Kant 2"
+    );
+    assert.equal(await page.locator("#research-view-atlas").getAttribute("aria-selected"), "true");
     await page.evaluate(() => document.body.classList.add("author-view"));
     await page.waitForTimeout(30);
     assert.equal(

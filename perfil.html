@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="./css/theme.css?v=20261109-author-timeline-v2">
   <link rel="stylesheet" href="./css/profile.css?v=20261122-profile-mobile-autosave-v1-20261124-manual-identity">
   <link rel="stylesheet" href="./css/profile-observatorio.css?v=20261122-observatorio-v1">
+  <link rel="stylesheet" href="./css/research-notes.css?v=20261129-tablet-modals-v2">
 </head>
 
 <body class="profile-page profile-auth-pending" data-profile-shell="default">
@@ -282,6 +283,7 @@
             <nav class="project-view-switcher" aria-label="Vista del proyecto">
               <button type="button" data-project-view="works" class="is-active">Lecturas</button>
               <button type="button" data-project-view="authors">Autores</button>
+              <button type="button" data-project-view="notes">Cuaderno de notas</button>
               <button type="button" data-project-view="atlas">Atlas</button>
             </nav>
 
@@ -331,6 +333,42 @@
               <div id="project-author-list" class="project-author-list"></div>
             </section>
 
+            <section id="project-view-notes" class="project-workspace-view" data-project-view-panel="notes" hidden>
+              <header class="project-view-head"><div><span class="profile-kicker">Φ / CUADERNO PRIVADO</span><h3>Archivo de anotaciones</h3></div><p>Ideas, citas y reflexiones de sus lecturas, con su fuente original. Solo para este proyecto.</p></header>
+              <div class="notes-archive-controls">
+                <label>Buscar en el cuaderno<input type="search" data-notes-search placeholder="Concepto, autor, obra, página…"></label>
+                <label>Tipo<select data-notes-archive-type><option value="all">Todos</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option></select></label>
+                <label>Lectura<select data-notes-archive-work><option value="all">Todas las lecturas</option></select></label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-pinned> Solo destacadas</label>
+                <label class="notes-check"><input type="checkbox" data-notes-archive-detached> Solo lecturas retiradas</label>
+              </div>
+              <p data-notes-archive-status role="status" aria-live="polite"></p>
+              <details class="notes-export" data-notes-export>
+                <summary>Exportar cuaderno privado</summary>
+                <div class="notes-export-content">
+                  <p>Descargue sus anotaciones y referencias en este dispositivo. El archivo queda fuera de la protección de su perfil.</p>
+                  <label>Alcance<select><option value="all">Proyecto completo (incluye lecturas retiradas)</option><option value="filtered">Vista filtrada actual</option></select></label>
+                  <div class="notes-export-actions"><button type="button" data-notes-export-format="md" disabled>Markdown (.md)</button><button type="button" data-notes-export-format="xlsx" disabled>Excel (.xlsx)</button><button type="button" data-notes-export-format="apa" disabled>Citas APA (.txt)</button></div>
+                  <small data-notes-export-status role="status" aria-live="polite"></small>
+                </div>
+              </details>
+              <div class="notes-layout-switch" role="group" aria-label="Vista del cuaderno">
+                <button type="button" data-notes-layout="archive" aria-pressed="true">Archivo</button>
+                <button type="button" data-notes-layout="board" aria-pressed="false">Tabloide 2D</button>
+              </div>
+              <div data-notes-board class="research-notes-board" hidden>
+                <header class="board-toolbar"><span><strong>Tabloide de investigación</strong><small>Organice sus notas libremente · posiciones privadas</small></span>
+                  <div role="group" aria-label="Zoom del tablero"><button type="button" data-board-minus aria-label="Alejar">−</button><output data-board-zoom>100 %</output><button type="button" data-board-plus aria-label="Acercar">+</button><button type="button" data-board-fit>Encuadrar</button><button type="button" data-board-reset>Inicio</button></div>
+                </header>
+                <p data-board-status role="status" aria-live="polite"></p>
+                <div class="board-viewport" data-board-viewport tabindex="0" aria-label="Lienzo de notas. Arrastre el fondo para desplazarse. Use las asas de tarjeta o las flechas del teclado para moverlas.">
+                  <div data-board-sizer class="board-sizer"><div data-board-world class="board-world"></div></div>
+                </div>
+                <small class="board-help">Mouse: arrastre el fondo; Ctrl/Cmd + rueda para zoom. Pantalla táctil: arrastre el fondo o separe dos dedos. Las tarjetas se mueven con su asa. Archivo es la alternativa en lista.</small>
+              </div>
+              <div data-notes-archive-list class="notes-archive-list"></div>
+            </section>
+
             <section id="project-view-atlas" class="project-workspace-view" data-project-view-panel="atlas" hidden>
               <section class="project-atlas-panel">
                 <header>
@@ -342,6 +380,24 @@
                 </header>
                 <canvas id="project-atlas" width="1100" height="620" aria-label="Atlas privado del proyecto"></canvas>
               </section>
+              <section class="project-atlas-panel note-atlas-panel" data-note-atlas>
+                <header><div><span class="profile-kicker">Φ / CONSTELACIONES DE PENSAMIENTO</span><h3>Atlas de anotaciones</h3></div><p>Fuentes, relaciones manuales y afinidades léxicas calculadas en este dispositivo.</p></header>
+                <label class="notes-check"><input type="checkbox" data-note-atlas-suggestions checked> Mostrar afinidades sugeridas</label>
+                <p class="note-atlas-legend">Línea continua: relación manual · discontinua: sugerencia · fina: procedencia bibliográfica · roja: contradicción.</p>
+                <p data-note-atlas-status role="status" aria-live="polite"></p>
+                <div data-note-atlas-graph class="note-atlas-graph"></div>
+                <form class="note-atlas-form">
+                  <h4>Establecer una relación</h4>
+                  <label>Desde<select name="fromId" required></select></label>
+                  <label>Hacia<select name="toId" required></select></label>
+                  <label>Tipo<select name="type"><option value="affinity">Afinidad</option><option value="contradiction">Contradicción</option><option value="foundation">Fundamentación</option><option value="influence">Influencia</option><option value="question">Interrogación</option><option value="comparison">Comparación</option></select></label>
+                  <label>Justificación (opcional)<textarea name="description" maxlength="500" rows="2"></textarea></label>
+                  <button type="submit">Guardar relación</button>
+                  <small>Una relación por par de notas; al guardar el mismo par, se actualiza. No implica una relación histórica verificada.</small>
+                </form>
+                <div data-note-atlas-list class="note-atlas-list"></div>
+              </section>
+
             </section>
 
             <details id="project-settings" class="project-settings">
@@ -465,6 +521,7 @@
                   <option value="">Solo biblioteca</option>
                 </select>
               </label>
+              <details class="is-wide"><summary>Edición y datos bibliográficos (APA 7)</summary><p>Complete los datos de la publicación que conoce. Podrá revisarlos después desde la biblioteca; no es necesario inventar información que no consta.</p><div data-manual-bibliography class="notes-bibliography-fields"></div></details>
               <p class="manual-private-note is-wide">
                 Esta referencia será <strong>solo para usted</strong>. No se publica,
                 no entra al corpus y no altera los resultados del buscador.
@@ -634,7 +691,98 @@
     </div>
   </dialog>
 
+  <dialog id="research-notes-dialog" class="research-notes-dialog" aria-labelledby="research-notes-title">
+    <header class="notes-header"><svg class="notes-ornamental-band" viewBox="0 0 340 36" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(6 0)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><g transform="translate(334 0) scale(-1 1)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><path d="M170 3Q181 10 179 18Q177 26 170 32Q163 26 161 18Q159 10 170 3Z"/><path d="M170 9L175 18L170 27L165 18Z" fill="currentColor" fill-opacity=".45"/><path d="M156 18L151 14L146 18L151 22ZM184 18L189 14L194 18L189 22Z"/></svg><span class="notes-corner notes-corner-left" aria-hidden="true"><svg class="notes-corner-engraving" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 62V2H62M7 52V7H52M11 45C30 45 29 15 46 15C56 15 58 28 49 31C40 34 36 25 43 21C47 19 51 23 48 26M11 36C13 19 33 12 38 22M11 28Q7 15 20 11Q15 26 11 28M26 13Q28 4 40 9Q36 15 26 13M14 45Q30 50 22 60Q18 62 15 56" /><path d="M12 32Q4 24 10 14Q18 23 12 32ZM27 25Q32 9 41 13Q44 20 27 25ZM21 38Q39 32 35 43Q31 49 21 38Z" fill="currentColor" fill-opacity=".35"/><circle cx="7" cy="7" r="2" fill="currentColor"/><circle cx="59" cy="7" r="1.6" fill="currentColor"/><circle cx="7" cy="59" r="1.6" fill="currentColor"/></svg></span><span class="notes-corner notes-corner-right" aria-hidden="true"><svg class="notes-corner-engraving" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 62V2H62M7 52V7H52M11 45C30 45 29 15 46 15C56 15 58 28 49 31C40 34 36 25 43 21C47 19 51 23 48 26M11 36C13 19 33 12 38 22M11 28Q7 15 20 11Q15 26 11 28M26 13Q28 4 40 9Q36 15 26 13M14 45Q30 50 22 60Q18 62 15 56" /><path d="M12 32Q4 24 10 14Q18 23 12 32ZM27 25Q32 9 41 13Q44 20 27 25ZM21 38Q39 32 35 43Q31 49 21 38Z" fill="currentColor" fill-opacity=".35"/><circle cx="7" cy="7" r="2" fill="currentColor"/><circle cx="59" cy="7" r="1.6" fill="currentColor"/><circle cx="7" cy="59" r="1.6" fill="currentColor"/></svg></span>
+      <div class="notes-heading-copy"><span class="notes-eyebrow">Φ / CONSTELACIONES DE PENSAMIENTO</span>
+        <h2 id="research-notes-title" data-notes-work-title></h2>
+        <p data-notes-byline></p><small class="notes-project-seal" data-notes-project></small></div>
+      <svg class="notes-frontispiece" viewBox="0 0 112 112" aria-hidden="true" focusable="false"><g class="notes-medallion-frame" fill="none" stroke="currentColor" stroke-width=".65" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="56" cy="56" r="51" stroke-dasharray=".8 2.5"/><circle cx="56" cy="56" r="48"/><circle cx="56" cy="56" r="45" stroke-width=".4"/>
+ <g transform="rotate(0 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(90 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(180 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(270 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g>
+ <g transform="rotate(45 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(135 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(225 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(315 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g>
+ </g>
+  <g class="notes-art-default" fill="none" stroke="currentColor" stroke-width="1">
+    <rect x="15" y="15" width="82" height="82" rx="4"/><path d="M15 42H97M15 70H97M42 15V97M70 15V97" opacity=".35"/><circle cx="56" cy="56" r="30"/><path d="M56 26V86M26 56H86" opacity=".5"/>
+    <text x="56" y="68" text-anchor="middle" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="34">Φ</text>
+  </g>
+  <g class="notes-art-territory" fill="none" stroke="currentColor" stroke-width="1">
+    <circle cx="56" cy="56" r="39"/><circle cx="56" cy="56" r="30" stroke-dasharray="2 4"/><path d="M56 10V102M10 56H102M23 23L89 89M89 23L23 89" opacity=".48"/><path d="M56 23L64 48L89 56L64 64L56 89L48 64L23 56L48 48Z"/><path d="M56 23L64 48L56 56L48 48Z" fill="currentColor" opacity=".55"/>
+  </g>
+  <g class="notes-art-marginalia" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+    <path d="M56 30Q36 18 16 27V79Q36 70 56 84Q76 70 96 79V27Q76 18 56 30ZM56 30V84M12 34V88Q36 79 56 92Q76 79 100 88V34"/>
+    <path d="M24 37Q40 33 49 41M24 47Q40 43 49 51M24 57Q40 53 49 61M63 41Q77 33 88 37M63 51Q77 43 88 47M63 61Q77 53 88 57" opacity=".6"/>
+    <path d="M73 20V69L79 63L85 69V21" fill="currentColor" fill-opacity=".13"/>
+  </g>
+  <g class="notes-art-observatory" fill="none" stroke="currentColor" stroke-width="1">
+    <circle cx="56" cy="56" r="38" opacity=".4"/><ellipse cx="56" cy="56" rx="48" ry="23" transform="rotate(-28 56 56)"/><ellipse cx="56" cy="56" rx="22" ry="45" transform="rotate(35 56 56)" opacity=".6"/><path d="M24 38L48 63L75 31L90 72L48 63L31 85" stroke-dasharray="3 3"/>
+    <g fill="currentColor"><circle cx="24" cy="38" r="2"/><circle cx="48" cy="63" r="3"/><circle cx="75" cy="31" r="2.5"/><circle cx="90" cy="72" r="2"/><circle cx="31" cy="85" r="2"/></g>
+  </g>
+</svg>
+      <button class="notes-close" type="button" data-notes-close aria-label="Cerrar cuaderno"><span aria-hidden="true">×</span></button>
+    </header>
+    <nav class="notes-tablet-index" aria-label="Índice del cuaderno"><button type="button" data-notes-jump="editor"><span aria-hidden="true">II</span> Escribir</button><button type="button" data-notes-jump="archive"><span aria-hidden="true">I</span> Anotaciones</button><button type="button" data-notes-jump="top" aria-label="Volver a la cabecera">↑ Inicio</button></nav>
+    <div class="notes-layout">
+      <section aria-label="Anotaciones guardadas" class="notes-archive">
+        <div class="notes-section-heading"><span class="notes-eyebrow">01 / ARCHIVO</span><h3 tabindex="-1" data-notes-section="archive">Lectura en diálogo</h3><p>Sus ideas, citas y preguntas reunidas.</p></div>
+        <label class="notes-filter">Mostrar <select data-notes-filter aria-label="Filtrar anotaciones">
+          <option value="all">Todas</option><option value="reflection">Notas personales</option><option value="idea">Ideas clave</option><option value="quote">Citas textuales</option><option value="contradiction">Contradicciones</option><option value="question">Preguntas</option><option value="connection">Conexiones</option>
+        </select></label>
+        <div data-notes-list class="notes-list"></div>
+      </section>
+      <form class="notes-editor">
+        <div class="notes-section-heading"><span class="notes-eyebrow">02 / ESCRITURA</span><h3 tabindex="-1" data-notes-section="editor" data-notes-form-title>Nueva anotación</h3><p>Una idea a la vez. Conserve el contexto de su lectura.</p></div>
+        <label>Tipo<select name="type"><option value="reflection">Nota personal</option><option value="idea">Idea clave</option><option value="quote">Cita textual</option><option value="contradiction">Contradicción</option><option value="question">Pregunta</option><option value="connection">Conexión</option></select></label>
+        <label>Título (opcional)<input name="noteTitle" maxlength="240"></label>
+        <label>Contenido<textarea name="body" required maxlength="24000" rows="6" placeholder="Escriba su reflexión o transcriba el fragmento exacto."></textarea></label>
+        <div class="notes-fields"><label>Localizador<select name="locatorType"><option value="page">Página(s)</option><option value="paragraph">Párrafo(s)</option><option value="section">Sección</option><option value="other">Otro</option></select></label><label>Ubicación<input name="locatorValue" maxlength="120" placeholder="45–46"></label></div>
+        <details class="notes-edition"><summary><span class="notes-detail-index" aria-hidden="true">01</span><span>Edición consultada<small>La versión que está leyendo</small></span></summary>
+          <label>Edición<input name="editionLabel" maxlength="240"></label>
+          <div class="notes-fields"><label>Año de edición<input name="editionYear" type="number" min="1" max="9999"></label><label>Año original<input name="originalYear" type="number" min="1" max="9999"></label></div>
+          <label>Traductor/a<input name="translator" maxlength="500"></label>
+          <label>Editorial<input name="publisher" maxlength="500"></label>
+          <label>URL<input name="editionUrl" type="url" maxlength="2000"></label>
+        </details>
+        <details class="notes-edition" data-apa-fields><summary><span class="notes-detail-index" aria-hidden="true">02</span><span>Datos bibliográficos · APA 7<small>Autoría, publicación y referencia</small></span></summary><label>Tipo de fuente<select name="apaKind"><option value="">Sin confirmar</option><option value="article">Artículo de revista</option><option value="book">Libro</option><option value="thesis">Tesis</option></select></label><label>Autoría APA (Apellido, I.; Apellido, I. o =Institución)<input name="apaAuthors" maxlength="12000"></label><label>Título consultado<input name="apaTitle" maxlength="600"></label><label>Revista<input name="apaJournal" maxlength="500"></label><label>Volumen<input name="apaVolume" maxlength="80"></label><label>Número<input name="apaIssue" maxlength="80"></label><label>Páginas de la publicación (no de la cita)<input name="apaPages" maxlength="100"></label><label>Editorial<input name="apaPublisher" maxlength="500"></label><label>Institución de tesis<input name="apaInstitution" maxlength="500"></label><label>Tipo de tesis<input name="apaThesisType" maxlength="120"></label><label>DOI de la edición consultada<input name="apaDoi" maxlength="300"></label><label>URL de referencia<input name="apaUrl" maxlength="2000"></label><label class="notes-check"><input type="checkbox" name="apaNoAuthor"> La publicación no identifica autoría</label><small>Confirme los datos contra su edición. Si el catálogo solo contiene nombres completos sin apellidos identificados, indique la autoría APA manualmente. No se inventan datos.</small></details>
+        <div class="notes-bibliography-actions"><small data-notes-bibliography-status role="status"></small><button type="button" data-notes-save-bibliography>Guardar ficha para futuras notas</button></div>
+        <label>Etiquetas (separadas por comas)<input name="tags" maxlength="2500"></label>
+        <label class="notes-check"><input type="checkbox" name="pinned"> Destacar anotación</label>
+        <label class="notes-check"><input type="checkbox" name="includeInAtlas" checked> Incluir en el Atlas privado</label>
+        <div class="notes-form-actions"><button type="button" data-notes-reset>Limpiar</button><button type="submit" class="notes-primary">Guardar nota</button></div>
+      </form>
+    </div>
+    <footer class="notes-footer"><svg class="notes-ornamental-band" viewBox="0 0 340 36" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(6 0)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><g transform="translate(334 0) scale(-1 1)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><path d="M170 3Q181 10 179 18Q177 26 170 32Q163 26 161 18Q159 10 170 3Z"/><path d="M170 9L175 18L170 27L165 18Z" fill="currentColor" fill-opacity=".45"/><path d="M156 18L151 14L146 18L151 22ZM184 18L189 14L194 18L189 22Z"/></svg><span class="notes-privacy"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="8" width="12" height="9" rx="2"/><path d="M7 8V5a3 3 0 0 1 6 0v3"/></svg> Privado · Solo su cuenta</span><span data-notes-status role="status" aria-live="polite"></span></footer>
+  </dialog>
+
   <script type="module" src="./js/theme.js?v=20261122-author-project-picker-v1"></script>
-  <script type="module" src="./js/profile.js?v=20261127-saved-record-v1"></script>
+  <dialog id="work-bibliography-dialog" class="research-notes-dialog notes-bibliography-dialog" aria-labelledby="work-bibliography-title">
+    <form class="notes-form">
+      <header class="notes-header"><svg class="notes-ornamental-band" viewBox="0 0 340 36" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(6 0)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><g transform="translate(334 0) scale(-1 1)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><path d="M170 3Q181 10 179 18Q177 26 170 32Q163 26 161 18Q159 10 170 3Z"/><path d="M170 9L175 18L170 27L165 18Z" fill="currentColor" fill-opacity=".45"/><path d="M156 18L151 14L146 18L151 22ZM184 18L189 14L194 18L189 22Z"/></svg><span class="notes-corner notes-corner-left" aria-hidden="true"><svg class="notes-corner-engraving" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 62V2H62M7 52V7H52M11 45C30 45 29 15 46 15C56 15 58 28 49 31C40 34 36 25 43 21C47 19 51 23 48 26M11 36C13 19 33 12 38 22M11 28Q7 15 20 11Q15 26 11 28M26 13Q28 4 40 9Q36 15 26 13M14 45Q30 50 22 60Q18 62 15 56" /><path d="M12 32Q4 24 10 14Q18 23 12 32ZM27 25Q32 9 41 13Q44 20 27 25ZM21 38Q39 32 35 43Q31 49 21 38Z" fill="currentColor" fill-opacity=".35"/><circle cx="7" cy="7" r="2" fill="currentColor"/><circle cx="59" cy="7" r="1.6" fill="currentColor"/><circle cx="7" cy="59" r="1.6" fill="currentColor"/></svg></span><span class="notes-corner notes-corner-right" aria-hidden="true"><svg class="notes-corner-engraving" viewBox="0 0 64 64" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 62V2H62M7 52V7H52M11 45C30 45 29 15 46 15C56 15 58 28 49 31C40 34 36 25 43 21C47 19 51 23 48 26M11 36C13 19 33 12 38 22M11 28Q7 15 20 11Q15 26 11 28M26 13Q28 4 40 9Q36 15 26 13M14 45Q30 50 22 60Q18 62 15 56" /><path d="M12 32Q4 24 10 14Q18 23 12 32ZM27 25Q32 9 41 13Q44 20 27 25ZM21 38Q39 32 35 43Q31 49 21 38Z" fill="currentColor" fill-opacity=".35"/><circle cx="7" cy="7" r="2" fill="currentColor"/><circle cx="59" cy="7" r="1.6" fill="currentColor"/><circle cx="7" cy="59" r="1.6" fill="currentColor"/></svg></span><div class="notes-heading-copy"><span class="notes-eyebrow">Φ / BIBLIOTECA PERSONAL</span><h2 id="work-bibliography-title">Ficha bibliográfica privada</h2><p data-bibliography-title></p></div><svg class="notes-frontispiece" viewBox="0 0 112 112" aria-hidden="true" focusable="false"><g class="notes-medallion-frame" fill="none" stroke="currentColor" stroke-width=".65" stroke-linecap="round" stroke-linejoin="round">
+ <circle cx="56" cy="56" r="51" stroke-dasharray=".8 2.5"/><circle cx="56" cy="56" r="48"/><circle cx="56" cy="56" r="45" stroke-width=".4"/>
+ <g transform="rotate(0 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(90 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(180 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g><g transform="rotate(270 56 56)"><path d="M56 2Q60 9 56 16Q52 9 56 2Z" fill="currentColor" fill-opacity=".55"/><path d="M56 14C43 19 37 6 46 7C51 7 51 13 47 12M56 14C69 19 75 6 66 7C61 7 61 13 65 12"/></g>
+ <g transform="rotate(45 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(135 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(225 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g><g transform="rotate(315 56 56)"><path d="M56 5L59 9L56 13L53 9Z" fill="currentColor" fill-opacity=".5"/></g>
+ </g>
+  <g class="notes-art-default" fill="none" stroke="currentColor" stroke-width="1">
+    <rect x="15" y="15" width="82" height="82" rx="4"/><path d="M15 42H97M15 70H97M42 15V97M70 15V97" opacity=".35"/><circle cx="56" cy="56" r="30"/><path d="M56 26V86M26 56H86" opacity=".5"/>
+    <text x="56" y="68" text-anchor="middle" fill="currentColor" stroke="none" font-family="Georgia,serif" font-size="34">Φ</text>
+  </g>
+  <g class="notes-art-territory" fill="none" stroke="currentColor" stroke-width="1">
+    <circle cx="56" cy="56" r="39"/><circle cx="56" cy="56" r="30" stroke-dasharray="2 4"/><path d="M56 10V102M10 56H102M23 23L89 89M89 23L23 89" opacity=".48"/><path d="M56 23L64 48L89 56L64 64L56 89L48 64L23 56L48 48Z"/><path d="M56 23L64 48L56 56L48 48Z" fill="currentColor" opacity=".55"/>
+  </g>
+  <g class="notes-art-marginalia" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+    <path d="M56 30Q36 18 16 27V79Q36 70 56 84Q76 70 96 79V27Q76 18 56 30ZM56 30V84M12 34V88Q36 79 56 92Q76 79 100 88V34"/>
+    <path d="M24 37Q40 33 49 41M24 47Q40 43 49 51M24 57Q40 53 49 61M63 41Q77 33 88 37M63 51Q77 43 88 47M63 61Q77 53 88 57" opacity=".6"/>
+    <path d="M73 20V69L79 63L85 69V21" fill="currentColor" fill-opacity=".13"/>
+  </g>
+  <g class="notes-art-observatory" fill="none" stroke="currentColor" stroke-width="1">
+    <circle cx="56" cy="56" r="38" opacity=".4"/><ellipse cx="56" cy="56" rx="48" ry="23" transform="rotate(-28 56 56)"/><ellipse cx="56" cy="56" rx="22" ry="45" transform="rotate(35 56 56)" opacity=".6"/><path d="M24 38L48 63L75 31L90 72L48 63L31 85" stroke-dasharray="3 3"/>
+    <g fill="currentColor"><circle cx="24" cy="38" r="2"/><circle cx="48" cy="63" r="3"/><circle cx="75" cy="31" r="2.5"/><circle cx="90" cy="72" r="2"/><circle cx="31" cy="85" r="2"/></g>
+  </g>
+</svg><button class="notes-close" type="button" data-bibliography-close aria-label="Cerrar ficha bibliográfica"><span aria-hidden="true">×</span></button></header>
+      <div class="notes-bibliography-intro"><span class="notes-eyebrow">UNA OBRA · MÚLTIPLES LECTURAS</span><p>Prepare una sola vez los datos de la edición. Se reutilizarán en sus futuras notas sin modificar el catálogo ni las citas anteriores.</p></div>
+      <div data-bibliography-fields class="notes-bibliography-fields"></div>
+      <footer class="notes-footer notes-bibliography-footer"><svg class="notes-ornamental-band" viewBox="0 0 340 36" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width=".8" stroke-linecap="round" stroke-linejoin="round"><g transform="translate(6 0)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><g transform="translate(334 0) scale(-1 1)"><path d="M0 20C12 20 18 7 32 7C46 7 52 26 67 22C82 18 76 2 64 5C56 7 58 15 65 14M12 19C20 12 30 24 39 19C49 13 39 3 32 7M80 20C90 20 98 9 108 11C120 13 120 23 110 23C102 23 104 16 110 17M120 18H150" fill="none"/><path d="M20 13Q14 1 27 4Q31 8 20 13ZM44 12Q43 0 55 3Q57 8 44 12ZM81 15Q86 2 96 5Q96 12 81 15ZM99 11Q103 1 113 5Q110 10 99 11Z" fill="currentColor" fill-opacity=".38"/><path d="M28 23Q18 32 10 24M47 23Q56 34 65 26M89 24Q96 33 106 26" fill="none"/><circle cx="5" cy="20" r="2" fill="currentColor"/><circle cx="138" cy="18" r="1.5" fill="currentColor"/></g><path d="M170 3Q181 10 179 18Q177 26 170 32Q163 26 161 18Q159 10 170 3Z"/><path d="M170 9L175 18L170 27L165 18Z" fill="currentColor" fill-opacity=".45"/><path d="M156 18L151 14L146 18L151 22ZM184 18L189 14L194 18L189 22Z"/></svg><p data-bibliography-status role="status"></p><div class="notes-form-actions"><button type="submit" class="notes-primary">Guardar ficha privada</button></div></footer>
+    </form>
+  </dialog>
+  <script type="module" src="./js/profile.js?v=20261129-tablet-modals-v1"></script>
 </body>
 </html>

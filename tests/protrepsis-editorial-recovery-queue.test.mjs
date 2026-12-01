@@ -36,8 +36,32 @@ test("la cola cubre todos y solo los DOI de Protrepsis sin keywords editoriales 
   assert.equal(queue.counts.awaitingPublicationEvidence, pending.length);
 });
 
-test("corpus congelado: la auditoría no puede aplicarse silenciosamente a otro origen", () => {
-  const payload = Buffer.from(corpusText, "utf8");
+test("corpus congelado: solo se admite la extensión verificada del número 31", async () => {
+  // The completed audit belongs to the frozen pre-issue-31 corpus.
+  // Permit only the independently documented, contiguous additive issue 31
+  // extension; reconstruct the original bytes and keep the original SHA.
+  const manifest = JSON.parse(await readFile("src/data/protrepsis-31-verified.json", "utf8"));
+  const extension = corpus.records.filter(row => row.journal === "Protrepsis" && row.issueNumber === 31);
+  assert.equal(extension.length, 14);
+  assert.deepEqual(extension.map(row => row.urls.canonical.split("/").at(-1)), manifest.articles.map(row => row.articleId));
+  for (const [i, row] of extension.entries()) {
+    const evidence = manifest.articles[i];
+    assert.equal(row.title, evidence.title);
+    assert.deepEqual(row.authors, evidence.authors);
+    assert.deepEqual(row.editorialKeywords, evidence.keywords);
+    assert.equal(row.editorialKeywordSource, "verified-publication");
+    assert.equal(row.editorialKeywordEvidence, evidence.evidence);
+    assert.equal(row.section, evidence.section);
+  }
+  const marker = id => '    {\n      "id": ' + JSON.stringify(id);
+  const start = corpusText.indexOf(marker(extension[0].id));
+  const end = corpusText.indexOf(marker("cucsh:quadripartita-ratio:oai:quadripartitaratio.cucsh.udg.mx:article/57"));
+  assert.ok(start >= 0 && end > start);
+  const frozenText = corpusText.slice(0, start) + corpusText.slice(end);
+  const frozen = JSON.parse(frozenText);
+  const addedIds = new Set(extension.map(row => row.id));
+  assert.deepEqual(frozen.records, corpus.records.filter(row => !addedIds.has(row.id)));
+  const payload = Buffer.from(frozenText, "utf8");
   const gitBlobSha = createHash("sha1")
     .update(Buffer.from("blob " + payload.length + "\0", "utf8"))
     .update(payload)

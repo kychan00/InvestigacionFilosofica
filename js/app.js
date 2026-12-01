@@ -7,6 +7,10 @@ import {
 import {
   buildInstitutionalLinks
 } from "../src/core/institutional-links.js";
+import { protrepsisOriginalRecordUrl } from "../src/core/protrepsis-original-link.js?v=20261130-v1";
+import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-all-types-v1";
+import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-all-types-v1";
+import { publicDialnetRelease } from "../src/core/dialnet-release.js?v=20261130-all-types-v1";
 
 import {
   effectiveLanguage
@@ -93,6 +97,7 @@ import {
 import { workSaveKey } from "./work-save-identity.js";
 import { authorSaveKey } from "./author-save-identity.js";
 import { createSearchResultAutoScroll } from "./search-result-auto-scroll.js";
+import { reconcileResultMarkup } from "./result-card-reconcile.js?v=20261130-v1";
 
 
 function bookmarkSaveSvg() {
@@ -2073,6 +2078,30 @@ function renderRecordDetails(
   }
 
 
+  const dialnetAccess = publicDialnetSession.access(item);
+  const dialnetSearchUrl = dialnetAccess.searchUrl;
+  if (dialnetAccess.status === "reviewed-record" && dialnetAccess.recordUrl) {
+    accessLinks.push(`
+      <a class="cinematic-action dialnet-brand-link"
+         href="${escapeHtml(dialnetAccess.recordUrl)}"
+         target="_blank" rel="noopener noreferrer"
+         title="Registro bibliográfico revisado; acceso al texto completo no comprobado">
+        Registro en Dialnet ↗
+      </a>
+    `);
+  }
+  if (dialnetSearchUrl) {
+    accessLinks.push(`
+      <a class="cinematic-action dialnet-brand-link"
+         href="${escapeHtml(dialnetSearchUrl)}"
+         target="_blank" rel="noopener noreferrer"
+         data-dialnet-detail-search
+         title="Buscar por título y autor; coincidencia y texto completo no verificados">
+        Buscar en Dialnet ↗
+      </a>
+    `);
+  }
+
   const institutionalButtons =
     institutionalLinks.length
       ? `
@@ -2579,6 +2608,23 @@ function openRecord(
   const saveAuthors = (item.authors || []).map(authorForSave).filter(Boolean);
   recordModalContent.innerHTML =
     renderRecordDetails(item, saveWork, saveAuthors);
+
+  // Only public record details, never saved/private library items. Default off.
+  const dialnetAnchor = recordModalContent.querySelector("[data-dialnet-detail-search]");
+  if (publicDialnetRelease.enabled && dialnetAnchor && !item.savedRecordView && item === saveWork) {
+    publicDialnetRelease.access(item).then(result => {
+      if (!dialnetAnchor.isConnected || recordModal.classList.contains("hidden") ||
+          result.status !== "reviewed-record" || !result.recordUrl) return;
+      const link = document.createElement("a");
+      link.className = "cinematic-action dialnet-brand-link";
+      link.href = result.recordUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.title = "Registro bibliográfico revisado; acceso al texto completo no comprobado";
+      link.textContent = "Registro en Dialnet ↗";
+      dialnetAnchor.before(link);
+    }).catch(() => {});
+  }
 
   // Bind to the exact displayed record, including library deep links, rather
   // than looking up a possibly empty or unrelated search-results array.
@@ -3171,6 +3217,17 @@ function renderWorkAggregate(
 }
 
 
+function resultActionIcon(kind) {
+  const paths = {
+    record: '<path d="M4 3h11l5 5v13H4zM15 3v6h5M8 13h8M8 17h6"/>',
+    atlas: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 7 3 3m4 4 3 3m0-10-3 3m-4 4-3 3"/>',
+    external: '<path d="M13 5h6v6m0-6-9 9M19 14v5H5V5h5"/>',
+    doi: '<path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2"/>',
+    dialnet: '<path d="M4 4h11l5 5v11H4zM15 4v5h5M8 12h8M8 16h5"/>'
+  };
+  return `<svg class="result-action-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths[kind] || ""}</svg>`;
+}
+
 function renderResult(
   item,
   index
@@ -3224,8 +3281,9 @@ function renderResult(
     "Φ";
 
 
-  const url =
-    resultUrl(item);
+  const atlasWorkIdentity = document.body.classList.contains("author-view") ? null : resultIdentityKey(item);
+  const protrepsisOriginal = protrepsisOriginalRecordUrl(item);
+  const url = protrepsisOriginal || resultUrl(item);
 
 
   const sourceUnavailable =
@@ -3240,7 +3298,7 @@ function renderResult(
     );
 
 
-  const resultLinkLabel =
+  const resultLinkLabel = protrepsisOriginal ? "Registro original" :
     (
       sourceUnavailable &&
       item.urls?.reference &&
@@ -3251,9 +3309,10 @@ function renderResult(
 
 
   const doi =
-    item.doi
+    !protrepsisOriginal && item.doi
       ? `https://doi.org/${item.doi}`
       : null;
+  const dialnetSearchUrl = buildDialnetSearchUrl(item);
 
 
   const language =
@@ -3338,6 +3397,7 @@ function renderResult(
     <article
       class="result-card"
       data-rank="${index + 1}"
+      data-result-card-key="${escapeHtml(resultIdentityKey(item) || "")}"
     >
       ${renderWorkSaveControl(item)}
 
@@ -3568,8 +3628,18 @@ function renderResult(
               recordId(item)
             )}"
           >
-            Ver ficha
+            ${resultActionIcon("record")}<span>Ver ficha</span>
           </button>
+
+          ${atlasWorkIdentity ? `
+            <button type="button"
+              class="result-secondary-link result-atlas-link"
+              data-research-atlas-work="${escapeHtml(atlasWorkIdentity)}"
+              aria-controls="research-atlas-panel"
+              title="Centrar esta obra en el Atlas de la búsqueda">
+              ${resultActionIcon("atlas")}<span>Ver en atlas</span>
+            </button>
+          ` : ""}
 
           ${
             institutionalLinks.length
@@ -3595,16 +3665,16 @@ function renderResult(
             url
               ? `
                 <a
-                  class="result-secondary-link result-open-link"
+                  class="result-secondary-link result-open-link result-access-green"
                   href="${escapeHtml(
                     url
                   )}"
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  ${escapeHtml(
+                  ${resultActionIcon("external")}<span>${escapeHtml(
                     resultLinkLabel
-                  )}
+                  )}</span>
                 </a>
               `
               : ""
@@ -3622,11 +3692,20 @@ function renderResult(
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  DOI
+                  ${resultActionIcon("doi")}<span>DOI</span>
                 </a>
               `
               : ""
           }
+
+          ${dialnetSearchUrl ? `
+            <a class="result-secondary-link result-dialnet-link dialnet-brand-link"
+               href="${escapeHtml(dialnetSearchUrl)}"
+               target="_blank" rel="noopener noreferrer"
+               title="Buscar por título y autor; coincidencia y texto completo no verificados">
+              ${resultActionIcon("dialnet")}<span>Buscar en Dialnet ↗</span>
+            </a>
+          ` : ""}
 
         </div>
 
@@ -5086,6 +5165,7 @@ window.addEventListener(
 );
 
 
+const boundResultActions = new WeakSet();
 function bindResultActions() {
   document
     .querySelectorAll(
@@ -5093,6 +5173,8 @@ function bindResultActions() {
     )
     .forEach(
       button => {
+        if (boundResultActions.has(button)) return;
+        boundResultActions.add(button);
         button.addEventListener(
           "click",
           () => {
@@ -5123,6 +5205,8 @@ function bindResultActions() {
     )
     .forEach(
       button => {
+        if (boundResultActions.has(button)) return;
+        boundResultActions.add(button);
         button.addEventListener(
           "click",
           () => {
@@ -7606,7 +7690,7 @@ function renderFilteredResults() {
   );
 
 
-  resultsEl.innerHTML =
+  let nextResultMarkup =
     errorHtml +
     (
       semanticResults ||
@@ -7625,9 +7709,7 @@ function renderFilteredResults() {
     currentFilteredResults.length >
     visibleLimit
   ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      `
+    nextResultMarkup += `
         <div class="load-more-wrap">
 
           <button
@@ -7644,10 +7726,34 @@ function renderFilteredResults() {
           </span>
 
         </div>
-      `
-    );
+      `;
 
 
+  } else if (
+    currentFilteredResults.length
+  ) {
+    nextResultMarkup += `
+        <div class="load-more-wrap">
+          <span>
+            Mostrando todos los
+            ${currentFilteredResults.length}
+            resultados cargados
+          </span>
+        </div>
+      `;
+  }
+
+
+  if (
+    !semanticResults &&
+    !authorOnlyResults
+  ) {
+    nextResultMarkup += fetchMoreButton("bottom");
+  }
+
+
+  reconcileResultMarkup(resultsEl, nextResultMarkup);
+  // Pager nodes are refreshed on every update; result cards are not.
     document
       .querySelector(
         "#load-more"
@@ -7659,34 +7765,6 @@ function renderFilteredResults() {
           renderFilteredResults();
         }
       );
-  } else if (
-    currentFilteredResults.length
-  ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      `
-        <div class="load-more-wrap">
-          <span>
-            Mostrando todos los
-            ${currentFilteredResults.length}
-            resultados cargados
-          </span>
-        </div>
-      `
-    );
-  }
-
-
-  if (
-    !semanticResults &&
-    !authorOnlyResults
-  ) {
-    resultsEl.insertAdjacentHTML(
-      "beforeend",
-      fetchMoreButton("bottom")
-    );
-  }
-
 
   document
     .querySelectorAll(
@@ -8100,9 +8178,11 @@ function renderSearchLoadingCards() {
         },
         () => `
           <div class="search-loading-card">
-            <span></span>
-            <span></span>
-            <span></span>
+            <div class="loading-folio-mark"></div>
+            <div class="loading-folio-body">
+              <span></span><span></span><span></span><span></span>
+              <div class="loading-folio-actions"><i></i><i></i><i></i></div>
+            </div>
           </div>
         `
       ).join("")}
@@ -8234,7 +8314,7 @@ function renderProgressiveSearch(
         );
 
 
-  resultsEl.innerHTML = `
+  reconcileResultMarkup(resultsEl, `
     <div class="search-live-progress has-results">
       <span class="search-live-spinner" aria-hidden="true"></span>
 
@@ -8257,7 +8337,7 @@ function renderProgressiveSearch(
     </div>
 
     ${resultMarkup}
-  `;
+  `);
 
 
   bindResultActions();
@@ -8767,10 +8847,7 @@ async function runSemanticSearch(
           ) / 1000
         );
 
-      resultsEl.innerHTML =
-        renderSemanticSearchLoading(
-          elapsedSeconds
-        );
+      reconcileResultMarkup(resultsEl, renderSemanticSearchLoading(elapsedSeconds));
 
       status.textContent =
         `Búsqueda semántica activa · ${elapsedSeconds} s transcurridos`;

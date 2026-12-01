@@ -1,3 +1,5 @@
+import { NOTE_COLLECTIONS, noteDocumentId } from "./research-notes-model.js";
+import { normalizeWorkBibliography } from "./research-work-bibliography.js";
 import { capturePublicRecord } from "./record-deeplink.js?v=20261127-saved-record-v1";
 import {
   collection,
@@ -14,7 +16,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 
 import {
-  db,
+  auth, db,
   firebaseReady
 } from "./firebase-client.js";
 
@@ -317,8 +319,10 @@ export async function updateProject(uid, projectId, data) {
 
 export async function deleteProject(uid, projectId) {
   const database = requiredDb();
+  // Block notebook transactions before sweeping; retain marker for retry on failure.
+  await updateDoc(projectRef(uid, projectId), { deleting: true, updatedAt: serverTimestamp() });
 
-  for (const childCollection of ["subprojects", "works", "authors"]) {
+  for (const childCollection of ["subprojects", "works", "authors", ...NOTE_COLLECTIONS]) {
     const snapshot = await getDocs(
       collection(
         database,
@@ -473,6 +477,15 @@ export function normalizeWork(work, {
         : null,
     type: compactText(work?.type || work?.workType, 120),
     journal: compactText(work?.journal, 500),
+    volume: compactText(work?.volume ?? work?.recordSnapshot?.volume,80),
+    issue: compactText(work?.issueNumber ?? work?.issue ?? work?.recordSnapshot?.issue,80),
+    pages: compactText(work?.pages ?? work?.publicationPages ?? work?.recordSnapshot?.pages,100),
+    publisher: compactText(work?.publisher || work?.recordSnapshot?.publisher,500),
+    institution: compactText(work?.institution || work?.recordSnapshot?.institution,500),
+    thesisType: compactText(work?.thesisType || work?.recordSnapshot?.thesisType,120),
+    editionLabel: compactText(work?.editionLabel || work?.recordSnapshot?.editionLabel,240),
+    originalYear: work?.originalYear ?? work?.recordSnapshot?.originalYear ?? null,
+    translator: compactText(work?.translator || work?.recordSnapshot?.translator,500),
     doi,
     referenceUrl,
     providers: Array.from(
@@ -508,6 +521,20 @@ export async function saveLibraryWork(uid, work, options = {}) {
   return normalized;
 }
 
+export function subscribeWorkBibliographies(uid,onChange,onError=()=>{}){
+  if(auth?.currentUser?.uid!==uid||auth.currentUser.emailVerified!==true)throw new Error("verified-owner-required");
+  let active=true;
+  const off=onSnapshot(userCollection(uid,"workBibliographies"),snapshot=>{
+    if(active&&auth?.currentUser?.uid===uid&&auth.currentUser.emailVerified===true)onChange(new Map(snapshot.docs.map(d=>[d.id,d.data()])));
+  },error=>{if(active&&auth?.currentUser?.uid===uid)onError(error);});
+  return ()=>{active=false;off();};
+}
+export async function saveWorkBibliography(uid,workId,input){
+  if(auth?.currentUser?.uid!==uid||auth.currentUser.emailVerified!==true)throw new Error("verified-owner-required");
+  const value=normalizeWorkBibliography(input);
+  await setDoc(doc(requiredDb(),"users",noteDocumentId(uid),"workBibliographies",noteDocumentId(workId)),{...value,updatedAt:serverTimestamp()});
+  return value;
+}
 export async function getLibraryWork(uid, workId) {
   const snapshot = await getDoc(doc(requiredDb(), "users", uid, "library", workId));
   return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } : null;

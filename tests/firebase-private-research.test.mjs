@@ -230,7 +230,7 @@ test("normalized work identifiers survive library to project moves", () => {
 
   assert.match(data, /existingNormalizedId/);
   assert.match(data, /\["public-engine", "private-user-entry"\]/);
-  assert.match(data, /for \(const childCollection of \["subprojects", "works", "authors"\]\)/);
+  assert.match(data, /for \(const childCollection of \["subprojects", "works", "authors", \.\.\.NOTE_COLLECTIONS\]\)/);
 });
 
 test("new browser modules parse as JavaScript", () => {
@@ -238,6 +238,8 @@ test("new browser modules parse as JavaScript", () => {
     "js/firebase-config.js",
     "js/firebase-client.js",
     "js/user-data.js",
+    "js/research-notes-model.js",
+    "js/research-notes-store.js",
     "js/account-menu.js",
     "js/auth-session-hint.js",
     "js/public-save-controls.js",

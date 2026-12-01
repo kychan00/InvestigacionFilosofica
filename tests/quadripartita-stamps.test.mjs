@@ -59,14 +59,15 @@ test("no se pierden las funciones de catálogo, Atlas ni los controles históric
   assert.match(page, /js\/journal-page\.js\?v=/);
 });
 
-test("la cobertura institucional y bibliográfica permanece idéntica", () => {
-  assert.equal(data.records.length, 1790);
+test("la cobertura de Quadripartita permanece idéntica y se añade Protrepsis 31", () => {
+  assert.equal(data.records.length, 1804);
   assert.equal(data.records.filter(x => x.journal === "Sincronía").length, 1454);
   const quad = data.records.filter(x => x.journal === "Quadripartita Ratio");
   assert.equal(quad.length, 88);
   assert.equal(new Set(quad.map(x => x.issueNumber)).size, 21);
   assert.equal(new Set(quad.map(x => x.doi)).size, 88);
-  assert.equal(data.records.filter(x => x.journal === "Protrepsis").length, 248);
+  assert.equal(data.records.filter(x => x.journal === "Protrepsis").length, 262);
+  assert.equal(data.records.filter(x => x.journal === "Protrepsis" && x.issueNumber === 31).length, 14);
   assert.match(institutional, /Fabián Bernache Maldonado/);
   assert.match(institutional, /Joaquín Galindo/);
   assert.match(institutional, /QR\/comiteeditorial/);

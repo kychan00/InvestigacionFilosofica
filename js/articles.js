@@ -105,12 +105,14 @@ function articleSavePayload(record) {
     id: record.id || record.doi || record.title,
     title: record.title || "Sin título",
     authors: (record.authors || []).map(author => ({
-      name: author?.name || author?.sourceName || ""
+      name: typeof author==="string"?author:author?.name || author?.sourceName || "",
+      sourceName: typeof author==="string"?author:author?.sourceName || ""
     })).filter(author => author.name),
     year: record.year ?? null,
     type: record.type || "journal-article",
     journal: record.journal || "Revista UdeG",
     abstract: record.abstract || "",
+    volume: record.volume ?? "", issue: record.issueNumber ?? record.issue ?? "", pages: record.pages ?? record.publicationPages ?? "", publisher:record.publisher || "",
     doi: record.doi || "",
     referenceUrl: recordLink(record),
     providers: [record.journal || "Artículos UdeG"],
