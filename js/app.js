@@ -7,6 +7,7 @@ import {
 import {
   buildInstitutionalLinks
 } from "../src/core/institutional-links.js";
+import { protrepsisOriginalRecordUrl } from "../src/core/protrepsis-original-link.js?v=20261130-v1";
 import { buildDialnetSearchUrl } from "../src/core/dialnet-search.js?v=20261130-all-types-v1";
 import { publicDialnetSession } from "../src/core/dialnet-session.js?v=20261130-all-types-v1";
 import { publicDialnetRelease } from "../src/core/dialnet-release.js?v=20261130-all-types-v1";
@@ -3268,8 +3269,8 @@ function renderResult(
     "Φ";
 
 
-  const url =
-    resultUrl(item);
+  const protrepsisOriginal = protrepsisOriginalRecordUrl(item);
+  const url = protrepsisOriginal || resultUrl(item);
 
 
   const sourceUnavailable =
@@ -3284,7 +3285,7 @@ function renderResult(
     );
 
 
-  const resultLinkLabel =
+  const resultLinkLabel = protrepsisOriginal ? "Registro original" :
     (
       sourceUnavailable &&
       item.urls?.reference &&
@@ -3295,7 +3296,7 @@ function renderResult(
 
 
   const doi =
-    item.doi
+    !protrepsisOriginal && item.doi
       ? `https://doi.org/${item.doi}`
       : null;
   const dialnetSearchUrl = buildDialnetSearchUrl(item);
@@ -3640,7 +3641,7 @@ function renderResult(
             url
               ? `
                 <a
-                  class="result-secondary-link result-open-link"
+                  class="result-secondary-link result-open-link result-access-green"
                   href="${escapeHtml(
                     url
                   )}"
