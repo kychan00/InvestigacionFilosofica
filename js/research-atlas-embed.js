@@ -65,6 +65,9 @@ let raf = null;
 let topologyGeneration = 0;
 let topologyController = null;
 let currentResponse = null;
+let pendingCardFocus = null;
+let cardFocusIdentity = null;
+let topologyBuilding = false;
 let currentResultsByIdentity = new Map();
 let focusAuthors = [];
 
@@ -482,6 +485,9 @@ function decorateViewModelNodes() {
 }
 
 function resetGraph() {
+  cancelCardFocus();
+  cardFocusIdentity = null;
+  topologyBuilding = false;
   navigation?.reset();
   topologyGeneration += 1;
   topologyController?.abort();
@@ -550,6 +556,7 @@ async function consumeSearchResponse(meta) {
         : "complete";
 
   const finalPhase = meta.phase !== "partial";
+  topologyBuilding = finalPhase;
   const revisions = sourceRevisions(response);
   if (finalPhase) revisions.qwenTopology = RA12D3_REVISION;
 
@@ -621,6 +628,7 @@ async function consumeSearchResponse(meta) {
 
   if (generation !== topologyGeneration) return;
 
+  topologyBuilding = false;
   layout = layoutEngine.layout(snapshot);
   rebuildViewModel();
 
@@ -671,6 +679,13 @@ async function consumeSearchResponse(meta) {
           String(batch)
         );
   }
+
+  if (pendingCardFocus) applyCardFocus(finalPhase);
+  else if (activeView === "atlas" && cardFocusIdentity) {
+    const node = findCardWork(cardFocusIdentity);
+    if (node && visibleNode(node.id)) selectNode(node.id, { center: true, fromCard: true });
+  }
+  if (finalPhase) cardFocusIdentity = null;
 
   if (
     finalPhase &&
@@ -742,6 +757,10 @@ function rebuildViewModel() {
 }
 
 function setView(nextView, options = {}) {
+  if (!options.fromCard) {
+    cancelCardFocus();
+    cardFocusIdentity = null;
+  }
   const safeView = nextView === "atlas" && viewModel ? "atlas" : "results";
   activeView = safeView;
   const atlasActive = safeView === "atlas";
@@ -755,12 +774,12 @@ function setView(nextView, options = {}) {
     tab.classList.toggle("is-active", selected);
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
-    if (options.focus && selected) tab.focus();
+    if (options.focus && selected) tab.focus({ preventScroll: true });
   }
 
   if (atlasActive) {
     requestDraw();
-    requestAnimationFrame(fitView);
+    if (options.fit !== false) requestAnimationFrame(fitView);
   }
 }
 
@@ -1424,6 +1443,7 @@ function selectNode(nodeId, options = {}) {
   const node = viewModel?.nodes?.find(item => item.id === nodeId);
   if (!node) return;
 
+  if (!options.fromCard) cardFocusIdentity = null;
   selectedId = nodeId;
   if (options.center) {
     view.x = node.x;
@@ -1434,6 +1454,77 @@ function selectNode(nodeId, options = {}) {
   renderDetail();
   requestDraw();
 }
+
+// Card navigation uses only the graph's canonical bibliographic identity.
+function findCardWork(identity) {
+  const nodes = viewModel?.nodes || [];
+  const works = nodes.filter(n => n.kind === "work-direct" || n.kind === "work-expanded");
+  const exact = works.filter(n => n.identity === identity);
+  if (exact.length) return exact.length === 1 ? exact[0] : null;
+  // A deduplicated result may retain the requested identity as an alias.
+  // Never choose by title or silently select among ambiguous matches.
+  const result = currentResultsByIdentity.get(identity);
+  if (!result) return null;
+  const canonical = resultIdentityKey(result);
+  const aliases = works.filter(n => n.identity === canonical);
+  return aliases.length === 1 ? aliases[0] : null;
+}
+
+function cancelCardFocus() {
+  if (pendingCardFocus?.button?.isConnected) {
+    pendingCardFocus.button.removeAttribute("aria-busy");
+    pendingCardFocus.button.textContent = "Ver en atlas";
+  }
+  pendingCardFocus = null;
+}
+
+function applyCardFocus(finalPhase = false) {
+  const request = pendingCardFocus;
+  if (!request) return;
+  if (document.body.classList.contains("author-view") || request.query !== currentQuery) {
+    cancelCardFocus();
+    return;
+  }
+  const node = findCardWork(request.identity);
+  if (!node) {
+    if (finalPhase) {
+      cancelCardFocus();
+      syncStatus.textContent = "Esta obra todavía no está disponible en el Atlas de la búsqueda.";
+    }
+    return;
+  }
+  // Preserve main search filters; clear only a conflicting Atlas-local filter.
+  if (mainVisibleNodeIds && !mainVisibleNodeIds.has(node.id)) {
+    if (finalPhase) {
+      cancelCardFocus();
+      syncStatus.textContent = "Esta obra no está visible con los filtros actuales.";
+    }
+    return;
+  }
+  if (!visibleNode(node.id)) {
+    filterInput.value = "";
+    filterState = filterResearchAtlasViewModel(viewModel, "");
+  }
+  cancelCardFocus();
+  cardFocusIdentity = request.identity;
+  setView("atlas", { focus: true, fit: false, fromCard: true });
+  selectNode(node.id, { center: true, fromCard: true });
+  switcher.scrollIntoView({ block: "start", behavior: "instant" });
+  if (!topologyBuilding && finalPhase) cardFocusIdentity = null;
+}
+
+// Delegation survives incremental result rendering and pagination.
+resultsPanel.addEventListener("click", event => {
+  const button = event.target.closest("[data-research-atlas-work]");
+  if (!button || document.body.classList.contains("author-view")) return;
+  const identity = button.dataset.researchAtlasWork;
+  if (!identity || !currentResultsByIdentity.has(identity)) return;
+  cancelCardFocus();
+  pendingCardFocus = { identity, query: currentQuery, button };
+  button.setAttribute("aria-busy", "true");
+  button.textContent = "Preparando atlas…";
+  applyCardFocus(!topologyBuilding && Boolean(viewModel));
+});
 
 function setTooltip(node, event) {
   if (!node) {
@@ -1538,6 +1629,7 @@ window.addEventListener(RESEARCH_ATLAS_FILTER_EVENT, event => {
     renderList();
     renderDetail();
     requestDraw();
+    if (pendingCardFocus) applyCardFocus(false);
 
     const visible = Number(event.detail?.visibleCount);
     const total = Number(event.detail?.totalCount);

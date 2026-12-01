@@ -265,7 +265,39 @@ try {
       "true"
     );
 
-    await page.locator("#research-view-atlas").click();
+    // Test the delegated action with the exact identity of a known fixture.
+    // The separate static contract verifies that actual result cards emit it.
+    await page.evaluate(() => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "Ver en atlas";
+      button.dataset.researchAtlasWork = "openalex:w700001";
+      document.querySelector("#results").append(button);
+      document.querySelector("#research-atlas-filter").value = "Quine";
+      document.querySelector("#research-atlas-filter").dispatchEvent(new Event("input"));
+    });
+    await page.locator('[data-research-atlas-work="openalex:w700001"]').click();
+    await page.waitForFunction(() => {
+      const title = document.querySelector("#research-atlas-detail .research-atlas-detail-title");
+      return title?.textContent === "Moral freedom and autonomy after Kant 2";
+    });
+    assert.equal(await page.locator("#research-view-atlas").getAttribute("aria-selected"), "true");
+    assert.equal(await page.locator("#research-atlas-filter").inputValue(), "");
+    assert.ok(parseInt(await page.locator("#research-atlas-zoom").innerText(), 10) >= 200);
+    await page.locator("#research-view-results").click();
+
+    // A click arriving during asynchronous topology construction is queued.
+    await page.evaluate(response => {
+      window.dispatchEvent(new CustomEvent("research-atlas:reset", { detail: { query: response.query } }));
+      window.dispatchEvent(new CustomEvent("research-atlas:search-response", {
+        detail: { response, phase: "complete", searchMode: "traditional" }
+      }));
+      document.querySelector('[data-research-atlas-work="openalex:w700001"]').click();
+    }, makeResponse(20));
+    await page.waitForFunction(() =>
+      document.querySelector("#research-atlas-detail .research-atlas-detail-title")?.textContent === "Moral freedom and autonomy after Kant 2"
+    );
+    assert.equal(await page.locator("#research-view-atlas").getAttribute("aria-selected"), "true");
     await page.evaluate(() => document.body.classList.add("author-view"));
     await page.waitForTimeout(30);
     assert.equal(

@@ -3269,6 +3269,7 @@ function renderResult(
     "Φ";
 
 
+  const atlasWorkIdentity = document.body.classList.contains("author-view") ? null : resultIdentityKey(item);
   const protrepsisOriginal = protrepsisOriginalRecordUrl(item);
   const url = protrepsisOriginal || resultUrl(item);
 
@@ -3616,6 +3617,16 @@ function renderResult(
           >
             Ver ficha
           </button>
+
+          ${atlasWorkIdentity ? `
+            <button type="button"
+              class="result-secondary-link result-atlas-link"
+              data-research-atlas-work="${escapeHtml(atlasWorkIdentity)}"
+              aria-controls="research-atlas-panel"
+              title="Centrar esta obra en el Atlas de la búsqueda">
+              Ver en atlas
+            </button>
+          ` : ""}
 
           ${
             institutionalLinks.length
