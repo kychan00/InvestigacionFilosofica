@@ -1,0 +1,51 @@
+/* Dialnet's own identity, independent of corpus palette. Preserve inherited layout. */
+:root {
+  --dialnet-red: #963d47;
+  --dialnet-red-hover: #7c303a;
+  --dialnet-red-border: #84333e;
+  --dialnet-ink: #fff9f8;
+  --dialnet-focus: #963d47;
+}
+html[data-theme="dark"] {
+  --dialnet-red: #a14b55;
+  --dialnet-red-hover: #923e49;
+  --dialnet-red-border: #c68188;
+  --dialnet-focus: #e6a6ad;
+}
+/* Match the specificity of the themed result rules and modal action rules.
+   The dedicated class also marks future reviewed-record links. */
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-secondary-link.dialnet-brand-link,
+html body .result-links .result-secondary-link.dialnet-brand-link,
+html body #record-modal .cinematic-actions .cinematic-action.dialnet-brand-link {
+  background: var(--dialnet-red) !important;
+  border-color: var(--dialnet-red-border) !important;
+  color: var(--dialnet-ink) !important;
+  box-shadow: none !important;
+  text-decoration: none;
+}
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-secondary-link.dialnet-brand-link:is(:hover, :active),
+html body .result-links .result-secondary-link.dialnet-brand-link:is(:hover, :active),
+html body #record-modal .cinematic-actions .cinematic-action.dialnet-brand-link:is(:hover, :active) {
+  background: var(--dialnet-red-hover) !important;
+  border-color: var(--dialnet-red-border) !important;
+  color: var(--dialnet-ink) !important;
+  transform: none !important;
+}
+html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-secondary-link.dialnet-brand-link:focus-visible,
+html body .result-links .result-secondary-link.dialnet-brand-link:focus-visible,
+html body #record-modal .cinematic-actions .cinematic-action.dialnet-brand-link:focus-visible {
+  outline: 2px solid var(--dialnet-focus) !important;
+  outline-offset: 3px;
+}
+@media (forced-colors: active) {
+  html[data-corpus-shell]:not([data-corpus-shell="default"]) body:not(.author-view) #results .result-card .result-links .result-secondary-link.dialnet-brand-link,
+  html body .result-links .result-secondary-link.dialnet-brand-link,
+  html body #record-modal .cinematic-actions .cinematic-action.dialnet-brand-link {
+    --dialnet-red: ButtonFace;
+    --dialnet-red-hover: ButtonFace;
+    --dialnet-red-border: ButtonText;
+    --dialnet-ink: ButtonText;
+    --dialnet-focus: Highlight;
+    forced-color-adjust: auto;
+  }
+}

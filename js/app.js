@@ -2080,7 +2080,7 @@ function renderRecordDetails(
   const dialnetSearchUrl = dialnetAccess.searchUrl;
   if (dialnetAccess.status === "reviewed-record" && dialnetAccess.recordUrl) {
     accessLinks.push(`
-      <a class="cinematic-action"
+      <a class="cinematic-action dialnet-brand-link"
          href="${escapeHtml(dialnetAccess.recordUrl)}"
          target="_blank" rel="noopener noreferrer"
          title="Registro bibliográfico revisado; acceso al texto completo no comprobado">
@@ -2090,7 +2090,7 @@ function renderRecordDetails(
   }
   if (dialnetSearchUrl) {
     accessLinks.push(`
-      <a class="cinematic-action"
+      <a class="cinematic-action dialnet-brand-link"
          href="${escapeHtml(dialnetSearchUrl)}"
          target="_blank" rel="noopener noreferrer"
          data-dialnet-detail-search
@@ -2614,7 +2614,7 @@ function openRecord(
       if (!dialnetAnchor.isConnected || recordModal.classList.contains("hidden") ||
           result.status !== "reviewed-record" || !result.recordUrl) return;
       const link = document.createElement("a");
-      link.className = "cinematic-action";
+      link.className = "cinematic-action dialnet-brand-link";
       link.href = result.recordUrl;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
@@ -3674,7 +3674,7 @@ function renderResult(
           }
 
           ${dialnetSearchUrl ? `
-            <a class="result-secondary-link result-dialnet-link"
+            <a class="result-secondary-link result-dialnet-link dialnet-brand-link"
                href="${escapeHtml(dialnetSearchUrl)}"
                target="_blank" rel="noopener noreferrer"
                title="Buscar por título y autor; coincidencia y texto completo no verificados">
