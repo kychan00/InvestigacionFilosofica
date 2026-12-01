@@ -134,6 +134,27 @@ try {
         }));
       }, { mode, shell });
 
+      // Brand actions are independent of the selected corpus theme. Test all
+      // 32 combinations, outside the theme-specific navigation assertions.
+      await page.mouse.move(0, 0);
+      const expectedBrands = {
+        accessGreen: mode === "dark" ? "rgb(56, 107, 82)" : "rgb(50, 104, 78)",
+        dialnetRed: mode === "dark" ? "rgb(161, 75, 85)" : "rgb(150, 61, 71)"
+      };
+      // Read the settled colors after the editorial layer's transitions.
+      await page.waitForFunction(expected => {
+        const access = document.querySelector("#results .result-access-green");
+        const dialnet = document.querySelector("#results .dialnet-brand-link");
+        return access && dialnet &&
+          getComputedStyle(access).backgroundColor === expected.accessGreen &&
+          getComputedStyle(dialnet).backgroundColor === expected.dialnetRed;
+      }, expectedBrands, { timeout: 3000 });
+      const brandPaint = await page.evaluate(() => ({
+        accessGreen: getComputedStyle(document.querySelector("#results .result-access-green")).backgroundColor,
+        dialnetRed: getComputedStyle(document.querySelector("#results .dialnet-brand-link")).backgroundColor
+      }));
+      assert.deepEqual(brandPaint, expectedBrands,
+        "Brand colors must survive " + JSON.stringify({ width, mode, shell }));
 
       if (shell === "territory") {
         const kant = await page.evaluate(async () => {
@@ -311,13 +332,9 @@ try {
             note: getComputedStyle(document.querySelector(".hero-shell .search-panel"), "::before").color,
             activeUnderline: getComputedStyle(document.querySelector(".search-mode-option.is-active"), "::after").backgroundColor,
             recordAction: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).backgroundColor,
-            recordActionInk: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).color,
-            accessGreen: getComputedStyle(document.querySelector(".result-access-green")).backgroundColor,
-            dialnetRed: getComputedStyle(document.querySelector(".dialnet-brand-link")).backgroundColor
+            recordActionInk: getComputedStyle(document.querySelector("#results .result-card .result-links .record-open")).color
           };
         });
-        assert.equal(openMenuPaint.accessGreen, mode === "dark" ? "rgb(56, 107, 82)" : "rgb(50, 104, 78)");
-        assert.equal(openMenuPaint.dialnetRed, mode === "dark" ? "rgb(161, 75, 85)" : "rgb(150, 61, 71)");
         for (const key of ["panel", "toolbar", "nav", "rail", "drawer"]) {
           assert.equal(p[key], surface,
             "Marginalia surface mismatch: " + JSON.stringify({ width, mode, key, p }));
