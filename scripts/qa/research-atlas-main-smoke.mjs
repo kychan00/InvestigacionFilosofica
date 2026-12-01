@@ -120,6 +120,17 @@ try {
       if (root.lastElementChild !== first) throw Error("card identity lost on reorder");
       reconcileResultMarkup(root, card.replace("Ver ficha", "Updated"));
       if (root.firstElementChild === first || root.children.length !== 1) throw Error("changed card not refreshed");
+      const skeleton = '<div class="search-loading-grid"><div class="search-loading-card">Placeholder</div></div>';
+      const progress = label => '<div class="search-live-progress"><span class="search-live-spinner"></span><div><strong>'+label+'</strong></div></div>';
+      reconcileResultMarkup(root, progress("1 s") + skeleton);
+      const spinner = root.querySelector(".search-live-spinner"), grid = root.lastElementChild;
+      reconcileResultMarkup(root, progress("2 s") + skeleton);
+      if (root.querySelector(".search-live-spinner") !== spinner || root.lastElementChild !== grid) throw Error("loading skeleton or spinner remounted");
+      if (!root.textContent.includes("2 s")) throw Error("progress text not updated");
+      reconcileResultMarkup(root, card + card);
+      const duplicates = [...root.children];
+      reconcileResultMarkup(root, card);
+      if (duplicates.includes(root.firstElementChild)) throw Error("ambiguous identity reused");
     });
     externalRequests.length = 0;
 

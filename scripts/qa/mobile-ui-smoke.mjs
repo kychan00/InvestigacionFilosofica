@@ -208,7 +208,7 @@ try {
         doiBackground:
           getComputedStyle(document.querySelector(".result-card:nth-of-type(2) .result-doi-link")).backgroundColor,
         dialnetBackground: getComputedStyle(document.querySelector(".dialnet-brand-link")).backgroundColor,
-        allActions: [...document.querySelectorAll(".result-card .result-links > *")].map(el => ({ rect: rectOf(el), card: rectOf(el.closest(".result-card")) })),
+        allActions: [...document.querySelectorAll(".result-card .result-links > *")].map(el => ({ rect: rect(el), card: rect(el.closest(".result-card")) })),
         cardBackground:
           getComputedStyle(document.querySelector(".result-card")).backgroundColor,
         cardBorderLeft:
