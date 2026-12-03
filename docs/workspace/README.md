@@ -41,3 +41,6 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 
 ## Implementación aislada 01A.1
 - [Catálogo operativo compartido](WORKSPACE_SHARED_COMPONENT_CATALOG_V1.md): CORE-01 y CORE-02, código inicial y pruebas unitarias añadidas. Autorización limitada; 00 sigue pendiente de cierre formal.
+
+## Implementación aislada 01A.2
+Componentes UI-01/02/03/05 y TOK-01 añadidos; ver catálogo operativo. Sin conexión con pantallas existentes ni Firebase; validación de browser pendiente.

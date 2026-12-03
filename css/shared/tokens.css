@@ -1,0 +1,97 @@
+/* Opt-in only. No global reset, theme preference, or new font dependency.
+   Alias existing theme/profile tokens when inherited; fallbacks allow isolated QA. */
+.if-ui-root {
+  --if-ui-surface: var(--theme-surface, #fff);
+  --if-ui-surface-alt: var(--theme-surface-2, #e8e8e8);
+  --if-ui-text: var(--theme-text, #161616);
+  --if-ui-muted: var(--theme-text-soft, #525252);
+  --if-ui-border: var(--theme-line, #8d8d8d);
+  --if-ui-field-border: var(--theme-field-border, #767676);
+  --if-ui-accent: var(--profile-accent, #0f62fe);
+  --if-ui-on-accent: var(--profile-accent-contrast, #fff);
+  --if-ui-focus: var(--theme-accent-text, #0043ce);
+  --if-ui-danger: #a12622;
+  --if-ui-on-danger: #fff;
+  --if-ui-radius: var(--profile-radius-md, 12px);
+  --if-ui-shadow: var(--profile-shadow, 0 8px 24px rgba(0,0,0,.07));
+  --if-ui-control: 44px;
+  --if-ui-gap: .75rem;
+  --if-ui-heading-font: Georgia, "Times New Roman", serif;
+  color: var(--if-ui-text);
+}
+:where(html[data-theme="dark"]) .if-ui-root,
+.if-ui-root[data-theme="dark"] {
+  --if-ui-surface: var(--theme-surface, #161616);
+  --if-ui-surface-alt: var(--theme-surface-2, #262626);
+  --if-ui-text: var(--theme-text, #f4f4f4);
+  --if-ui-muted: var(--theme-text-soft, #c6c6c6);
+  --if-ui-border: var(--theme-line, #525252);
+  --if-ui-focus: var(--theme-accent-text, #78a9ff);
+  --if-ui-danger: #ed928b;
+  --if-ui-on-danger: #231311;
+}
+.if-ui-root[data-profile-shell="territory"] {
+  --if-ui-surface: var(--territory-paper-soft, #f7ecd2);
+  --if-ui-surface-alt: var(--territory-paper, #efe0bd);
+  --if-ui-text: var(--territory-ink, #25291f);
+  --if-ui-muted: var(--territory-muted, #655f4c);
+  --if-ui-border: var(--territory-line, #9c8765);
+  --if-ui-accent: var(--territory-green-2, #285b48);
+  --if-ui-focus: var(--territory-blue, #345f70);
+  --if-ui-radius: var(--profile-radius-md, 0px);
+}
+.if-ui-root[data-profile-shell="marginalia"] {
+  --if-ui-surface: var(--marginalia-paper, #fffaf2);
+  --if-ui-surface-alt: var(--marginalia-paper-2, #f6efe4);
+  --if-ui-text: var(--marginalia-ink, #2c2d29);
+  --if-ui-muted: var(--marginalia-muted, #70685e);
+  --if-ui-border: var(--marginalia-line, #cbbda8);
+  --if-ui-accent: var(--marginalia-clay-deep, #7c4438);
+  --if-ui-focus: var(--marginalia-clay-deep, #7c4438);
+  --if-ui-radius: var(--profile-radius-md, 4px);
+  --if-ui-heading-font: var(--marginalia-serif, Georgia, serif);
+}
+.if-ui-root[data-profile-shell="observatory"] {
+  --if-ui-surface: var(--obs-surface, #fff);
+  --if-ui-surface-alt: var(--obs-surface-alt, #f3f7fb);
+  --if-ui-text: var(--obs-ink, #182c44);
+  --if-ui-muted: var(--obs-muted, #4d647e);
+  --if-ui-border: var(--obs-line, #b4c5d6);
+  --if-ui-accent: var(--obs-navy, #1c3656);
+  --if-ui-focus: var(--obs-blue, #214e7f);
+  --if-ui-radius: var(--profile-radius-md, 9px);
+  --if-ui-heading-font: var(--obs-serif, Georgia, serif);
+}
+:where(html[data-theme="dark"]) .if-ui-root[data-profile-shell="territory"],
+.if-ui-root[data-theme="dark"][data-profile-shell="territory"] {
+  --if-ui-surface: var(--territory-paper-soft, #1f3029);
+  --if-ui-surface-alt: var(--territory-paper, #17241f);
+  --if-ui-text: var(--territory-ink, #f4ead0);
+  --if-ui-muted: var(--territory-muted, #c9bfa7);
+  --if-ui-border: var(--territory-line, #737665);
+  --if-ui-accent: var(--territory-gold, #d7a95b);
+  --if-ui-on-accent: #17241f;
+  --if-ui-focus: var(--territory-blue, #70a4b8);
+}
+:where(html[data-theme="dark"]) .if-ui-root[data-profile-shell="marginalia"],
+.if-ui-root[data-theme="dark"][data-profile-shell="marginalia"] {
+  --if-ui-surface: var(--marginalia-paper, #242720);
+  --if-ui-surface-alt: var(--marginalia-paper-2, #2b2f27);
+  --if-ui-text: var(--marginalia-ink, #eee6d8);
+  --if-ui-muted: var(--marginalia-muted, #b9ae9e);
+  --if-ui-border: var(--marginalia-line, #4a4a40);
+  --if-ui-accent: var(--marginalia-clay-deep, #e39a82);
+  --if-ui-on-accent: #191b18;
+  --if-ui-focus: var(--marginalia-brass, #d0ad73);
+}
+:where(html[data-theme="dark"]) .if-ui-root[data-profile-shell="observatory"],
+.if-ui-root[data-theme="dark"][data-profile-shell="observatory"] {
+  --if-ui-surface: var(--obs-surface, #10223a);
+  --if-ui-surface-alt: var(--obs-surface-alt, #172d47);
+  --if-ui-text: var(--obs-ink, #f0f5fa);
+  --if-ui-muted: var(--obs-muted, #c1d0df);
+  --if-ui-border: var(--obs-line, #3b526d);
+  --if-ui-accent: var(--obs-gold-text, #e4c187);
+  --if-ui-on-accent: #071321;
+  --if-ui-focus: var(--obs-blue, #a0c7ef);
+}

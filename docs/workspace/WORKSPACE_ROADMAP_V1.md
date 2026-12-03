@@ -41,3 +41,6 @@ Consultar [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Cierre pendiente D
 
 ## Inicio aislado 01A.1
 Excepción autorizada y registrada en PHASE_00_REVIEW; implementadas utilidades DOM/lifecycle y agregados tests específicos, aún sin veredicto de ejecución. No se conecta al shell, Firebase o páginas previas. Fase 00 no cerrada; 01A.2–01A.5 y 01–13 pendientes.
+
+## Avance aislado 01A.2
+Primitivas visuales y tokens compartidos añadidos; contratos y casos unitarios pendientes de ejecución. 01A.3–01A.5 y 01–13 pendientes; ninguna escritura ni despliegue.

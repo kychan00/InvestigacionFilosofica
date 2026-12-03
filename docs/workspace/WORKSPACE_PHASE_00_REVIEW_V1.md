@@ -53,3 +53,6 @@ Siguiente artefacto: WORKSPACE_IMPLEMENTATION_01A_V1.md. Un único PR, sin merge
 
 ## Excepción registrada — 2026-12-02
 El mantenedor autorizó continuar con «Vamos» tras proponer explícitamente el inicio aislado 01A.1. Se limita a utilidades compartidas, fixtures sintéticos y tests; sin Firebase, datos reales, rutas de producción, cambios de perfil, nuevas dependencias, reglas, migraciones ni deploy. D1 y aprobación de cierre general permanecen pendientes. No implica aprobación de 01 shell ni de persistencia.
+
+## Continuación aislada 01A.2
+El mantenedor solicitó continuar con «Sigamos» tras presentar explícitamente 01A.2. Se conserva el límite: código compartido nuevo, CSS opt-in y fixtures sintéticos; no se conecta a runtime legado, Firebase o producción. No constituye cierre de 00 ni aprobación de shell.

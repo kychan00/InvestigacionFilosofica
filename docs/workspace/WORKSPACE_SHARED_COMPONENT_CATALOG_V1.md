@@ -16,3 +16,13 @@ CORE-02 es por instancia, no singleton. Los consumidores deben liberar observers
 
 ## Validación
 Pruebas unitarias agregadas en la ruta que npm test descubre. No ejecutadas manualmente al crear este commit; resultados pendientes de verificación. No se ha ejecutado CI integral ni validación en navegador. La revisión de seguridad y auditoría de escritores siguen pendientes para fases de persistencia.
+
+## Avance 01A.2 — primitivas visuales
+| ID | Ruta | API | Consumidores actuales |
+|---|---|---|---|
+| UI-01 | js/shared/ui/button.js | createButton/createIconButton: element/update/destroy, label, variant, busy, disabled, onPress, icon textual | StateView, tests |
+| UI-02 | js/shared/ui/panel.js | createSectionHeader/createPanel/createCard, slots DOM confiables, actualización parcial | Panel, tests |
+| UI-03 | js/shared/ui/state-view.js | createStateView: loading/empty/error/offline/ready y reintento contextual | tests |
+| UI-05 | js/shared/ui/field.js | createField/createSearchField: id estable del consumidor, label, value, error/help, onChange, composición IME | tests |
+| TOK-01 | css/shared/tokens.css y components.css | .if-ui-root opt-in; alias de --theme-*, --profile-*, --territory-*, --marginalia-* y --obs-*; fallback aislado | primitivas, fixture futuro |
+Los slots son propiedad del llamador, quien libera sus componentes; no se destruyen por reemplazar contenido. update parcial conserva nodo raíz. Los iconos iniciales son glifos textuales, no se introduce paquete SVG. El campo no reescribe valor en updates ajenos ni durante composición. Las acciones asíncronas siguen bajo control de aplicación; busy/disabled no son autorización. Tokens de fallback y contraste requieren validación de navegador en 01A.5. No se carga CSS en páginas existentes. Se añaden seis casos unitarios con doble DOM; no equivalen a prueba de accesibilidad/browser. UI-06 tabs/toolbar se materializarán según consumidores reales, no se marca implementado.

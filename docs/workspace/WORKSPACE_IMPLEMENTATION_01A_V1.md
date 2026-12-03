@@ -36,3 +36,6 @@ Todo código nuevo separado, flag apagado, sin cambio de rutas anteriores. Si un
 
 ## Avance 01A.1
 Implementación inicial de CORE-01/CORE-02 bajo js/shared y pruebas unitarias en tests/workspace-shared-*.test.mjs. Ver [catálogo](WORKSPACE_SHARED_COMPONENT_CATALOG_V1.md). Validación pendiente; 01A.2–01A.5 no iniciadas. La excepción registrada no modifica gates de cierre ni seguridad.
+
+## Avance 01A.2
+Primitivas Button/IconButton, Panel/Card/SectionHeader, StateView, Field/SearchField y tokens opt-in implementados sobre CORE-01/02. Pruebas unitarias añadidas, ejecución pendiente; 01A.3 contenedores es siguiente. Sin integración con shell ni persistencia.
