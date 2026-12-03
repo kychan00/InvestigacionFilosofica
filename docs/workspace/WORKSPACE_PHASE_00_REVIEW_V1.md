@@ -59,3 +59,6 @@ El mantenedor solicitó continuar con «Sigamos» tras presentar explícitamente
 
 ## Continuación aislada 01A.3
 Continuación solicitada tras describir 01A.3. Mismo alcance limitado: nuevas utilidades, contenedores, CSS y fixtures, sin datos reales, integración legado, cambios de reglas o despliegue. 00 y autorización de shell pendientes.
+
+## Continuación aislada 01A.4
+Continuación solicitada tras describir 01A.4. Host, selector, política y controlador con datos sintéticos; sin conexión a Firebase ni producción, sin cierre de 00 o aprobación de shell.

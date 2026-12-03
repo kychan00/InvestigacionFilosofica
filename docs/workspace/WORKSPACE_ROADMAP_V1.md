@@ -47,3 +47,6 @@ Primitivas visuales y tokens compartidos añadidos; contratos y casos unitarios 
 
 ## Avance aislado 01A.3
 Contenedores y coordinación de overlays implementados inicialmente; casos unitarios añadidos, no ejecutados. 01A.4–01A.5 y 01–13 pendientes. No hay integración con producción.
+
+## Avance aislado 01A.4
+Sistema de apertura flexible inicial añadido; pendiente ejecución de casos unitarios y navegador, galería 01A.5. No se habilita navegación real ni edición persistente.

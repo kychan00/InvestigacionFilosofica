@@ -42,3 +42,6 @@ Primitivas Button/IconButton, Panel/Card/SectionHeader, StateView, Field/SearchF
 
 ## Avance 01A.3
 Dialog/ConfirmDialog, Drawer, SplitPane y coordinador de overlays/foco añadidos sobre primitivas previas; CSS aislado y casos unitarios. Sin host de presentación todavía. Ejecución pendiente, 01A.4 siguiente.
+
+## Avance 01A.4
+Host de cuatro modos, selector nativo, política responsive y controlador de solicitudes añadidos sobre 01A.1–01A.3. Diez casos sintéticos pendientes de ejecución; 01A.5 galería y validación específica sigue pendiente. Sin router, persistencia ni editor real.

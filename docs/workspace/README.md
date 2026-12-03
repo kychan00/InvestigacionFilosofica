@@ -47,3 +47,6 @@ Componentes UI-01/02/03/05 y TOK-01 añadidos; ver catálogo operativo. Sin cone
 
 ## Implementación aislada 01A.3
 Contenedores UI-04/UI-07 y coordinador CORE-03; estilos de superficies opt-in y casos sintéticos. Host de cuatro modos pendiente, validación de navegador pendiente.
+
+## Implementación aislada 01A.4
+PresentationHost, OpenModeMenu y política responsive, controlador de solicitudes y tests sintéticos. Consultar catálogo operativo; validación pendiente.
