@@ -17,3 +17,10 @@ Precedencia: reglas de seguridad y conservación > contratos aprobados > arquite
 - [Matriz de autorización](WORKSPACE_RULES_MATRIX_V1.md): protección frente a borrado legado y purga.
 - [Guardado y presupuesto](WORKSPACE_SAVE_AND_BUDGET_V1.md): CAS, recuperación, límites y estimaciones.
 Estos cuatro documentos concretan el diseño y sustituyen alternativas preliminares en caso de conflicto. Continúan como propuesta sin despliegue. 00A está ampliada, no certificada exhaustiva; 00C tiene propuesta física y gates, todavía requiere aprobación, validación de contratos, plan de purga y revisión de costos.
+
+## Ampliación de especificaciones 00C
+- [Editor de bloques](WORKSPACE_EDITOR_CONTRACT_V1.md): esquema, identidad, operaciones atómicas y spike.
+- [Navegación y personalización](WORKSPACE_NAVIGATION_V1.md): rutas, árbol, paneles y estado.
+- [Recuperación y purga](WORKSPACE_RECOVERY_PURGE_V1.md): opt-in local, borrado controlado, riesgos y gates.
+- [Aceptación académica](WORKSPACE_ACADEMIC_ACCEPTANCE_V1.md): historias verificables de uso por fase.
+Las decisiones son propuestas, no resultados de implementación. Estas especificaciones refinan los contratos previos; cualquier diferencia se resuelve mediante ADR y aprobación.

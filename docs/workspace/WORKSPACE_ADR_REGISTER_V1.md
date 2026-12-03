@@ -27,3 +27,13 @@ Para aceptar: registrar fecha, responsable, evidencia, versión y condiciones. L
 | WS-ADR-015 | Borrado legado vs coexistencia | Marca monotónica workspaceVersion; denegar deleting legado en proyecto marcado; papelera y purga privilegiada validada antes de beta. |
 | WS-ADR-016 | Autosave por tecla vs CAS granular | Debounce por bloque, expectedRevision, operación idempotente acotada y checkpoints; no sobrescribir. |
 | WS-ADR-017 | Costos sin límites vs presupuesto | Paginación, límites iniciales, presupuesto por sesión y verificación de facturación antes de beta. |
+
+## Refinamiento de decisiones 00C
+| ID | Contexto / alternativas | Propuesta y consecuencia |
+|---|---|---|
+| WS-ADR-018 | Editor por bloque vs editor por página | Una instancia por página activa, IDs estables y persistencia granular; spike obligatorio. |
+| WS-ADR-019 | Navegación libre vs duplicar proyectos | Páginas jerárquicas en ámbito existente, rutas privadas controladas, sin duplicar proyecto/subproyecto. |
+| WS-ADR-020 | Borrador durable global vs opt-in | IndexedDB separado lógicamente por UID, riesgo de mismo origen y dispositivo compartido; no habilitar hasta validación y consentimiento. |
+| WS-ADR-021 | Purga cliente vs servicio mínimo | Callable autenticada propuesta, sin rutas arbitrarias; IAM, costos y pruebas pendientes; beta bloqueada. |
+| WS-ADR-022 | Aceptación por componentes vs recorrido académico | Casos por fase y E2E con evidencia, preservación y trazabilidad. |
+No se aprueban todavía 004, 014, 015, 018, 020 o 021 por este documento; las pruebas y decisiones de plan/origen requieren evidencia.

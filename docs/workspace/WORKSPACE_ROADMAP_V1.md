@@ -23,3 +23,6 @@ Dependencias: 00 antes de 01; 01–03 pueden usar mocks sin escribir; 04 antes d
 
 ## Estado inicial
 00A inventario estático ampliado de rutas y consumidores, faltan comprobaciones exhaustivas; 00B propuesta versionada; 00C contrato físico y matriz de reglas/guardado/presupuesto propuestos. Pendientes aceptación, verificación completa de rutas, diseño operativo de purga y recuperación durable, límites medidos. 01–13 no iniciadas. Prohibido declarar 00 cerrada sin revisión del mantenedor, inventario completo, decisión física aprobada y riesgos críticos resueltos por diseño. La purga y recuperación persistente son además gates de beta, no funcionalidades ya implementadas. Sin ejecución de código, migración, tests runtime ni deploy en este expediente.
+
+## Refinamiento 00C
+Contratos de editor, navegación, recuperación/purga y casos académicos versionados. Restan revisión del mantenedor, inventario de escritores completo y cierre de decisiones 013/018/019 por diseño; 004 se decide con spike en 03, 020/021 antes de beta y cualquier activación persistente que dependa de ellas. No exigir resultados de spike para comenzar shell de solo lectura tras aprobar 00; no instalar ni desplegar en esta fase.

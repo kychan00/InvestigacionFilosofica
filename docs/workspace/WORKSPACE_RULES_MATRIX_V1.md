@@ -37,3 +37,6 @@ Referencias oficiales (consultadas 2026-12-02):
 - https://firebase.google.com/docs/firestore/security/rules-conditions
 - https://firebase.google.com/docs/firestore/manage-data/transactions
 - https://firebase.google.com/docs/firestore/manage-data/delete-data
+
+## Refinamiento operativo
+[RECOVERY_PURGE](WORKSPACE_RECOVERY_PURGE_V1.md) propone función callable con UID derivado del token, job idempotente, lock de purga, autorización e IAM de mínimo alcance, verificación de descendientes y reintento. Estado purging debe ser controlado por servidor y bloquear también escritores legacy. No aceptar path proporcionado por cliente ni desplegar antes de gate.

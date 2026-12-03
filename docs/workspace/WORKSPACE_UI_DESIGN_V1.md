@@ -13,3 +13,6 @@ No changes / guardando / guardado confirmado / sin conexión con cambios pendien
 
 ## Rendimiento
 Editor lazy, no listeners por cada bloque fuera de vista, paginación del árbol y listados, virtualización si medición lo exige. Baseline y presupuesto cuantitativo se fijan en 00C/03: tamaño comprimido, arranque, latencia y costo Firestore. Medir no regresión de motor público con flag apagado.
+
+## Especificación detallada
+Ver [NAVIGATION](WORKSPACE_NAVIGATION_V1.md) y [EDITOR_CONTRACT](WORKSPACE_EDITOR_CONTRACT_V1.md) para páginas, accesos, foco, historial, referencias académicas y comportamiento de edición. No presentar módulos futuros como disponibles.

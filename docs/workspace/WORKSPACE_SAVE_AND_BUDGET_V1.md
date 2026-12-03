@@ -27,3 +27,6 @@ Metas técnicas propuestas: inicio del shell sin cargar editor/modelo IA; bundle
 ## Gates
 
 MVP de escritura: probar ack remoto, offline, reconnect, dos pestañas, conflictos, retry ambiguo, export de pendientes, límite de tamaños, memoria y cambio de sesión. Beta: recuperación durable o alternativa de recuperación explícitamente aprobada, backup round-trip, borrado integral y política de retención, presupuesto medido y aceptado. No medir ni ejecutar suites durante fase documental.
+
+## Refinamiento de recuperación durable
+[RECOVERY_PURGE](WORKSPACE_RECOVERY_PURGE_V1.md) concreta opt-in IndexedDB, riesgos del mismo origen, ack, restauración y límites propuestos. No activar hasta pruebas y revisión; no prometer garantía ante eviction/crash. La estimación previa se mantiene ilustrativa; medir consultas paginadas completas y mutaciones estructurales en 03/04.
