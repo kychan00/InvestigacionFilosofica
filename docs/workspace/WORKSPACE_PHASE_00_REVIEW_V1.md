@@ -56,3 +56,6 @@ El mantenedor autorizó continuar con «Vamos» tras proponer explícitamente el
 
 ## Continuación aislada 01A.2
 El mantenedor solicitó continuar con «Sigamos» tras presentar explícitamente 01A.2. Se conserva el límite: código compartido nuevo, CSS opt-in y fixtures sintéticos; no se conecta a runtime legado, Firebase o producción. No constituye cierre de 00 ni aprobación de shell.
+
+## Continuación aislada 01A.3
+Continuación solicitada tras describir 01A.3. Mismo alcance limitado: nuevas utilidades, contenedores, CSS y fixtures, sin datos reales, integración legado, cambios de reglas o despliegue. 00 y autorización de shell pendientes.

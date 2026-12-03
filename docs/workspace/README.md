@@ -44,3 +44,6 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 
 ## Implementación aislada 01A.2
 Componentes UI-01/02/03/05 y TOK-01 añadidos; ver catálogo operativo. Sin conexión con pantallas existentes ni Firebase; validación de browser pendiente.
+
+## Implementación aislada 01A.3
+Contenedores UI-04/UI-07 y coordinador CORE-03; estilos de superficies opt-in y casos sintéticos. Host de cuatro modos pendiente, validación de navegador pendiente.

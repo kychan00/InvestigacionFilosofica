@@ -39,3 +39,6 @@ Implementación inicial de CORE-01/CORE-02 bajo js/shared y pruebas unitarias en
 
 ## Avance 01A.2
 Primitivas Button/IconButton, Panel/Card/SectionHeader, StateView, Field/SearchField y tokens opt-in implementados sobre CORE-01/02. Pruebas unitarias añadidas, ejecución pendiente; 01A.3 contenedores es siguiente. Sin integración con shell ni persistencia.
+
+## Avance 01A.3
+Dialog/ConfirmDialog, Drawer, SplitPane y coordinador de overlays/foco añadidos sobre primitivas previas; CSS aislado y casos unitarios. Sin host de presentación todavía. Ejecución pendiente, 01A.4 siguiente.

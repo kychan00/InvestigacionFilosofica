@@ -44,3 +44,6 @@ Excepción autorizada y registrada en PHASE_00_REVIEW; implementadas utilidades 
 
 ## Avance aislado 01A.2
 Primitivas visuales y tokens compartidos añadidos; contratos y casos unitarios pendientes de ejecución. 01A.3–01A.5 y 01–13 pendientes; ninguna escritura ni despliegue.
+
+## Avance aislado 01A.3
+Contenedores y coordinación de overlays implementados inicialmente; casos unitarios añadidos, no ejecutados. 01A.4–01A.5 y 01–13 pendientes. No hay integración con producción.

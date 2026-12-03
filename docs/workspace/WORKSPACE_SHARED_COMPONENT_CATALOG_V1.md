@@ -26,3 +26,13 @@ Pruebas unitarias agregadas en la ruta que npm test descubre. No ejecutadas manu
 | UI-05 | js/shared/ui/field.js | createField/createSearchField: id estable del consumidor, label, value, error/help, onChange, composición IME | tests |
 | TOK-01 | css/shared/tokens.css y components.css | .if-ui-root opt-in; alias de --theme-*, --profile-*, --territory-*, --marginalia-* y --obs-*; fallback aislado | primitivas, fixture futuro |
 Los slots son propiedad del llamador, quien libera sus componentes; no se destruyen por reemplazar contenido. update parcial conserva nodo raíz. Los iconos iniciales son glifos textuales, no se introduce paquete SVG. El campo no reescribe valor en updates ajenos ni durante composición. Las acciones asíncronas siguen bajo control de aplicación; busy/disabled no son autorización. Tokens de fallback y contraste requieren validación de navegador en 01A.5. No se carga CSS en páginas existentes. Se añaden seis casos unitarios con doble DOM; no equivalen a prueba de accesibilidad/browser. UI-06 tabs/toolbar se materializarán según consumidores reales, no se marca implementado.
+
+## Avance 01A.3 — contenedores
+| ID | Ruta | API / responsabilidad |
+|---|---|---|
+| UI-04 | js/shared/ui/dialog.js | createDialog/createConfirmDialog, open/close/requestClose/update/destroy; diálogo nativo, confirmación controlada, veto síncrono |
+| UI-07 | js/shared/ui/drawer.js | createDrawer: inspector no modal, apertura sin robar foco, cierre contextual |
+| UI-07 | js/shared/ui/split-pane.js | createSplitPane, resolveSplitLayout; ancho disponible real, split/stacked/single, ResizeObserver opt-in |
+| CORE-03 | js/shared/ui/overlay.js | createOverlayCoordinator(doc), restoreFocus; lease exclusivo y restauración de overflow |
+| TOK-02 | css/shared/surfaces.css | estilos aislados, top layer nativo, límites dvh, safe areas y min-inline-size |
+Contrato: un coordinador por documento/workspace, todos los overlays deben utilizarlo; no coordina modales legacy externos. El llamador monta dialog bajo .if-ui-root, conserva slots y no invoca showModal/close directamente; si no hay soporte nativo, open devuelve false y host futuro ofrece fallback. Cierre solicitado puede vetarse; confirmación nunca implica éxito. Drawer es no modal en flujo, no sheet: 01A.4 resolverá adaptación a modal/full. SplitPane mide el contenedor y usa stack seguro sin ResizeObserver; no arrastre/redimensionador manual aún. No se garantiza comportamiento de teclado virtual, foco nativo, scroll o geometría antes de browser QA. Ocho casos unitarios sintéticos añadidos; ejecución pendiente.
