@@ -1,5 +1,6 @@
 import { createElement } from "../dom/elements.js";
 import { createScopeLifecycle } from "../lifecycle/scope.js";
+import { observeWidth } from "../lifecycle/observe-width.js";
 import { createButton } from "./button.js";
 import { createDialog } from "./dialog.js";
 import { createDrawer } from "./drawer.js";
@@ -182,14 +183,10 @@ export function createPresentationHost({ main, inlineSlot, coordinator, fallback
   }
   function mount() {
     if (scope.disposed || observing || !element.isConnected) return false;
-    const RO = doc.defaultView?.ResizeObserver;
-    if (typeof RO !== "function") return false;
-    const observer = new RO(scope.guard(entries => {
-      const entry = entries.find(e => e.target === element);
-      if (entry) measure(entry.contentRect.width);
-    }));
-    observer.observe(element); observing = true;
-    scope.addCleanup(() => { observer.disconnect(); observing = false; });
+    const release = observeWidth(element, measure, scope);
+    if (!release) return false;
+    observing = true;
+    scope.addCleanup(() => { observing = false; });
     return true;
   }
   return { element, open, changeMode, requestClose, measure, mount, get state() { return state(); },

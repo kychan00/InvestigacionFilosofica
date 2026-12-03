@@ -52,3 +52,6 @@ Investigation UI Lab consume CORE-01/02/03/04, UI-01/02/03/04/05/07/11/12, TOK-0
 
 ## Validación 01A — corte c6ba621
 Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.
+
+## CORE-05 — observación segura de ancho
+js/shared/lifecycle/observe-width.js: observeWidth(element, onWidth, scope), devolución de release o null sin soporte. Consumidores: SplitPane y PresentationHost. Notificaciones coalescentes y mutaciones fuera de la entrega ResizeObserver, cleanup de frame y observer, deduplicación por ancho. Test unitario sintético y gate real Chromium/WebKit. Incorporado como corrección del fallo WebKit observado en 62f5b57; nueva validación pendiente.

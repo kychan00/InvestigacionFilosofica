@@ -1,5 +1,6 @@
 import { createElement } from "../dom/elements.js";
 import { createScopeLifecycle } from "../lifecycle/scope.js";
+import { observeWidth } from "../lifecycle/observe-width.js";
 
 export function resolveSplitLayout(width, { mainMin = 480, sideMin = 320, gap = 16, sideVisible = true } = {}) {
   if (![width,mainMin,sideMin,gap].every(v => Number.isFinite(v) && v >= 0) || mainMin < 1 || sideMin < 1) throw new TypeError("Invalid dimensions");
@@ -17,11 +18,13 @@ export function createSplitPane(initial = {}, doc = globalThis.document) {
   let props = {}, width = 0, layout = null, observing = false;
   function renderLayout() {
     const next = resolveSplitLayout(width, props);
-    element.className = "if-ui-split if-ui-split--" + next;
-    element.style.setProperty("--if-ui-split-main-min", props.mainMin + "px");
-    element.style.setProperty("--if-ui-split-side-min", props.sideMin + "px");
-    element.style.setProperty("--if-ui-split-gap", props.gap + "px");
-    side.hidden = !props.sideVisible;
+    const className = "if-ui-split if-ui-split--" + next;
+    if (element.className !== className) element.className = className;
+    for (const [key, value] of [["--if-ui-split-main-min",props.mainMin],["--if-ui-split-side-min",props.sideMin],["--if-ui-split-gap",props.gap]]) {
+      const cssValue = value + "px";
+      if (element.style.getPropertyValue(key) !== cssValue) element.style.setProperty(key, cssValue);
+    }
+    if (side.hidden !== !props.sideVisible) side.hidden = !props.sideVisible;
     if (layout !== next) { layout = next; props.onLayout?.(next); }
     return layout;
   }
@@ -43,14 +46,10 @@ export function createSplitPane(initial = {}, doc = globalThis.document) {
   }
   function mount() {
     if (scope.disposed || observing || !element.isConnected) return false;
-    const RO = doc.defaultView?.ResizeObserver;
-    if (typeof RO !== "function") return false; // safe stacked layout without observer
-    const observer = new RO(scope.guard(entries => {
-      const entry = entries.find(e => e.target === element);
-      if (entry) measure(entry.contentRect.width);
-    }));
-    observer.observe(element); observing = true;
-    scope.addCleanup(() => { observer.disconnect(); observing = false; });
+    const release = observeWidth(element, measure, scope);
+    if (!release) return false;
+    observing = true;
+    scope.addCleanup(() => { observing = false; });
     return true;
   }
   update(initial);

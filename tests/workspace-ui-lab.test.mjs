@@ -13,7 +13,7 @@ test("local lab serves generated document and only approved resources",async()=>
     assert.equal(page.status,200);
     assert.match(await page.text(),/Laboratorio local con datos ficticios/);
     assert.match(page.headers.get("content-security-policy"),/default-src 'none'/);
-    for(const route of ["/lab-client.js","/lab.css","/js/shared/ui/presentation-host.js","/css/shared/tokens.css"]){
+    for(const route of ["/lab-client.js","/lab.css","/js/shared/ui/presentation-host.js","/js/shared/lifecycle/observe-width.js","/css/shared/tokens.css"]){
       assert.equal((await fetch(base+route)).status,200);
     }
     for(const route of ["/package.json","/perfil.html","/js/firebase-client.js","/data/index.json","/%2e%2e%2fpackage.json"]){
