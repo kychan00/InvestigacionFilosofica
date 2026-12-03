@@ -97,7 +97,14 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     let applied=false;
     try{const saved=selection(),result=controller.command(intent);applied=true;
       if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
-      else sync(result.json,saved);
+      else if(["insert","duplicate","restore","convertSlash","reference"].includes(intent.kind)&&result.result?.id){
+        const point={id:result.result.id,offset:0};sync(result.json,{anchor:point,head:point});
+        // Non-text blocks receive a node selection when possible; no second editor.
+        const {state,view}=editor;
+        state.doc.forEach((node,pos)=>{
+          if(node.attrs.blockId===point.id&&node.isAtom&&NodeSelection.isSelectable(node))view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc,pos)));
+        });
+      }else sync(result.json,saved);
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }

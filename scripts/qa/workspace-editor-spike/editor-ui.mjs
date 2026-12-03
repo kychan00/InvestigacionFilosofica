@@ -23,7 +23,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     return richBlockContext(model,{anchorId:s?.anchor?.id,headId:s?.head?.id});
   }
   function report(message){feedback.textContent=message;refresh();}
-  function run(intent){if(!mounted||mounted.blocked)return false;const ok=mounted.execute(intent);refresh();return ok;}
+  function run(intent){if(!mounted||mounted.blocked)return false;const ok=mounted.execute(intent);if(ok&&["insert","duplicate","restore","convertSlash","reference"].includes(intent.kind))mounted.editor.view.focus();refresh();return ok;}
   function mark(type,attrs){
     if(!mounted||mounted.blocked)return;
     try{
