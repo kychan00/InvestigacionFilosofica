@@ -59,7 +59,7 @@ export function projectRichDocument(model){
 }
 // Spike only: same IDs, order and types. Never infer deletions, new IDs or conversions.
 // Return proposals, not mutations. Atomic evidence comes only from canonical records.
-export function readRichDocument(json,model){
+function readRichDocument(json,model){
   if(model.readOnly)fail();shape(json,["type"],["content"]);if(json.type!=="doc")fail();
   const original=model.active(),nodes=contentOf(json);
   if(!Array.isArray(nodes)||nodes.length!==original.length)fail("Cambio estructural no admitido por este spike.");
@@ -88,4 +88,14 @@ export function readRichDocument(json,model){
     }
     return Object.freeze({id:b.id,revision:b.revision,payload});
   });
+}
+
+// Bound to the original document instance and revisions. A stale engine projection
+// must never be decoded against newer canonical data, even as a mere proposal.
+export function createRichProjection(model){
+  const json=projectRichDocument(model),baseline=model.active().map(b=>({id:b.id,revision:b.revision})),structureRevision=model.structureRevision;
+  return Object.freeze({json,read(candidate){
+    if(model.structureRevision!==structureRevision||!equal(model.active().map(b=>({id:b.id,revision:b.revision})),baseline))fail("Proyección obsoleta; vuelva a abrir el documento canónico.");
+    return readRichDocument(candidate,model);
+  }});
 }
