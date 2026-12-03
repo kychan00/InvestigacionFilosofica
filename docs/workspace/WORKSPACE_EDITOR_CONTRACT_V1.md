@@ -49,3 +49,7 @@ Pruebas con fixtures sintéticos. Limitar una operación estructural a un segmen
 
 ## Integración con PresentationHost
 GOV-18: una instancia editable por identidad de página activa. Cambiar modo de una superficie de consulta no debe reconstruir editor. No reparentar contenteditable durante IME/drag; snapshot/restore y remount solo tras spike sin pérdida de texto, selección ni historial necesario. Bloquear o aplazar transición si no se puede preservar estado; mantener borrador y opciones de recuperación. Ver P02/P03/P06 en [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).
+
+
+## Implementación 03A
+Ver [WORKSPACE_BLOCK_MODEL_V1.md](WORKSPACE_BLOCK_MODEL_V1.md). Dominio y proyección de solo lectura local añadidos, sin dependencia de editor; ADR 004 y gate 03 siguen pendientes. Pruebas nuevas diferidas, no certificar continuidad del editor ni persistencia.

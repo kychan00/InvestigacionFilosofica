@@ -66,3 +66,6 @@ Modelo de metadatos y jerarquías por ámbito, árbol reutilizable, operaciones 
 
 ## Fase 02B
 Catálogo de plantillas, iconos, favoritos, recientes y accesos desde inicio implementados en memoria. La fase 02 tiene implementación local inicial; validación pendiente por pausa. Siguiente fase: 03A modelo canónico de bloques y spike de editor; no activar persistencia.
+
+## Fase 03A — modelo de bloques
+Registro de diez tipos, validación JSON y referencias, operaciones locales, inicialización única de plantillas y preview en páginas. Ver WORKSPACE_BLOCK_MODEL_V1.md. Once pruebas nuevas diferidas. Siguiente 03B prototipo de escritura y evaluación de adaptador; no se aprueba todavía ADR 004.

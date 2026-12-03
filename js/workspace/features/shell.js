@@ -9,6 +9,7 @@ import { createShellNavigation } from "../navigation/shell-navigation.js";
 import { createPageTree } from "../domain/page-tree.js";
 import { createPagesView } from "./pages.js";
 import { createPageRecents } from "../application/page-recents.js";
+import { createPageDocuments } from "../application/page-documents.js";
 
 const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",pages:"Páginas",document:"Documento de ejemplo"});
 const themes=Object.freeze([["default","Predeterminado"],["territory","Territorio"],["marginalia","Marginalia"],["observatory","Observatorio"]]);
@@ -25,9 +26,12 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
       !Array.isArray(fixture.sources) || !Array.isArray(fixture.notes)) throw new TypeError("Synthetic fixture required");
   const navigation=createShellNavigation({projectIds:fixture.projects.map(p=>p.id),initialProject:fixture.projects[0].id});
   const pageModels=new Map();
-  let pageSequence=0, pageScope="personal";
+  let pageSequence=0, blockSequence=0, pageScope="personal";
   function pageContext(key){
-    if(!pageModels.has(key))pageModels.set(key,{model:createPageTree(),state:{selectedId:null,expanded:new Set(),recents:createPageRecents()}});
+    if(!pageModels.has(key)){
+      const scope=key==="personal"?{scopeKind:"personal"}:{scopeKind:"project",projectId:key.slice("project:".length)};
+      pageModels.set(key,{model:createPageTree(),documents:createPageDocuments({scope,allocateId:()=>"local-block-"+(++blockSequence)}),state:{selectedId:null,expanded:new Set(),recents:createPageRecents()}});
+    }
     return pageModels.get(key);
   }
   const pageLife=createScopeLifecycle();

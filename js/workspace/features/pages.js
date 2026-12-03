@@ -5,9 +5,10 @@ import { createField } from "../../shared/ui/field.js";
 import { createPanel } from "../../shared/ui/panel.js";
 import { createPageTreeView } from "../../shared/ui/page-tree.js";
 import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/page-templates.js";
+import { createBlockPreview } from "../components/block-preview.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
-export function createPagesView({model,state,allocateId},doc=globalThis.document){
+export function createPagesView({model,state,documents,allocateId},doc=globalThis.document){
   const life=createScopeLifecycle(), renderLife=createScopeLifecycle();
   life.addCleanup(()=>renderLife.dispose());
   const E=(tag,props)=>el(tag,props,doc);
@@ -62,10 +63,7 @@ export function createPagesView({model,state,allocateId},doc=globalThis.document
       const icon=choice("Icono de página",PAGE_ICONS,selected.icon);
       detail.append(icon.element,button("Cambiar icono",()=>operation(()=>model.customize(selected.id,{icon:icon.select.value}),"Icono actualizado.")),
         button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
-      if(selected.outline.length){
-        const outline=E("section",{className:"if-ws-page-outline",children:[E("h3",{text:"Esquema inicial · "+pageTemplate(selected.templateId).label}),E("p",{text:"Estructura sugerida, no obligatoria. La edición de bloques aún no está disponible."})]});
-        const list=E("ol",{children:selected.outline.map(s=>E("li",{text:s}))});outline.appendChild(list);detail.appendChild(outline);
-      }
+      detail.appendChild(createBlockPreview(documents.open(selected),doc));
       const destination=E("select",{className:"if-ui-input",attrs:{"aria-label":"Mover a"}});
       destination.appendChild(E("option",{text:"Raíz",attrs:{value:""}}));
       for(const p of model.snapshot().filter(p=>model.visible(p.id)&&!model.pathTo(p.id).some(a=>a.id===selected.id))){
@@ -83,7 +81,7 @@ export function createPagesView({model,state,allocateId},doc=globalThis.document
         up,down,button("Duplicar página vacía",()=>operation(()=>{state.selectedId=model.duplicate(selected.id,allocateId()).id;},"Copia de estructura creada.")),
         button("Enviar a papelera",()=>operation(()=>{model.trash(selected.id);state.selectedId=null;},"Página archivada con sus subpáginas."),"danger")
       ]}));
-      detail.appendChild(E("p",{text:"El editor de contenido se incorporará en la fase siguiente."}));
+      detail.appendChild(E("p",{text:"Modelo de bloques local · vista de solo lectura. Escritura interactiva pendiente."}));
     }else detail.appendChild(E("p",{text:"Seleccione una página o cree una nueva."}));
     const trash=E("section",{className:"if-ws-page-trash",children:[E("h3",{text:"Papelera"})]});
     const archived=model.trashRoots();
