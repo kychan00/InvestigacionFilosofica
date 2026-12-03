@@ -19,7 +19,7 @@ export function createRichEditorController({model,allocateId,references}){
     const count=model.applyRichEdits({expectedStructureRevision:projection.structureRevision,proposals});
     refresh();return count;
   }
-  function reject(json,error){rejected={json:copy(json),message:String(error?.message??error)};}
+  function reject(json,error){if(!rejected)rejected={json:copy(json),message:String(error?.message??error)};}
   function accept(json){
     try{
       if(composition){prepare(json);composition.json=copy(json);return 0;}
@@ -29,6 +29,7 @@ export function createRichEditorController({model,allocateId,references}){
   function startComposition(){clean();composition={json:null};}
   function finishComposition(){
     const candidate=composition?.json;composition=null;
+    if(rejected)throw new Error("Composición rechazada; recupere el borrador antes de continuar.");
     if(!candidate)return 0;
     return accept(candidate);
   }

@@ -15,11 +15,12 @@ export function mount(element,json){return new Editor({element,extensions,conten
 // Canonical history owns all undo/redo; native structural mutations are rejected.
 export function mountEditable(element,{model,allocateId,references,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
-  let syncing=false,destroyed=false,compositionTimer=null;
+  let syncing=false,destroyed=false,compositionTimer=null,viewFailed=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
   const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
     return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
       if(syncing||!tr.docChanged)return true;
+      if(viewFailed)return false;
       try{controller.prepare(tr.doc.toJSON());return true;}
       catch(error){if(!controller.pending)controller.reject(tr.doc.toJSON(),error);notify(error.message);return false;}
     }})];
@@ -30,7 +31,7 @@ export function mountEditable(element,{model,allocateId,references,onStatus=()=>
       handlePaste(view,event){
         // Plain text only until allowed HTML parser and clipboard tests pass.
         event.preventDefault();
-        if(controller.pending)return true;
+        if(controller.pending||viewFailed)return true;
         const text=event.clipboardData?.getData("text/plain");
         if(text)view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g,"\n")));
         return true;
@@ -88,14 +89,17 @@ export function mountEditable(element,{model,allocateId,references,onStatus=()=>
     }finally{syncing=false;}
   }
   function execute(intent){
-    try{const saved=selection(),result=controller.command(intent);
+    if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
+    let applied=false;
+    try{const saved=selection(),result=controller.command(intent);applied=true;
       if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
       else sync(result.json,saved);
       notify("Operación local aplicada.");return true;
-    }catch(error){notify(error.message);return false;}
+    }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,canSuspend:()=>!controller.composing&&!controller.pending,
-    discardRejected(){try{sync(controller.discardRejected(),selection());notify("Borrador rechazado descartado.");return true;}catch(error){notify(error.message);return false;}},
+  return {editor,controller,execute,canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+    resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
+    discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);editor.destroy();}
   };
 }
