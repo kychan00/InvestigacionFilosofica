@@ -20,3 +20,6 @@ Pruebas C01–C06 de [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md): d
 
 ## Estabilidad de superficies P01–P12 / C08
 Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md): probar cambio de modo, repeticiones (50 ciclos objetivo), listeners/cleanup, no pérdida de borrador ni selección, fallos inyectados, transiciones rápidas, viewport/rotación/teclado iOS, focus/scroll, temas, sesión y flag apagado. Registrar evidencia real por fase, no certificar ausencia de fallos.
+
+## Plan de ejecución 01A
+Ver [IMPLEMENTATION_01A](WORKSPACE_IMPLEMENTATION_01A_V1.md): pruebas específicas por slice/subfase, fixtures aislados y no publicados, evidencia de superficies responsive, lifecycle y errores. No se ejecutaron suites en 00. Verificar exclusión del fixture en staging antes de cualquier publicación.

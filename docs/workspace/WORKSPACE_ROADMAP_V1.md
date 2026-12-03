@@ -35,3 +35,6 @@ Desde 01A aplicar [USABILITY](WORKSPACE_USABILITY_V1.md). El shell debe mostrar 
 
 ## Gate transversal GOV-18
 01A: primitives/host y selector con fixtures; 01: cuatro superficies de solo lectura y fallback responsive; 02: retorno de páginas; 03: spike de continuidad de editor; 04: recuperación y preferencias; 05+: adaptadores reales. Ejecutar P01–P12 por capacidad según [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md); no iniciar 01A antes de aprobación 00 ni activar modos sin evidencia.
+
+## Revisión de cierre 00
+Consultar [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Cierre pendiente D1 y aprobación del mantenedor; [IMPLEMENTATION_01A](WORKSPACE_IMPLEMENTATION_01A_V1.md) desglosa slices 01A.1–01A.5. Una excepción para prototipo aislado solo es válida si el mantenedor la autoriza explícitamente, sin datos reales, Firebase, cambios de perfil o deploy. No confundir excepción con cierre ni reducir gates de seguridad.

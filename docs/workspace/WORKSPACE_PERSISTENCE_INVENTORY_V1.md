@@ -39,3 +39,6 @@ deleteProject marca deleting y recorre únicamente subprojects, works, authors y
 El workflow private-notebook-emulator.yml ejecuta notebook.test.mjs con demo-private-notebook; fixture incluye propietario, otra cuenta, no verificado, visitante, transacciones reales de repositorio, borrado y workBibliographies. Las pruebas actuales incluyen escrituras sintéticas con campos arbitrarios; al endurecer reglas, actualizar fixtures a contratos válidos y mantener negativas independientes, no debilitar expectativas. No se ejecutaron suites manualmente.
 
 Pendiente 00A final: búsqueda exhaustiva de imports directos/indirectos y referencias de scripts de mantenimiento, confirmar cobertura de todas las rutas del despliegue real sin leer contenido privado, verificar clientes en caché y revisar consumo real por región/edición/plan. Bloquea G-S1; no bloquea diseñar shell y modelos con mocks una vez aprobada Fase 00.
+
+## Revisión de cierre adicional
+Ver evidencia dirigida y limitación de búsqueda masiva en [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Baseline main sin cambios al revisar; árbol no truncado, pero inspección exhaustiva de contenido pendiente. Confirmados writeBatch dinámico de decisiones de identidad y URLs versionadas de imports. No declarar ausencia de otros escritores ni verificar producción por inferencia.

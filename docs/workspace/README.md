@@ -34,3 +34,7 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 
 ## Presentación flexible y estable
 - [GOV-18: sistema de superficies](WORKSPACE_PRESENTATION_HOST_V1.md): inline, panel derecho, modal y página completa; controlador compartido, continuidad de borrador y 12 escenarios P01–P12.
+
+## Revisión de cierre y preparación 01A
+- [Revisión Fase 00](WORKSPACE_PHASE_00_REVIEW_V1.md): coherencia, evidencia disponible y gates pendientes; no declara cierre.
+- [Plan 01A](WORKSPACE_IMPLEMENTATION_01A_V1.md): slices de componentes, superficies y fixture aislado. Pendiente autorización.
