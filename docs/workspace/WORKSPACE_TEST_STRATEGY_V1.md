@@ -23,3 +23,6 @@ Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md): probar cambio de mod
 
 ## Plan de ejecución 01A
 Ver [IMPLEMENTATION_01A](WORKSPACE_IMPLEMENTATION_01A_V1.md): pruebas específicas por slice/subfase, fixtures aislados y no publicados, evidencia de superficies responsive, lifecycle y errores. No se ejecutaron suites en 00. Verificar exclusión del fixture en staging antes de cualquier publicación.
+
+## Cadencia temporal de ejecución
+Aplicar la pausa de CI documentada en WORKSPACE_GOVERNANCE_V1.md, sección «Pausa temporal de CI durante el desarrollo». Acumular casos de prueba durante implementación; marcar ejecución pendiente y revisar estáticamente los cambios. Antes de habilitar datos reales y al cierre integral, ejecutar gates requeridos sobre el candidato sin [skip ci], reparar y repetir hasta verificar. La pausa no modifica los criterios G0–G7 ni las exigencias de seguridad.

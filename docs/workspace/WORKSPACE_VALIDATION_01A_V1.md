@@ -18,3 +18,6 @@ Evidencia: https://github.com/kychan00/InvestigacionFilosofica/actions/runs/4701
 
 ## Gate corregido — e57958e
 Cuatro jobs completados success. Core Health job 143961042494: 1102/1102, cuatro nuevas pruebas de observeWidth correctas, total workspace 39. Chromium job 143961042941 y WebKit job 143961043402: 46/46 por motor, sin pageerror. Mobile UI job 143961042350: success. Evidencia https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47020610301 . Aprobación automatizada de base 01A, no auditoría física, WCAG integral ni cierre de 00. Shell nuevo requiere sus propios resultados.
+
+## Gate del shell — 1d4330b
+Los cuatro jobs finalizaron success: Core Health 1105/1105 (42 pruebas workspace), Chromium 70/70, WebKit 70/70, Mobile UI success. Evidencia: https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47024773072 y https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47024773029/job/143974879893. Último baseline validado antes de la pausa de CI solicitada por el mantenedor. No extiende evidencia a commits posteriores ni cierra las limitaciones de dispositivos físicos y gobernanza.
