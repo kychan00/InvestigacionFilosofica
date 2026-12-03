@@ -10,3 +10,10 @@ La Mesa de Trabajo amplía el perfil privado sin sustituir el motor público, la
 4. [Diseño](WORKSPACE_UI_DESIGN_V1.md), [migración](WORKSPACE_MIGRATION_V1.md), [pruebas](WORKSPACE_TEST_STRATEGY_V1.md), [roadmap](WORKSPACE_ROADMAP_V1.md).
 
 Precedencia: reglas de seguridad y conservación > contratos aprobados > arquitectura > UI. ADR aceptados anteriores siguen vigentes; estas nuevas decisiones son propuestas. ARCHITECTURE.md conserva texto histórico desactualizado respecto a identidad/persistencia; este expediente documenta el delta sin reescribir otras líneas de trabajo. No se ha comprobado el despliegue real ni ejecutado pruebas en esta fase documental. La aprobación del mantenedor, auditoría de rutas y cierre de gates correspondientes preceden cualquier cambio funcional.
+
+## Ampliación 00A/00C
+- [Inventario de persistencia](WORKSPACE_PERSISTENCE_INVENTORY_V1.md): rutas y consumidores observados.
+- [Contrato físico](WORKSPACE_PHYSICAL_STORAGE_V1.md): proyecto existente como raíz, ámbito personal fijo.
+- [Matriz de autorización](WORKSPACE_RULES_MATRIX_V1.md): protección frente a borrado legado y purga.
+- [Guardado y presupuesto](WORKSPACE_SAVE_AND_BUDGET_V1.md): CAS, recuperación, límites y estimaciones.
+Estos cuatro documentos concretan el diseño y sustituyen alternativas preliminares en caso de conflicto. Continúan como propuesta sin despliegue. 00A está ampliada, no certificada exhaustiva; 00C tiene propuesta física y gates, todavía requiere aprobación, validación de contratos, plan de purga y revisión de costos.
