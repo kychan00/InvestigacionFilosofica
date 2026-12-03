@@ -95,3 +95,43 @@ test("todo state and text use the same history across remounts",()=>{
  const reopened=createNativeEditorSession(d);reopened.undo();assert.equal(d.get("t").payload.checked,false);assert.equal(reopened.value("t"),"Leer");
  reopened.undo();assert.equal(reopened.value("t"),"");reopened.redo();reopened.redo();assert.equal(d.get("t").payload.checked,true);
 });
+
+test("remembered selection and direction belong to one document instance",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ assert.equal(s.rememberView("a",{start:1,end:4,direction:"backward",scrollTop:20}),true);
+ assert.deepEqual(createNativeEditorSession(d).restoreView(),{id:"a",start:1,end:4,direction:"backward",scrollTop:20,revision:1});
+ const other=make();seed(other);assert.equal(createNativeEditorSession(other).restoreView(),null);
+});
+test("selection is invalidated after canonical revision or archive changes",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);s.rememberView("a",{start:0,end:3});
+ d.update("a",{content:[{text:"Nuevo"}]});assert.equal(s.restoreView(),null);
+ s.rememberView("a",{start:0,end:3});d.trash("a");assert.equal(s.restoreView(),null);
+});
+test("selection inside rejected draft can be recovered after remount",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);s.stage("a","漢".repeat(12000));assert.throws(()=>s.commit("a"));
+ s.rememberView("a",{start:100,end:120});assert.equal(createNativeEditorSession(d).restoreView().end,120);
+ assert.deepEqual(s.pendingIds(),["a"]);s.clearDraft("a");assert.equal(s.restoreView(),null);assert.equal(s.value("a"),"Inicio");
+});
+test("a stale draft cannot overwrite a changed canonical revision",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);s.stage("a","Borrador");
+ d.update("a",{content:[{text:"Cambio externo"}]});s.stage("a","Borrador ampliado");assert.throws(()=>s.commit("a"));
+ assert.equal(s.value("a"),"Borrador ampliado");assert.equal(d.get("a").payload.content[0].text,"Cambio externo");
+});
+test("plain paste is one canonical transaction and normalizes line endings",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ assert.equal(s.paste("a",0,6,"<script>\r\nÉtica"),14);assert.equal(s.value("a"),"<script>\nÉtica");
+ s.undo();assert.equal(s.value("a"),"Inicio");s.redo();assert.equal(s.value("a"),"<script>\nÉtica");
+});
+test("plain paste inside marked run preserves original marks",()=>{
+ const d=make();d.insert({id:"a",payload:{content:[{text:"abc",marks:[{type:"bold"}]},{text:"def"}]}});const s=createNativeEditorSession(d);
+ s.paste("a",1,2,"🙂");assert.equal(s.value("a"),"a🙂cdef");assert.equal(d.get("a").payload.content[0].marks[0].type,"bold");
+});
+test("ambiguous mixed paste retains candidate draft without mutation",()=>{
+ const d=make();d.insert({id:"a",payload:{content:[{text:"ab",marks:[{type:"bold"}]},{text:"cd"}]}});const s=createNativeEditorSession(d);
+ assert.throws(()=>s.paste("a",1,3,"X"));assert.equal(s.value("a"),"aXd");assert.equal(d.get("a").payload.content[0].text,"ab");
+ assert.throws(()=>s.paste("a",0,1,"Y"));s.clearDraft("a");assert.equal(s.value("a"),"abcd");
+});
+test("empty clipboard and surrogate boundary do not mutate canonical content",()=>{
+ const d=make();d.insert({id:"a",payload:{content:[{text:"A🙂B"}]}});const s=createNativeEditorSession(d);
+ assert.equal(s.paste("a",0,1,""),null);assert.throws(()=>s.paste("a",2,2,"x"));assert.equal(s.value("a"),"A🙂B");assert.equal(s.canUndo,false);
+});

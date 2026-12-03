@@ -21,7 +21,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
   const body=E("div",{className:"if-ws-editor-body"});
   const trash=E("div",{className:"if-ws-editor-tools"});
   const controls=new Map(),checks=new Map(),previews=new Map(),hints=new Map(),options=new Map(),referenceButtons=new Map();
-  let composing=null,selected=null,expandedActions=null,selection=null;
+  let composing=null,selected=session.restoreView()?.id??null,expandedActions=null,selection=null,discardCandidate=null;
   const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
   const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
   const insertion=own("Insertar bloque",()=>insert(select.value),life,"primary");
@@ -36,7 +36,29 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
   life.addCleanup(()=>linkField.destroy());
   const link=own("Aplicar o quitar enlace",()=>format({type:"link",href:linkField.input.value.trim()}),life);
   formats.append(...markButtons.map(b=>b.element),linkField.element,link.element);
-  toolbar.append(select,insertion.element,slash.element,undo.element,redo.element);
+  const resume=own("Continuar escritura",()=>{
+    const saved=session.restoreView(),input=saved&&controls.get(saved.id);
+    if(!input)return;
+    input.focus();input.setSelectionRange(saved.start,saved.end,saved.direction);input.scrollTop=saved.scrollTop;capture(saved.id,input);
+  },life);
+  resume.element.classList.add("if-ws-editor-optional");
+  toolbar.append(select,insertion.element,slash.element,undo.element,redo.element,resume.element);
+  const recovery=E("section",{className:"if-ws-editor-recovery",attrs:{hidden:true,"aria-label":"Borrador pendiente"}});
+  const recoveryMessage=E("p",{text:"El texto no pudo aplicarse. Sigue en memoria; puede corregirlo o seleccionarlo para copiar antes de restaurar el texto anterior."});
+  const recoverSelect=E("select",{className:"if-ui-input",attrs:{"aria-label":"Bloque con borrador pendiente"}});
+  const copyDraft=own("Seleccionar borrador para copiar",()=>{
+    const input=controls.get(recoverSelect.value);
+    if(input){input.focus();input.select();status("Borrador seleccionado. Use Copiar del dispositivo.");}
+  },life);
+  const discard=own("Restaurar texto aplicado",()=>{
+    const id=recoverSelect.value,input=controls.get(id);
+    if(!input||!session.hasDraft(id)||composing)return;
+    if(discardCandidate!==id){discardCandidate=id;status("Confirme la restauración: se descartará este borrador no aplicado.");return;}
+    session.clearDraft(id);discardCandidate=null;hints.delete(id);input.value=session.value(id);refreshPreview(id);
+    input.focus();capture(id,input);status("Texto aplicado restaurado.");
+  },life,"danger");
+  life.listen(recoverSelect,"change",()=>{discardCandidate=null;status();});
+  recovery.append(recoveryMessage,recoverSelect,E("div",{className:"if-ws-editor-tools",children:[copyDraft.element,discard.element]}));
   let picker=null,referenceTrigger=null,referenceAnchor=null;
   if(references){
     referenceTrigger=own("Vincular referencia",()=>{
@@ -53,11 +75,21 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     picker.element.id="if-ws-reference-picker";referenceTrigger.element.setAttribute("aria-controls",picker.element.id);
     life.addCleanup(()=>picker.destroy());toolbar.append(referenceTrigger.element);
   }
-  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · formato mediante selección y vista previa · no se guarda al recargar. Alt+/ abre el selector; / solo permite convertir el párrafo."}),toolbar,...(picker?[picker.element]:[]),formats,feedback,body,trash);
+  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · formato mediante selección y vista previa · no se guarda al recargar. Alt+/ abre el selector; / solo permite convertir el párrafo."}),toolbar,...(picker?[picker.element]:[]),formats,feedback,recovery,body,trash);
   function status(message="Contenido en memoria."){
     feedback.textContent=message+(session.pending?" · Hay texto pendiente de aplicar.":"");
     undo.update({disabled:!session.canUndo||!!composing});redo.update({disabled:!session.canRedo||!!composing});
     const b=model.get(selected);
+    resume.element.hidden=!session.restoreView()||!!composing;
+    const pending=session.pendingIds();
+    recovery.hidden=!pending.length||!!composing;
+    const oldChoice=recoverSelect.value;
+    if(pending.join("|")!==Array.from(recoverSelect.options,o=>o.value).join("|")){
+      recoverSelect.replaceChildren(...pending.map(id=>E("option",{text:"Bloque "+(model.active().findIndex(b=>b.id===id)+1),attrs:{value:id}})));
+      if(pending.includes(oldChoice))recoverSelect.value=oldChoice;
+      else if(pending.includes(selected))recoverSelect.value=selected;
+    }
+    discard.update({label:discardCandidate===recoverSelect.value&&discardCandidate!==null?"Confirmar descarte del borrador":"Restaurar texto aplicado",disabled:!!composing||!pending.length});
     if(referenceTrigger)referenceTrigger.update({disabled:!!composing||!!session.pending});
     slash.element.hidden=!(b?.type==="paragraph"&&!b.payload.semanticRole&&!hasMarks(b.payload.content)&&session.value(selected)==="/"&&!session.pending&&!composing);
     const usable=!!selection&&selection.start<selection.end&&selection.id===selected&&!!b?.payload.content&&!session.pending&&!composing;
@@ -66,6 +98,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
   }
   function capture(id,input){
     selected=id;selection={id,start:input.selectionStart,end:input.selectionEnd,revision:model.get(id).revision};
+    session.rememberView(id,{start:selection.start,end:selection.end,direction:input.selectionDirection,scrollTop:input.scrollTop});
     status();
   }
   function refreshPreview(id){
@@ -99,7 +132,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     try{
       const result=session[direction]();if(!result)return;
       const id=model.get(selected)?.status==="active"?selected:result.ids.find(id=>model.get(id)?.status==="active");
-      const old=controls.get(id),offset=old?.selectionStart;
+      const old=controls.get(id),range=old?{start:old.selectionStart,end:old.selectionEnd,direction:old.selectionDirection}:null;
       if(result.structural){expandedActions=null;render();}
       else for(const changedId of result.ids){
         const input=controls.get(changedId),check=checks.get(changedId),option=options.get(changedId);
@@ -107,13 +140,15 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
         if(check)check.checked=model.get(changedId).payload.checked;
         if(option)option.element.value=String(model.get(changedId).payload[option.field]);
       }
-      focus(id,offset);status(direction==="undo"?"Cambio deshecho.":"Cambio rehecho.");
+      focus(id);const restored=controls.get(id);if(restored&&range){const n=restored.value.length;restored.setSelectionRange(Math.min(n,range.start),Math.min(n,range.end),range.direction);capture(id,restored);}
+      status(direction==="undo"?"Cambio deshecho.":"Cambio rehecho.");
     }
     catch(error){status(error.message);}
   }
   function apply(id,input){
+    discardCandidate=null;
     try{session.stage(id,input.value,hints.get(id));if(!composing){session.commit(id);hints.delete(id);refreshPreview(id);}capture(id,input);}
-    catch(error){status(error.message+" El borrador se conserva.");}
+    catch(error){capture(id,input);status(error.message+" El borrador se conserva.");}
   }
   function split(b,input){
     if(input.selectionStart!==input.selectionEnd){status("Coloque el cursor sin seleccionar texto para dividir.");return;}
@@ -140,6 +175,19 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
         rowsLife.listen(input,"select",()=>{if(doc.activeElement===input)capture(b.id,input);});
         rowsLife.listen(input,"keyup",()=>capture(b.id,input));
         rowsLife.listen(input,"pointerup",()=>capture(b.id,input));
+        rowsLife.listen(input,"scroll",()=>{if(doc.activeElement===input&&selected===b.id)session.rememberView(b.id,{start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection,scrollTop:input.scrollTop});});
+        rowsLife.listen(input,"blur",()=>{if(selected===b.id)session.rememberView(b.id,{start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection,scrollTop:input.scrollTop});});
+        rowsLife.listen(input,"paste",event=>{
+          if(composing||event.isComposing)return;
+          if(session.hasDraft(b.id))return; // native editing can correct an unapplied draft
+          if(!event.clipboardData)return; // native textarea remains plain text
+          event.preventDefault();discardCandidate=null;
+          try{
+            const offset=session.paste(b.id,input.selectionStart,input.selectionEnd,event.clipboardData.getData("text/plain"));
+            if(offset===null){status("El portapapeles no contiene texto plano.");return;}
+            input.value=session.value(b.id);input.setSelectionRange(offset,offset);refreshPreview(b.id);capture(b.id,input);
+          }catch(error){input.value=session.value(b.id);capture(b.id,input);status(error.message+(session.hasDraft(b.id)?" El borrador se conserva.":""));}
+        });
         rowsLife.listen(input,"beforeinput",event=>{if(!composing&&!session.hasDraft(b.id))hints.set(b.id,{old:input.value,start:input.selectionStart,end:input.selectionEnd,inputType:event.inputType});});
         rowsLife.listen(input,"compositionstart",()=>{if(!session.hasDraft(b.id))hints.set(b.id,{old:input.value,start:input.selectionStart,end:input.selectionEnd,inputType:"insertCompositionText"});composing=b.id;status("Componiendo texto…");});
         rowsLife.listen(input,"compositionend",()=>{composing=null;apply(b.id,input);});
@@ -211,6 +259,8 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     status();
   }
   render();
+  const saved=session.restoreView(),savedInput=saved&&controls.get(saved.id);
+  if(savedInput){savedInput.setSelectionRange(saved.start,saved.end,saved.direction);savedInput.scrollTop=saved.scrollTop;selection={id:saved.id,start:saved.start,end:saved.end,revision:saved.revision};status();}
   return {element,canSuspend(){if(!composing)return true;status("Termine la composición de texto antes de cambiar de página.");return false;},
-    destroy(){if(life.disposed)return;try{if(composing&&controls.has(composing))session.stage(composing,controls.get(composing).value,hints.get(composing));life.dispose();}finally{element.remove();}}};
+    destroy(){if(life.disposed)return;try{if(composing&&controls.has(composing))session.stage(composing,controls.get(composing).value,hints.get(composing));const input=controls.get(selected);if(input)session.rememberView(selected,{start:input.selectionStart,end:input.selectionEnd,direction:input.selectionDirection,scrollTop:input.scrollTop});life.dispose();}finally{element.remove();}}};
 }

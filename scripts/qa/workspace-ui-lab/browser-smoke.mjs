@@ -260,6 +260,35 @@ try {
     assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
     await page.setViewportSize({width:390,height:800});await noOverflow();await btn("Cancelar referencia").click();
   });
+  await runCase("Native editor resume selection, literal paste and draft recovery",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("personal");
+    await page.getByLabel("Título de la nueva página").fill("Continuidad local");await btn("Nueva página").click();
+    await btn("Insertar bloque").click();
+    const input=page.getByRole("textbox",{name:"Párrafo 1",exact:true});await input.fill("Ética y razón");
+    await input.evaluate(n=>{n.focus();n.setSelectionRange(0,5,"backward");n.dispatchEvent(new Event("select"));});
+    const navigation=page.getByRole("navigation",{name:"Mesa de trabajo"});
+    await navigation.getByRole("button",{name:"Mi mesa",exact:true}).click();
+    await navigation.getByRole("button",{name:"Páginas",exact:true}).click();
+    await btn("Continuar escritura").click();
+    assert.deepEqual(await input.evaluate(n=>[n.selectionStart,n.selectionEnd,n.selectionDirection]),[0,5,"backward"]);
+    await input.evaluate(n=>{
+      const data={getData:type=>type==="text/plain"?"<img onerror=alert(1)>":"<img src=x onerror=alert(1)>"};
+      const event=new Event("paste",{bubbles:true,cancelable:true});Object.defineProperty(event,"clipboardData",{value:data});n.dispatchEvent(event);
+    });
+    assert.equal(await input.inputValue(),"<img onerror=alert(1)> y razón");
+    await btn("Deshacer cambio").click();assert.equal(await input.inputValue(),"Ética y razón");
+    await input.fill("漢".repeat(12000));
+    await page.getByRole("region",{name:"Borrador pendiente"}).waitFor();
+    await navigation.getByRole("button",{name:"Mi mesa",exact:true}).click();
+    await navigation.getByRole("button",{name:"Páginas",exact:true}).click();
+    assert.equal(await input.inputValue(),"漢".repeat(12000));
+    await btn("Seleccionar borrador para copiar").click();
+    assert.equal(await input.evaluate(n=>n.selectionEnd),12000);
+    await btn("Restaurar texto aplicado").click();assert.equal(await input.inputValue(),"漢".repeat(12000));
+    await btn("Confirmar descarte del borrador").click();assert.equal(await input.inputValue(),"Ética y razón");
+    await page.setViewportSize({width:390,height:800});await noOverflow();
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

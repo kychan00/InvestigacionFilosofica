@@ -91,3 +91,7 @@
 .if-ws-shell .if-ws-reference-detail {white-space:pre-wrap;overflow-wrap:anywhere;}
 .if-ws-shell .if-ws-reference-card {border-inline-start:3px solid var(--if-ui-focus);overflow-wrap:anywhere;}
 .if-ws-shell .if-ws-reference-card small {color:var(--if-ui-muted);}
+
+.if-ws-shell :is(.if-ws-editor-optional,.if-ws-editor-recovery)[hidden] {display:none;}
+.if-ws-shell .if-ws-editor-recovery {display:grid;gap:.55rem;min-inline-size:0;max-inline-size:100%;border-inline-start:3px solid var(--if-ui-focus);padding:.7rem;background:var(--if-ui-surface-alt);overflow-wrap:anywhere;}
+.if-ws-shell .if-ws-editor-recovery select {max-inline-size:100%;min-inline-size:0;}
