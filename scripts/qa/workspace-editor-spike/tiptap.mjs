@@ -1,4 +1,6 @@
-import {Editor,Node,Mark,getSchema} from "@tiptap/core";
+import {Editor,Node,Mark,Extension,getSchema} from "@tiptap/core";
+import {Plugin,PluginKey,TextSelection} from "@tiptap/pm/state";
+import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
 import {nodes,marks} from "./schema.mjs";
 const attributes=spec=>Object.fromEntries(Object.entries(spec.attrs??{}).map(([k,v])=>[k,{default:v.default,rendered:false}]));
 const extensions=[
@@ -8,3 +10,92 @@ const extensions=[
 export const schema=getSchema(extensions);
 export function roundTrip(json){const doc=schema.nodeFromJSON(json);doc.check();return doc.toJSON();}
 export function mount(element,json){return new Editor({element,extensions,content:json,editable:false,injectCSS:false});}
+
+// Experimental editable mount, not connected to workspace production or its existing lab.
+// Canonical history owns all undo/redo; native structural mutations are rejected.
+export function mountEditable(element,{model,allocateId,references,onStatus=()=>{}}){
+  const controller=createRichEditorController({model,allocateId,references});
+  let syncing=false,destroyed=false,compositionTimer=null;
+  const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
+  const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
+    return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
+      if(syncing||!tr.docChanged)return true;
+      try{controller.prepare(tr.doc.toJSON());return true;}
+      catch(error){if(!controller.pending)controller.reject(tr.doc.toJSON(),error);notify(error.message);return false;}
+    }})];
+  }});
+  const editor=new Editor({element,extensions:[...extensions,guard],content:controller.json(),injectCSS:false,editable:true,
+    editorProps:{
+      attributes:{"aria-label":"Editor Tiptap experimental",role:"textbox","aria-multiline":"true"},
+      handlePaste(view,event){
+        // Plain text only until allowed HTML parser and clipboard tests pass.
+        event.preventDefault();
+        if(controller.pending)return true;
+        const text=event.clipboardData?.getData("text/plain");
+        if(text)view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g,"\n")));
+        return true;
+      },
+      handleDrop(){return true;},
+      handleKeyDown(view,event){
+        if(event.isComposing||controller.composing)return false;
+        if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
+          event.preventDefault();execute({kind:event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo"});return true;
+        }
+        if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+          const sel=view.state.selection;
+          if(sel.empty&&sel.$from.depth===1&&sel.$from.parent.type.name==="paragraph"){
+            event.preventDefault();execute({kind:"split",id:sel.$from.parent.attrs.blockId,offset:sel.$from.parentOffset});return true;
+          }
+        }
+        return false;
+      },
+      handleDOMEvents:{
+        compositionstart(){try{controller.startComposition();}catch(error){notify(error.message);}return false;},
+        compositionend(){
+          clearTimeout(compositionTimer);
+          // Let ProseMirror flush the final composition DOM transaction first.
+          compositionTimer=setTimeout(()=>{if(destroyed)return;try{controller.finishComposition();notify("Composición aplicada.");}catch(error){notify(error.message);}},0);
+          return false;
+        }
+      }
+    },
+    onTransaction({editor,transaction}){
+      if(syncing||!transaction.docChanged)return;
+      try{controller.accept(editor.getJSON());notify("Contenido local actualizado.");}
+      catch(error){notify(error.message);}
+    }
+  });
+  function selection(){
+    const s=editor.state.selection;
+    const point=$p=>$p.depth>0?{id:$p.node(1).attrs.blockId,offset:$p.pos-$p.start(1)}:null;
+    return {anchor:point(s.$anchor),head:point(s.$head)};
+  }
+  function sync(json,saved){
+    syncing=true;
+    try{
+      const {state,view}=editor,doc=state.schema.nodeFromJSON(json);doc.check();
+      let tr=state.tr.replaceWith(0,state.doc.content.size,doc.content);
+      function find(point){
+        if(!point)return null;
+        let result=null;
+        tr.doc.forEach((n,pos)=>{if(n.attrs.blockId===point.id&&n.isTextblock)result=pos+1+Math.max(0,Math.min(point.offset,n.content.size));});
+        return result;
+      }
+      const a=find(saved?.anchor),h=find(saved?.head);
+      if(a!==null&&h!==null)tr=tr.setSelection(TextSelection.create(tr.doc,a,h));
+      view.dispatch(tr);
+      if(!editor.state.doc.eq(doc))throw new Error("No se pudo sincronizar la vista experimental.");
+    }finally{syncing=false;}
+  }
+  function execute(intent){
+    try{const saved=selection(),result=controller.command(intent);
+      if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
+      else sync(result.json,saved);
+      notify("Operación local aplicada.");return true;
+    }catch(error){notify(error.message);return false;}
+  }
+  return {editor,controller,execute,canSuspend:()=>!controller.composing&&!controller.pending,
+    discardRejected(){try{sync(controller.discardRejected(),selection());notify("Borrador rechazado descartado.");return true;}catch(error){notify(error.message);return false;}},
+    destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);editor.destroy();}
+  };
+}

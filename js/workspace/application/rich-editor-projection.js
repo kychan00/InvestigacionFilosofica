@@ -94,7 +94,7 @@ function readRichDocument(json,model){
 // must never be decoded against newer canonical data, even as a mere proposal.
 export function createRichProjection(model){
   const json=projectRichDocument(model),baseline=model.active().map(b=>({id:b.id,revision:b.revision})),structureRevision=model.structureRevision;
-  return Object.freeze({json,read(candidate){
+  return Object.freeze({json,structureRevision,read(candidate){
     if(model.structureRevision!==structureRevision||!equal(model.active().map(b=>({id:b.id,revision:b.revision})),baseline))fail("Proyección obsoleta; vuelva a abrir el documento canónico.");
     return readRichDocument(candidate,model);
   }});

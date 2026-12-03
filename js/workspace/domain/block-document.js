@@ -79,6 +79,26 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     if(atomicType(b.type))throw new Error("Las referencias y capturas son atómicas; no se reescriben aquí.");
     const next=new Map(records);patch(next,id,{payload});commit(next);return get(id);
   }
+  // Same-structure rich edit: validate complete revision vector before a single commit.
+  // This is local optimistic concurrency, not the remote CAS contract of phase 04.
+  function applyRichEdits({expectedStructureRevision,proposals}){
+    writable();
+    const current=active();
+    if(expectedStructureRevision!==structureRevision||!Array.isArray(proposals)||proposals.length!==current.length)throw new Error("Proyección obsoleta o incompleta.");
+    const next=new Map(records);let changed=0;
+    for(let i=0;i<current.length;i++){
+      const b=current[i],p=proposals[i];
+      if(!p||p.id!==b.id||p.revision!==b.revision)throw new Error("Revisión o identidad obsoleta.");
+      const payload=validatePayload(b.type,b.typeVersion,p.payload,owner);
+      if(JSON.stringify(payload)===JSON.stringify(b.payload))continue;
+      if(atomicType(b.type)||b.type==="divider")throw new Error("No se modifica evidencia atómica desde el editor.");
+      if(b.type==="quoteText"&&payload.attribution!==b.payload.attribution)throw new Error("La atribución requiere un comando explícito.");
+      if(b.type==="paragraph"&&payload.semanticRole!==b.payload.semanticRole)throw new Error("El rol semántico requiere un comando explícito.");
+      patch(next,b.id,{payload});changed++;
+    }
+    if(changed)commit(next);
+    return changed;
+  }
   function move(id,beforeId=null){
     writable();requireActive(id);if(id===beforeId)throw new Error("Posición inválida.");
     const next=new Map(records);ranks(next,insertAt(next,active().map(b=>b.id).filter(x=>x!==id),id,beforeId));commit(next,true);return get(id);
@@ -135,7 +155,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     get canRedo(){return historyEnabled&&redo.length>0&&!readOnly();},
     undo:()=>applyHistory(undo,redo,"before"),redo:()=>applyHistory(redo,undo,"after")
   });
-  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,convertSlash,localHistory,
+  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,convertSlash,applyRichEdits,localHistory,
     get readOnly(){return readOnly();},get structureRevision(){return structureRevision;},
     snapshot:()=>Object.freeze([...records.values()].sort(ordered))});
 }

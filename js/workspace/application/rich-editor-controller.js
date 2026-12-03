@@ -1,0 +1,70 @@
+import {createRichProjection} from "./rich-editor-projection.js";
+import {createNativeEditorSession} from "./native-editor-session.js";
+const ordinary=new Set(["paragraph","heading","list","quoteText","todo","divider"]);
+const copy=json=>JSON.parse(JSON.stringify(json));
+// One controller per mounted page, local-only. No direct write from raw editor JSON.
+export function createRichEditorController({model,allocateId,references}){
+  const session=createNativeEditorSession(model);
+  let projection=createRichProjection(model),rejected=null,composition=null;
+  function clean(){
+    if(session.pending||rejected||composition)throw new Error("Resuelva el borrador o la composición antes de continuar.");
+  }
+  function refresh(){projection=createRichProjection(model);return copy(projection.json);}
+  function prepare(json){
+    if(session.pending||rejected)throw new Error("Hay un borrador pendiente.");
+    return projection.read(json);
+  }
+  function commit(json){
+    const proposals=prepare(json);
+    const count=model.applyRichEdits({expectedStructureRevision:projection.structureRevision,proposals});
+    refresh();return count;
+  }
+  function reject(json,error){rejected={json:copy(json),message:String(error?.message??error)};}
+  function accept(json){
+    try{
+      if(composition){prepare(json);composition.json=copy(json);return 0;}
+      return commit(json);
+    }catch(error){reject(json,error);throw error;}
+  }
+  function startComposition(){clean();composition={json:null};}
+  function finishComposition(){
+    const candidate=composition?.json;composition=null;
+    if(!candidate)return 0;
+    return accept(candidate);
+  }
+  function command(intent){
+    clean();
+    // Validate the original projection before explicit structural commands.
+    projection.read(projection.json);
+    const {kind,id,beforeId=null}=intent;
+    const result=session.structural(()=>{
+      switch(kind){
+        case "insert":
+          if(!ordinary.has(intent.type))throw new Error("Seleccione una referencia existente.");
+          return model.insert({id:allocateId(),type:intent.type,beforeId});
+        case "reference":{
+          const entry=references?.select(intent.type,intent.key);
+          if(!entry)throw new Error("Referencia no disponible.");
+          return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
+        }
+        case "split":return model.splitParagraph(id,allocateId(),intent.offset);
+        case "join":return model.joinParagraphs(id,intent.followingId);
+        case "move":return model.move(id,beforeId);
+        case "duplicate":return model.duplicate(id,allocateId());
+        case "archive":return model.trash(id);
+        case "restore":return model.restore(id);
+        case "undo":return session.undo();
+        case "redo":return session.redo();
+        default:throw new Error("Operación enriquecida no compatible.");
+      }
+    });
+    return {result,json:refresh()};
+  }
+  return Object.freeze({
+    json:()=>copy(projection.json),prepare,accept,reject,command,startComposition,finishComposition,
+    get composing(){return !!composition;},get pending(){return !!rejected||!!session.pending;},
+    get rejected(){return rejected?copy(rejected):null;},
+    // Explicit discard only; UI must offer recovery/copy first.
+    discardRejected(){if(composition)throw new Error("Composición activa.");rejected=null;return refresh();}
+  });
+}
