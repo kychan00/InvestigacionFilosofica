@@ -56,3 +56,6 @@ Laboratorio integrado inicial y prueba HTTP añadidos; cinco slices implementado
 
 ## Validación 01A — corte c6ba621
 Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.
+
+## Inicio de Fase 01
+Base 01A validada automáticamente en e57958e (ver WORKSPACE_VALIDATION_01A_V1.md). Primera composición de shell de solo lectura en servidor local; ver WORKSPACE_SHELL_V1.md. Pruebas nuevas pendientes; 02 y persistencia no iniciadas.

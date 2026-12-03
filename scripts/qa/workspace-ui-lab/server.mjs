@@ -8,11 +8,17 @@ const lab = "scripts/qa/workspace-ui-lab/";
 const routes = new Map([
   ["/lab-client.js", lab + "client.mjs"],
   ["/lab.css", lab + "lab.css"],
+  ["/shell-client.js", lab + "shell-client.mjs"],
+  ["/js/workspace/features/shell.js","js/workspace/features/shell.js"],
+  ["/js/workspace/navigation/shell-navigation.js","js/workspace/navigation/shell-navigation.js"],
+  ["/css/workspace/shell.css","css/workspace/shell.css"],
   ...["tokens","components","surfaces","presentation"].map(n => ["/css/shared/"+n+".css","css/shared/"+n+".css"]),
   ...["dom/elements","lifecycle/scope","lifecycle/observe-width","ui/button","ui/panel","ui/field","ui/state-view","ui/overlay","ui/dialog","ui/drawer","ui/split-pane","ui/open-mode-menu","ui/presentation-policy","ui/presentation-host"].map(n => ["/js/shared/"+n+".js","js/shared/"+n+".js"]),
   ["/js/workspace/application/presentation-requests.js","js/workspace/application/presentation-requests.js"]
 ]);
 const html = '<!doctype html><html lang="es" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Investigation UI Lab · local</title><link rel="stylesheet" href="/css/shared/tokens.css"><link rel="stylesheet" href="/css/shared/components.css"><link rel="stylesheet" href="/css/shared/surfaces.css"><link rel="stylesheet" href="/css/shared/presentation.css"><link rel="stylesheet" href="/lab.css"></head><body><main id="lab" class="if-ui-root" data-profile-shell="marginalia"><h1>Investigation UI Lab</h1><p>Laboratorio local con datos ficticios. No conectado a Firebase ni al motor bibliográfico.</p><div id="lab-controls"></div><div id="lab-stage"></div><div id="lab-results" role="status" aria-live="polite"></div></main><script type="module" src="/lab-client.js"></script></body></html>';
+
+const shellHtml = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mesa de trabajo · vista previa local</title><link rel="stylesheet" href="/css/shared/tokens.css"><link rel="stylesheet" href="/css/shared/components.css"><link rel="stylesheet" href="/css/shared/surfaces.css"><link rel="stylesheet" href="/css/shared/presentation.css"><link rel="stylesheet" href="/css/workspace/shell.css"><link rel="stylesheet" href="/lab.css"></head><body><div id="shell-mount"></div><script type="module" src="/shell-client.js"></script></body></html>';
 
 export function createLabServer() {
   const server = createServer(async (req,res) => {
@@ -25,6 +31,7 @@ export function createLabServer() {
     if (req.headers.host !== "127.0.0.1:"+port) return respond(403,"Local host only");
     if (req.method !== "GET") return respond(405,"GET only");
     if (req.url === "/") return respond(200,html,"text/html; charset=utf-8");
+    if (req.url === "/shell") return respond(200,shellHtml,"text/html; charset=utf-8");
     const relative=routes.get(req.url);
     if (!relative) return respond(404,"Not in lab allowlist");
     try {

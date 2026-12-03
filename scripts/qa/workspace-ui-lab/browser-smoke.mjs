@@ -139,6 +139,35 @@ try {
     await page.getByText("Comprobaciones sintéticas:",{exact:false}).waitFor();
     await lock(false); await noOverflow();
   });
+  await page.goto(base+"/shell");
+  await page.getByRole("heading",{name:"Mi mesa",exact:true}).waitFor();
+  for(const theme of themes) for(const light of ["light","dark"]) for(const w of [390,768,1440]) {
+    await runCase("Shell / "+theme+" / "+light+" / "+w,async()=>{
+      await page.setViewportSize({width:w,height:900});
+      await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);
+      await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+      await page.getByRole("button",{name:"Ver proyectos",exact:true}).click();
+      await page.getByRole("heading",{name:"Proyectos",exact:true}).waitFor();
+      await page.getByRole("button",{name:"Abrir Arte y sociedad",exact:true}).click();
+      await page.getByRole("heading",{name:"Autonomía estética",exact:true}).waitFor();
+      await page.getByRole("button",{name:"Consultar Fuente de ejemplo",exact:true}).click();
+      await page.locator(".if-ui-presentation-view").waitFor();
+      await modeMenu().selectOption("modal");
+      await page.getByRole("dialog",{name:"Fuente de ejemplo"}).waitFor();
+      await lock(true);await noOverflow();
+      await modeMenu().selectOption("inline");
+      await page.locator(".if-ws-inline .if-ui-presentation-view").waitFor();
+      await lock(false);
+      await btn("Cerrar consulta").click();
+      await page.getByRole("heading",{name:"Autonomía estética",exact:true}).waitFor();
+      await btn("Consultar cuaderno").click();
+      await page.getByRole("heading",{name:"Cuaderno",exact:true}).waitFor();
+      if(w<1024)await btn("Mostrar navegación").click();
+      await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Mi mesa",exact:true}).click();
+      await page.getByRole("heading",{name:"Mi mesa",exact:true}).waitFor();
+      await noOverflow();await lock(false);
+    });
+  }
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

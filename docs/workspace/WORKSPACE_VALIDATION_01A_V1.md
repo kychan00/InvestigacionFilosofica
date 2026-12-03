@@ -15,3 +15,6 @@ Chromium: 46/46 escenarios aprobados (job 143958602151). WebKit: fallo en la úl
 Corrección: se introduce observeWidth, reutilizada por SplitPane y PresentationHost; observa ancho, coalesce notificaciones, aplica cambios en requestAnimationFrame fuera del callback de ResizeObserver y cancela frame/observer al destruir. SplitPane evita escrituras DOM idénticas. Se conserva sin cambios la aserción de cero pageerror en browser-smoke; no se filtra ni silencia el error. Se añaden pruebas unitarias de coalescencia, cambios solo de altura y limpieza. Causa probable: mutación síncrona de geometría observada durante la entrega del observer; verificar hipótesis en nueva ejecución. Corrección pendiente de resultados.
 
 Evidencia: https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47019877601
+
+## Gate corregido — e57958e
+Cuatro jobs completados success. Core Health job 143961042494: 1102/1102, cuatro nuevas pruebas de observeWidth correctas, total workspace 39. Chromium job 143961042941 y WebKit job 143961043402: 46/46 por motor, sin pageerror. Mobile UI job 143961042350: success. Evidencia https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47020610301 . Aprobación automatizada de base 01A, no auditoría física, WCAG integral ni cierre de 00. Shell nuevo requiere sus propios resultados.

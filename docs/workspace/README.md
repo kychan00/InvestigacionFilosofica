@@ -56,3 +56,6 @@ PresentationHost, OpenModeMenu y política responsive, controlador de solicitude
 
 ## Validación 01A — corte c6ba621
 Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.
+
+## Workspace Shell — primera composición
+[Vista previa local y alcance](WORKSPACE_SHELL_V1.md). Base 01A validada automáticamente; nueva navegación y consulta de solo lectura, sin integración real. Gate propio pendiente.

@@ -9,6 +9,9 @@ test("local lab serves generated document and only approved resources",async()=>
   server.listen(0,"127.0.0.1");await once(server,"listening");
   const base="http://127.0.0.1:"+server.address().port;
   try{
+    const shell=await fetch(base+"/shell");
+    assert.equal(shell.status,200);assert.match(await shell.text(),/shell-mount/);
+    assert.equal((await fetch(base+"/js/workspace/features/shell.js")).status,200);
     const page=await fetch(base+"/");
     assert.equal(page.status,200);
     assert.match(await page.text(),/Laboratorio local con datos ficticios/);

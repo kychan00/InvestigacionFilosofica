@@ -65,3 +65,6 @@ Continuación solicitada tras describir 01A.4. Host, selector, política y contr
 
 ## Continuación aislada 01A.5
 Continuación solicitada tras describir el laboratorio. Se conserva el alcance limitado: fixture sintético local sin ruta de producción, sin dependencias, datos reales, Firebase, cambios de reglas, perfil o despliegue. No cierra 00 ni habilita shell.
+
+## Inicio aislado de 01
+El mantenedor pidió «Sigamos» después de proponer explícitamente shell sintético de solo lectura y verificar gate automatizado 01A. Se registra continuación limitada a composición local, sin ruta estática, datos reales, Firebase, escrituras, perfil o despliegue. D1 y cierre formal de 00 pendientes; no autoriza integración real.
