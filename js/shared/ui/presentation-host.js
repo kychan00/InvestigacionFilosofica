@@ -135,7 +135,7 @@ export function createPresentationHost({ main, inlineSlot, coordinator, fallback
     const item = current, oldMode = item.effectiveMode, oldRequested = item.requestedMode;
     const mode = resolve(item, requestedMode);
     if (!mode) { message("Esta presentación no está disponible."); return false; }
-    if (mode !== oldMode && (!movable(item, "mode", mode) || mode === "full" && canLeaveMain && canLeaveMain() !== true)) {
+    if (mode !== oldMode && (!movable(item, "mode", mode) || ["full", "modal"].includes(mode) && canLeaveMain && canLeaveMain() !== true)) {
       message("Termine la edición actual antes de cambiar la presentación."); return false;
     }
     if (mode === oldMode) {
