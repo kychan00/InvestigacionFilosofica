@@ -76,3 +76,9 @@
 .if-ws-shell .if-ws-mark-code {font-family:monospace;}
 .if-ws-shell .if-ws-mark-subscript {vertical-align:sub;font-size:.8em;}
 .if-ws-shell .if-ws-mark-superscript {vertical-align:super;font-size:.8em;}
+
+.if-ws-shell :is(.if-ws-format-tools,.if-ws-formatted-preview)[hidden] {display:none;}
+.if-ws-shell .if-ws-format-tools {padding:.5rem;border-block:1px solid var(--if-ui-border);}
+.if-ws-shell .if-ws-format-tools .if-ui-field {flex:1 1 12rem;min-inline-size:0;}
+.if-ws-shell .if-ws-formatted-preview {font-size:1rem;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-shell .if-ws-editor-block-head select {max-inline-size:100%;min-inline-size:0;}

@@ -19,9 +19,9 @@ export function createBlockPreview(model,doc=globalThis.document){
     let node;
     switch(b.type){
       case "paragraph":node=E("p",{children:rich(p.content)});break;
-      case "heading":node=E("h"+Math.min(p.level+2,4),{children:rich(p.content)});break;
+      case "heading":node=E("h"+Math.min(p.level+1,4),{children:rich(p.content)});break;
       case "list":node=list(p.items,p.kind);break;
-      case "quoteText":node=E("div",{className:"if-ws-block-quote",children:[E("p",{text:text(p.content)}),E("small",{text:p.attribution||"Cita informal · sin verificación de fuente"})]});break;
+      case "quoteText":node=E("div",{className:"if-ws-block-quote",children:[E("p",{children:rich(p.content)}),E("small",{text:p.attribution||"Cita informal · sin verificación de fuente"})]});break;
       case "divider":node=E("hr",{});break;
       case "todo":node=E("p",{children:[p.checked?"☑ ":"☐ ",...rich(p.content)]});break;
       case "citationRef":node=E("div",{className:"if-ws-block-quote",children:[E("p",{text:p.literal}),E("small",{text:[p.edition.author,p.edition.title,p.locator.kind+": "+p.locator.value].filter(Boolean).join(" · ")})]});break;

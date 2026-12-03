@@ -209,6 +209,24 @@ try {
     await second.press("Control+Shift+z");assert.equal(await second.inputValue(),"Otra idea");
     await noOverflow();
   });
+  await runCase("Native editor selection, marks and explicit slash command",async()=>{
+    const second=page.getByRole("textbox",{name:"Párrafo 2",exact:true});
+    await second.fill("Ética y razón");
+    await second.evaluate(n=>{n.focus();n.setSelectionRange(0,5);n.dispatchEvent(new Event("select"));});
+    await btn("Negrita").click();
+    assert.equal(await page.locator(".if-ws-formatted-preview .if-ws-mark-bold").textContent(),"Ética");
+    assert.equal(await second.inputValue(),"Ética y razón");
+    await btn("Deshacer cambio").click();assert.equal(await page.locator(".if-ws-formatted-preview .if-ws-mark-bold").count(),0);
+    await btn("Rehacer cambio").click();assert.equal(await page.locator(".if-ws-formatted-preview .if-ws-mark-bold").textContent(),"Ética");
+    await btn("Insertar bloque").click();
+    const third=page.getByRole("textbox",{name:"Párrafo 3",exact:true});await third.fill("/");
+    await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("heading");
+    await btn("Convertir / en bloque").click();
+    await page.getByRole("textbox",{name:"Encabezado 3",exact:true}).waitFor();
+    await btn("Deshacer cambio").click();assert.equal(await third.inputValue(),"/");
+    await page.setViewportSize({width:768,height:900});await noOverflow();
+    await page.setViewportSize({width:390,height:800});await noOverflow();
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

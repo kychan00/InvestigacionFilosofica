@@ -67,6 +67,13 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     const next=new Map(records);next.set(id,make(id,type,payload===undefined?emptyPayload(type):payload));
     ranks(next,insertAt(next,active().map(b=>b.id),id,beforeId),new Set([id]));commit(next,true);return get(id);
   }
+  // Explicit slash command; only a plain unclassified paragraph containing "/" can change type.
+  function convertSlash(id,type){
+    writable();const b=requireActive(id);
+    if(b.type!=="paragraph"||b.payload.semanticRole||b.payload.content.some(s=>s.marks?.length)||b.payload.content.map(s=>s.text).join("")!=="/")throw new Error("El comando / debe estar solo en un párrafo libre.");
+    const payload=emptyPayload(type);
+    const next=new Map(records);patch(next,id,{type,payload});commit(next,true);return get(id);
+  }
   function update(id,payload){
     writable();const b=requireActive(id);
     if(atomicType(b.type))throw new Error("Las referencias y capturas son atómicas; no se reescriben aquí.");
@@ -128,7 +135,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     get canRedo(){return historyEnabled&&redo.length>0&&!readOnly();},
     undo:()=>applyHistory(undo,redo,"before"),redo:()=>applyHistory(redo,undo,"after")
   });
-  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,localHistory,
+  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,convertSlash,localHistory,
     get readOnly(){return readOnly();},get structureRevision(){return structureRevision;},
     snapshot:()=>Object.freeze([...records.values()].sort(ordered))});
 }

@@ -19,12 +19,14 @@ test("stage during IME is separate from canonical commit",()=>{
  const d=make();seed(d);const s=createNativeEditorSession(d);s.stage("a","é");
  assert.equal(d.get("a").payload.content[0].text,"Inicio");s.commit("a");assert.equal(s.value("a"),"é");
 });
-test("rich and nested blocks and academic references remain unmodified",()=>{
+test("rich text is editable with explicit range; nested blocks and references remain read-only",()=>{
  const d=make();d.insert({id:"rich",payload:{content:[{text:"a",marks:[{type:"bold"}]}]}});
  d.insert({id:"list",type:"list",payload:{kind:"ordered",items:[{content:[{text:"a"}],children:[{content:[]}]}]}});
  d.insert({id:"ref",type:"workRef",payload:{ref:{kind:"workLibrary",scopeKind:"library",id:"fictitious"}}});
  const s=createNativeEditorSession(d),before=d.snapshot();
- for(const b of before){assert.equal(editableText(b),null);assert.throws(()=>s.stage(b.id,"x"));}
+ assert.equal(editableText(d.get("rich")),"a");
+ s.stage("rich","x");assert.throws(()=>s.commit("rich"));s.clearDraft("rich");
+ for(const b of before.filter(b=>b.id!=="rich")){assert.equal(editableText(b),null);assert.throws(()=>s.stage(b.id,"x"));}
  assert.deepEqual(d.snapshot(),before);
 });
 test("plain clipboard text stays literal and list kind is preserved",()=>{
