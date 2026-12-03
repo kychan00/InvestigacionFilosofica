@@ -1,6 +1,7 @@
 import {validateScope,validatePayload,validBlockId} from "../domain/block-schema.js";
 export const REFERENCE_TYPES=Object.freeze(["pageRef","workRef","noteRef","citationRef"]);
 export const isReferenceType=type=>REFERENCE_TYPES.includes(type);
+const unique=items=>items.length===1?items[0]:null;
 const sameRef=(a,b)=>!!a&&!!b&&a.kind===b.kind&&a.id===b.id&&a.scopeKind===b.scopeKind&&a.projectId===b.projectId;
 const projectRef=(kind,item)=>({kind,id:item.id,scopeKind:"project",projectId:item.projectId});
 // Explicit fixture adapter only. Resolve by typed identity, never by title.
@@ -20,8 +21,8 @@ export function createLocalReferenceCatalog({scope,pages,fixture,pageId}){
       const page=pages.get(ref.id);
       return {id:page.id,title:page.title,subtitle:"Página de la mesa local",page};
     }
-    if(["workLibrary","workProject"].includes(ref.kind))return sources().find(item=>sameRef(sourceRef(item),ref))??null;
-    if(ref.kind==="note")return notes().find(item=>sameRef(projectRef("note",item),ref))??null;
+    if(["workLibrary","workProject"].includes(ref.kind))return unique(sources().filter(item=>sameRef(sourceRef(item),ref)));
+    if(ref.kind==="note")return unique(notes().filter(item=>sameRef(projectRef("note",item),ref)));
     return null;
   }
   function entries(type){
@@ -40,8 +41,8 @@ export function createLocalReferenceCatalog({scope,pages,fixture,pageId}){
     }else if(type==="citationRef"){
       for(const note of notes())for(const quote of Array.isArray(note.citations)?note.citations:[]){
         if(!quote||quote.synthetic!==true)continue;
-        const source=sources().find(item=>sameRef(sourceRef(item),quote.sourceRef));
-        if(!source||!Number.isSafeInteger(note.revision)||note.revision<1)continue;
+        const source=resolve(quote.sourceRef);
+        if(!source||!resolve(projectRef("note",note))||!Number.isSafeInteger(note.revision)||note.revision<1)continue;
         add(quote.id,source.title,{literal:quote.literal,sourceRef:quote.sourceRef,edition:quote.edition,locator:quote.locator,noteRef:projectRef("note",note),noteRevision:note.revision},"Cita ficticia · "+(quote.locator?.value??""));
       }
     }

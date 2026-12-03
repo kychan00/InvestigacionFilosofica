@@ -58,6 +58,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     feedback.textContent=message+(session.pending?" · Hay texto pendiente de aplicar.":"");
     undo.update({disabled:!session.canUndo||!!composing});redo.update({disabled:!session.canRedo||!!composing});
     const b=model.get(selected);
+    if(referenceTrigger)referenceTrigger.update({disabled:!!composing||!!session.pending});
     slash.element.hidden=!(b?.type==="paragraph"&&!b.payload.semanticRole&&!hasMarks(b.payload.content)&&session.value(selected)==="/"&&!session.pending&&!composing);
     const usable=!!selection&&selection.start<selection.end&&selection.id===selected&&!!b?.payload.content&&!session.pending&&!composing;
     formats.hidden=!usable;
