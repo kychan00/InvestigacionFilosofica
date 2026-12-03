@@ -15,7 +15,7 @@ const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyecto
 const themes=Object.freeze([["default","Predeterminado"],["territory","Territorio"],["marginalia","Marginalia"],["observatory","Observatorio"]]);
 
 // Explicitly enabled synthetic preview only. No auth, Firebase, editor or storage.
-export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThis.document) {
+export function createWorkspaceShell({ enabled=false, fixture, richEditorFactory }={},doc=globalThis.document) {
   const life=createScopeLifecycle();
   const element=el("div",{className:"if-ui-root if-ws-shell"},doc);
   if(!enabled) {
@@ -145,8 +145,9 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
       pageLife.listen(scopeSelect,"change",()=>{if(!canSuspend()||!closeConsultation()){scopeSelect.value=pageScope;return;}pageScope=scopeSelect.value;render(true);});
       const ctx=pageContext(pageScope);
       const source=fixture.sources.find(s=>s.projectId===(pageScope==="personal"?projectId:pageScope.slice("project:".length)));
-      activePages=own(createPagesView({...ctx,fixture,closeConsultation,onOpenItem:openItem,onConsult:source?opener=>openItem(source,opener):null,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
+      activePages=own(createPagesView({...ctx,fixture,richEditorFactory,closeConsultation,onOpenItem:openItem,onConsult:source?opener=>openItem(source,opener):null,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
       append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),activePages.element);
+      if(element.isConnected)activePages.mount();
     }else if(route==="document"){
       append(E("article",{className:"if-ws-reading",children:[E("h2",{text:project.documentTitle}),text(project.documentText),E("p",{className:"if-ws-kicker",text:"Documento de ejemplo · edición no disponible todavía"})]}));
       const source=fixture.sources.find(s=>s.projectId===projectId);
@@ -160,6 +161,6 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
     if(focus)title.focus({preventScroll:true});
   }
   render();
-  return {element, mount(){if(!element.isConnected||life.disposed)return false;host.mount();host.measure(host.element.getBoundingClientRect().width);return true;},
+  return {element, mount(){if(!element.isConnected||life.disposed)return false;host.mount();host.measure(host.element.getBoundingClientRect().width);activePages?.mount();return true;},
     destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

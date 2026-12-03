@@ -6,10 +6,10 @@ import { createPanel } from "../../shared/ui/panel.js";
 import { createPageTreeView } from "../../shared/ui/page-tree.js";
 import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/page-templates.js";
 import { createLocalReferenceCatalog } from "../application/local-reference-catalog.js";
-import { createNativeBlockEditor } from "../components/native-block-editor.js";
+import { createPageEditorSwitcher } from "../components/page-editor-switcher.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
-export function createPagesView({model,state,documents,allocateId,allocateBlockId,onConsult,fixture,closeConsultation,onOpenItem},doc=globalThis.document){
+export function createPagesView({model,state,documents,allocateId,allocateBlockId,onConsult,fixture,closeConsultation,onOpenItem,richEditorFactory},doc=globalThis.document){
   const life=createScopeLifecycle(), renderLife=createScopeLifecycle();
   life.addCleanup(()=>renderLife.dispose());
   const E=(tag,props)=>el(tag,props,doc);
@@ -69,7 +69,7 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
         button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
       const document=documents.open(selected);
       const references=fixture?createLocalReferenceCatalog({scope:document.scope,pages:model,fixture,pageId:selected.id}):null;
-      editor=own(createNativeBlockEditor({model:document,allocateId:allocateBlockId,references,onOpenReference:(ref,opener)=>{
+      editor=own(createPageEditorSwitcher({model:document,allocateId:allocateBlockId,references,richFactory:richEditorFactory,closeConsultation,onOpenReference:(ref,opener)=>{
         if(!canSuspend())return;
         const item=references?.resolve(ref);
         if(!item){feedback.textContent="Referencia no disponible; se conserva el vínculo.";return;}
@@ -103,8 +103,9 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
     for(const p of archived)trash.appendChild(button("Restaurar "+p.title,()=>operation(()=>{model.restore(p.id);state.selectedId=p.id;for(const a of model.pathTo(p.id).slice(0,-1))state.expanded.add(a.id);},"Página restaurada.")));
     detail.appendChild(trash);
     body.append(navigation.element,detail);
+    if(element.isConnected)editor?.mount();
     if(focus)heading.focus({preventScroll:true});
   }
   render();
-  return {element,canSuspend,destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  return {element,mount(){return editor?.mount()??true;},canSuspend,destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

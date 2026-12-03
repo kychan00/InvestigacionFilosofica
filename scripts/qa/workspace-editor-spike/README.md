@@ -11,3 +11,6 @@ El mantenedor seleccionó Tiptap. ProseMirror directo permanece como control com
 
 ## Laboratorio visual Tiptap (no ejecutado)
 Tras aprobar e instalar las dependencias del directorio según el procedimiento anterior, ejecutar npm run lab y abrir http://127.0.0.1:4181/. Es un documento de prueba independiente con los cuatro perfiles, toolbar, selector, referencias y recuperación. No activa rutas públicas ni modifica el shell. La consulta se limita a texto ficticio. La UI aún no dispone de drag, importación HTML, edición estructural completa de listas ni recuperación persistente.
+
+## Shell integrado
+El mismo servidor manual ofrece /shell con Tiptap inyectado como fábrica, catálogo del fixture común, PresentationHost y conmutación explícita al editor alternativo. / conserva el spike independiente. El servidor sin dependencias del laboratorio UI original continúa usando el editor nativo. La preferencia es solo por documento en memoria. No hay despliegue ni instalación automática.
