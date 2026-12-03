@@ -23,3 +23,6 @@ N01: usuario sin proyectos crea página personal tras habilitar V1; N02: abrir p
 
 ## Prioridad de navegación (GOV-17)
 Organizar, consultar y escribir son intenciones principales, no modos separados ni almacenes nuevos. Mantener acceso directo a última página, proyecto y creación libre, contexto visible y retorno estable. Agrupar herramientas especializadas; evitar navegación redundante, modal sobre modal y configuraciones previas obligatorias. Panel contextual para fuentes/notas sin abandonar borrador, con alternativa de vista completa accesible. Ver [USABILITY](WORKSPACE_USABILITY_V1.md) para objetivos U01–U10.
+
+## Superficies de apertura (GOV-18)
+Abrir aquí mismo (inline), panel derecho (side), modal o página completa (full). El clic habitual usa predeterminado contextual; menú «Abrir en…» y controles de ampliación/cierre permiten elegir sin duplicar rutas ni datos. Full participa en history; vistas contextuales preservan ruta y retorno. RequestedMode y effectiveMode separados para fallback responsive. Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md) para límites de superficies, transiciones y recuperación.

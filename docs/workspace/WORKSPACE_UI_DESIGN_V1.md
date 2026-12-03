@@ -22,3 +22,6 @@ Una capa de tokens semánticos y primitives compartidas para las cuatro aparienc
 
 ## Sencillez sin perder identidad visual
 GOV-17: priorizar el área de trabajo, controles comunes reconocibles y divulgación progresiva de opciones avanzadas. Modo concentración reversible, sin ocultar estado de guardado ni salida. Mantener los cuatro temas ornamentales y composición responsive, sin superponer controles. No confundir simplicidad de interacción con estética minimalista. Ver [USABILITY](WORKSPACE_USABILITY_V1.md).
+
+## Composición de superficies
+GOV-18: utilizar PresentationHost y primitivas compartidas para inline, side, modal y full. Side no modal junto al editor solo si hay espacio; móvil usa sheet o consulta completa reversible. Centralizar overlays/foco/scroll y tokens; evitar anchos rígidos, solapamientos y remontaje de editor. Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).

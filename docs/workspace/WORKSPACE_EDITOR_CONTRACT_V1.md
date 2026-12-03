@@ -46,3 +46,6 @@ Marcas: bold, italic, underline, strike, code, link (http/https), sub/superscrip
 | Error red durante split/merge | Todo o nada remoto; borrador local recuperable |
 
 Pruebas con fixtures sintéticos. Limitar una operación estructural a un segmento pequeño según presupuesto real de reglas y transacción; si excede, rechazar con alternativa explícita, no fragmentar una mutación inseparable. Antes de aceptar ADR 004, reportar resultados medidos; esta especificación no certifica funcionamiento.
+
+## Integración con PresentationHost
+GOV-18: una instancia editable por identidad de página activa. Cambiar modo de una superficie de consulta no debe reconstruir editor. No reparentar contenteditable durante IME/drag; snapshot/restore y remount solo tras spike sin pérdida de texto, selección ni historial necesario. Bloquear o aplazar transición si no se puede preservar estado; mantener borrador y opciones de recuperación. Ver P02/P03/P06 en [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).

@@ -38,3 +38,6 @@ Los objetivos U02–U04 se validan cuando la capacidad correspondiente exista; e
 
 ## Gobernanza
 Cada nueva funcionalidad describe qué tarea resuelve, acceso principal, retorno, estado vacío/error, comportamiento móvil y qué componentes existentes reutiliza. Revisión rechaza duplicación de navegación sin razón, configuraciones obligatorias innecesarias y controles añadidos que no sirven a una tarea verificable. Las decisiones de diseño detalladas deben quedar en el catálogo y especificación de fase, sin abrir PR paralelo. GOV-17 se aplica desde 01A y no modifica el alcance de datos ni autoriza nuevas escrituras. No se han ejecutado pruebas ni iniciado implementación.
+
+## Apertura sin fricción (GOV-18)
+La consulta puede expandirse en flujo, panel derecho, modal o página completa según capacidad; no obligar a escoger modo en cada clic. Poder cambiar presentación y volver al trabajo sin perder contexto. El menú de modos es secundario; fallback por dispositivo no altera preferencia. Ver P01–P12 de [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).

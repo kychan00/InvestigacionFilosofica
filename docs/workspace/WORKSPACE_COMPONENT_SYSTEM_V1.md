@@ -67,6 +67,8 @@ Toda suscripción/listener/observer/timer debe pertenecer a una instancia, con l
 | UI-08 | Tree / Breadcrumb | proyectos y páginas | 02 |
 | UI-09 | Menu / CommandMenu | acciones y selector de bloques | 03 |
 | UI-10 | SaveStatus / ConflictView | ack remoto y comparación | 04 |
+| UI-11 | PresentationHost | contenedores inline/side/modal/full, transición y ciclo de vida | 01A–01 |
+| UI-12 | OpenModeMenu | selector de modos compatibles y ampliación/cierre | 01A–01 |
 | AC-01 | SourceCard / EntityRefView | fuente existente, edición, procedencia, fallback | 05 |
 | AC-02 | NoteCard / CitationCard | cuaderno, página y escritura; distinta vista viva/captura | 05 |
 | AC-03 | EntityPicker | elegir obra/autor/nota, adaptadores específicos | 05 |
@@ -86,3 +88,6 @@ CSS custom properties semánticas: surface, text, muted, border, accent, focus, 
 Crear galería de componentes con fixtures sintéticos en ruta de QA excluida de publicación, o página de prueba aislada, no datos de usuarios. Pruebas de contrato, interacción, focus/restauración de foco, disabled, escape, texto no confiable, mount/update/destroy, dos instancias simultáneas, cambio rápido de scope y temas. Tests Node en ruta que npm test ya descubra; browser smoke cuando se cierre fase. La galería no sustituye tests de integración ni seguridad. Probar no regresión de consumidores antes de migrar legacy.
 
 Registro de cada componente: ID, path, API, propietario funcional, variantes, consumidores reales, dependencias, tests, estado proposed/implemented/deprecated y alternativa. Revisar en PR si ya existe equivalente; toda excepción a duplicación se documenta por diferencia de contrato o riesgo de regresión. No usar conteos de líneas eliminadas como única métrica de éxito. Prioridad: evitar duplicación nueva y promover reuso comprobado, no maximizar abstracciones ni reescribir todo.
+
+## Contrato de superficies
+UI-11/12 componen Dialog, Panel, SplitPane, Drawer y StateView; el controlador workspace resuelve entidad y estado, shared permanece neutral. Una vista de contenido reutilizada entre modos, sin cuatro formularios ni suscripciones duplicadas. Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).

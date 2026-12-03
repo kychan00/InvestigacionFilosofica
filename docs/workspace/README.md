@@ -31,3 +31,6 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 
 ## Principio de sencillez operativa
 - [GOV-17: facilidad de navegación, consulta y escritura](WORKSPACE_USABILITY_V1.md). Regla solicitada por el mantenedor; 10 escenarios de aceptación propuestos y gate transversal desde 01A.
+
+## Presentación flexible y estable
+- [GOV-18: sistema de superficies](WORKSPACE_PRESENTATION_HOST_V1.md): inline, panel derecho, modal y página completa; controlador compartido, continuidad de borrador y 12 escenarios P01–P12.

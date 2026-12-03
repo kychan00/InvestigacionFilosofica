@@ -35,3 +35,6 @@ Fase 01A es un subpaso de 01, no nueva iniciativa ni PR separado. No exige suite
 
 ## C07 — Claridad de composición
 Los componentes compartidos deben simplificar el recorrido, no generar capas visibles innecesarias: navegación estable, nombres coherentes, acción primaria, foco, retorno y opciones secundarias accesibles. Revisar GOV-17 y U01–U10 al componer el shell; no crear una pantalla o modal por cada componente.
+
+## C08 — Estabilidad entre superficies
+01A incorpora PresentationHost/OpenModeMenu mínimos con contenido sintético; 01 compone los cuatro modos y fallback. Cada consumidor declara capacidades, no reimplementa contenedores. P01–P12 según fase: identidad, borradores, transición, lifecycle, viewport, foco, errores y paridad; edición real después de gates correspondientes. Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md).

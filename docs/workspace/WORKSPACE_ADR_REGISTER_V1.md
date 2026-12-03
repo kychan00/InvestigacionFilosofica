@@ -49,3 +49,8 @@ Ambos ADR propuestos, con verificación en 01A y adopción gradual.
 | ID | Contexto / alternativas | Propuesta y consecuencia |
 |---|---|---|
 | WS-ADR-025 | Exponer todos los módulos como pantallas equivalentes vs divulgación progresiva | Navegación estable, tres intenciones primarias y herramientas contextuales; conservar todas las capacidades, sin modos obligatorios ni duplicar datos. GOV-17 solicitado por mantenedor; detalles de diseño pendientes de validación U01–U10. |
+
+## Superficies de presentación
+| ID | Contexto / alternativas | Propuesta y consecuencia |
+|---|---|---|
+| WS-ADR-026 | Un modal por entidad vs cuatro vistas duplicadas vs host compartido | PresentationHost + OpenModeMenu, inline/side/modal/full según capacidades, modelo único, fallback responsive, transición segura y pruebas P01–P12. GOV-18 solicitado por mantenedor; API, tamaños y detalles pendientes de validación 01A–04. |

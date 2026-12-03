@@ -19,3 +19,6 @@ Antes de añadir código repetido consultar el catálogo, reutilizar contrato ex
 
 ## GOV-17 — Sencillez operativa
 Regla solicitada por el mantenedor: la mesa no debe convertirse en un rompecabezas. Cada fase debe justificar la tarea, acceso principal, retorno, uso móvil, estados y continuidad del borrador. Aplicar U01–U10 de [WORKSPACE_USABILITY_V1.md](WORKSPACE_USABILITY_V1.md) según capacidad disponible. La facilidad no autoriza reducir seguridad, accesibilidad o trazabilidad. Los objetivos concretos de interacción son propuestas pendientes de validación.
+
+## GOV-18 — Apertura flexible y estabilidad
+Regla solicitada por el mantenedor: no resolver todo mediante modales. Cada entidad/vista declara modos compatibles, predeterminado y fallback responsive; debe consumir host compartido, preservar identidad y borrador y aislar fallos. Aplicar P01–P12 de [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md) por fase. No habilitar modos no probados ni comprometer seguridad o GOV-17.

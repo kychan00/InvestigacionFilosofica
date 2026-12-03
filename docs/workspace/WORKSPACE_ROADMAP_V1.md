@@ -32,3 +32,6 @@ Antes de componer el shell 01, entregar primitives de UI, lifecycle, tokens, cat
 
 ## Gate transversal GOV-17
 Desde 01A aplicar [USABILITY](WORKSPACE_USABILITY_V1.md). El shell debe mostrar orientación y accesos claros antes de añadir módulos; fases posteriores verifican consulta, escritura, retorno y concentración conforme U01–U10. No añadir complejidad visible por cada entidad técnica. Sin cambio en los gates de persistencia, beta o aprobación de 00.
+
+## Gate transversal GOV-18
+01A: primitives/host y selector con fixtures; 01: cuatro superficies de solo lectura y fallback responsive; 02: retorno de páginas; 03: spike de continuidad de editor; 04: recuperación y preferencias; 05+: adaptadores reales. Ejecutar P01–P12 por capacidad según [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md); no iniciar 01A antes de aprobación 00 ni activar modos sin evidencia.

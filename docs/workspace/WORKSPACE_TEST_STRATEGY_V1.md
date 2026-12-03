@@ -17,3 +17,6 @@ Matriz visual: 320, 390, 768, 1024, 1440; cuatro temas × claro/oscuro; teclado,
 
 ## Gate 01A y contratos de componentes
 Pruebas C01–C06 de [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md): dos instancias, update/destroy, cleanup, focus, teclado, datos adversarios, temas y geometría, dependencia neutral, paridad de consumidores migrados. Galería sintética no publicada; usar discovery real de npm test. No se han ejecutado suites en 00.
+
+## Estabilidad de superficies P01–P12 / C08
+Ver [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md): probar cambio de modo, repeticiones (50 ciclos objetivo), listeners/cleanup, no pérdida de borrador ni selección, fallos inyectados, transiciones rápidas, viewport/rotación/teclado iOS, focus/scroll, temas, sesión y flag apagado. Registrar evidencia real por fase, no certificar ausencia de fallos.
