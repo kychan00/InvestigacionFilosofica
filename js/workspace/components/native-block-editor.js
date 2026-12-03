@@ -17,14 +17,14 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const body=E("div",{className:"if-ws-editor-body"});
   const trash=E("div",{className:"if-ws-editor-tools"});
   const controls=new Map();
-  let composing=null,selected=null;
+  let composing=null,selected=null,expandedActions=null;
   const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
   const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
   const insertion=own("Insertar bloque",()=>insert(select.value),life,"primary");
   const undo=own("Deshacer texto",()=>history("undo"));
   const redo=own("Rehacer texto",()=>history("redo"));
   toolbar.append(select,insertion.element,undo.element,redo.element);
-  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · prototipo de texto plano · no se guarda al recargar."}),toolbar,feedback,body,trash);
+  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · texto plano · no se guarda al recargar. Alt+/ abre el selector de bloques."}),toolbar,feedback,body,trash);
   function status(message="Contenido en memoria."){
     feedback.textContent=message+(session.pending?" · Hay texto pendiente de aplicar.":"");
     undo.update({disabled:!session.canUndo||!!composing});redo.update({disabled:!session.canRedo||!!composing});
@@ -32,7 +32,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   function focus(id,offset){const input=controls.get(id);if(!input)return;input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);}
   function change(fn,id,offset){
     if(composing){status("Termine la composición de texto antes de continuar.");return false;}
-    try{const result=session.structural(fn);render();focus(typeof id==="function"?id(result):id,offset);status("Estructura actualizada; historial de texto reiniciado.");return true;}
+    try{const result=session.structural(fn);expandedActions=null;render();focus(typeof id==="function"?id(result):id,offset);status("Estructura actualizada; historial de texto reiniciado.");return true;}
     catch(error){status(error.message);return false;}
   }
   function insert(type,after=selected){
@@ -62,7 +62,8 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
       const label=names[b.type]||"Referencia académica";
       const row=E("section",{className:"if-ws-editor-block"});row.dataset.blockId=b.id;
       const title=E("p",{className:"if-ws-kicker",text:label+" · "+(i+1)});
-      row.append(title);
+      const head=E("div",{className:"if-ws-editor-block-head",children:[title]});
+      row.append(head);
       const value=editableText(b);
       let input=null;
       if(value!==null){
@@ -77,7 +78,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
           if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&b.type==="paragraph"){
             if(input.selectionStart===input.selectionEnd&&!session.pending){event.preventDefault();split(b,input);}
           }
-          if(event.key==="/"&&!input.value&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();selected=b.id;select.focus();}
+          if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey){event.preventDefault();selected=b.id;select.focus();}
         });
         if(b.type==="todo"){
           const checked=E("input",{attrs:{type:"checkbox",checked:b.payload.checked,"aria-label":"Completar tarea "+(i+1)}});
@@ -89,7 +90,16 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         const preview=createBlockPreview({readOnly:false,active:()=>[b]},doc);row.append(preview);
         if(!["divider","pageRef","workRef","noteRef","citationRef"].includes(b.type))row.append(E("small",{text:"Formato conservado sin edición de texto plano."}));
       }
-      const actions=E("div",{className:"if-ws-editor-tools if-ws-editor-block-actions"});
+      const actions=E("div",{className:"if-ws-editor-tools if-ws-editor-block-actions",attrs:{hidden:expandedActions!==b.id}});
+      actions.id="if-ws-block-actions-"+b.id;
+      const toggle=own("Acciones del bloque "+(i+1),()=>{
+        const open=actions.hidden;
+        for(const panel of body.querySelectorAll(".if-ws-editor-block-actions"))panel.hidden=true;
+        for(const trigger of body.querySelectorAll(".if-ws-editor-action-trigger"))trigger.setAttribute("aria-expanded","false");
+        expandedActions=open?b.id:null;actions.hidden=!open;toggle.element.setAttribute("aria-expanded",String(open));
+      },rowsLife);
+      toggle.element.classList.add("if-ws-editor-action-trigger");
+      toggle.element.setAttribute("aria-expanded",String(!actions.hidden));toggle.element.setAttribute("aria-controls",actions.id);head.append(toggle.element);
       const action=(label,fn,disabled=false)=>{const button=own(label,fn,rowsLife);button.update({disabled});actions.append(button.element);};
       action("Subir bloque "+(i+1),()=>change(()=>model.move(b.id,blocks[i-1].id),b.id),i===0);
       action("Bajar bloque "+(i+1),()=>change(()=>model.move(b.id,blocks[i+2]?.id??null),b.id),i===blocks.length-1);

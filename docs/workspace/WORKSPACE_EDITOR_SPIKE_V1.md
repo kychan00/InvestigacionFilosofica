@@ -13,3 +13,6 @@ Reutiliza Button, DOM seguro, lifecycle, preview, tokens y shell; allowlist loca
 
 ## Pruebas
 Siete casos unitarios nuevos y un escenario browser en smoke existente, no ejecutados. Pendientes clipboard HTML/IME físico, selección, tablet, ocho apariencias, consultas simultáneas, undo estructural y round-trip rico. Rollback del slice mediante revert del commit en misma rama; sin migración ni datos persistentes. Mantener CI pausada y PR draft.
+
+## Refinamiento de interacción
+Acciones por bloque plegadas por defecto, una sola expansión, foco en escritura. Atajo Alt+/ en lugar de interceptar una barra literal: el menú contextual slash completo queda pendiente. Preview de marcas con spans seguros y enlaces representados como texto subrayado (sin navegación). El shell abre una fuente sintética del ámbito de proyecto o del proyecto actual mediante PresentationHost existente; el editor no se mueve a otro contenedor. Se usa canLeaveMain para vetar full durante composición y se protege navegación/cambio de ámbito. Smoke ampliado para verificar identidad DOM y texto al cambiar consulta inline/modal. Sin ejecución. La adaptación durante IME, selección real y dispositivos físicos aún requieren validación. El editor enriquecido, historial estructural y referencias reales siguen pendientes.

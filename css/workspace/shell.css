@@ -65,3 +65,14 @@
 .if-ws-shell .if-ws-editor-heading {font-family:var(--if-ui-heading-font);font-size:1.2rem;font-weight:600;}
 .if-ws-shell .if-ws-editor-quoteText {border-inline-start:3px solid var(--if-ui-focus);}
 .if-ws-shell .if-ws-editor-block-actions .if-ui-button {font-size:.78rem;}
+
+.if-ws-shell .if-ws-editor-block-head {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.35rem;min-inline-size:0;}
+.if-ws-shell .if-ws-editor-block-actions[hidden] {display:none;}
+.if-ws-shell .if-ws-editor-action-trigger {font-size:.75rem;}
+.if-ws-shell .if-ws-mark-bold {font-weight:700;}
+.if-ws-shell .if-ws-mark-italic {font-style:italic;}
+.if-ws-shell .if-ws-mark-underline,.if-ws-shell .if-ws-mark-link {text-decoration:underline;}
+.if-ws-shell .if-ws-mark-strike {text-decoration:line-through;}
+.if-ws-shell .if-ws-mark-code {font-family:monospace;}
+.if-ws-shell .if-ws-mark-subscript {vertical-align:sub;font-size:.8em;}
+.if-ws-shell .if-ws-mark-superscript {vertical-align:super;font-size:.8em;}

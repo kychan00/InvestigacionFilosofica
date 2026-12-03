@@ -4,9 +4,13 @@ import { isKnownBlock } from "../domain/block-schema.js";
 export function createBlockPreview(model,doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc);
   const root=E("section",{className:"if-ws-block-preview",attrs:{"aria-label":"Contenido de página"}});
-  const text=c=>c.map(s=>s.text).join("");
+  const rich=c=>c.map(s=>{
+    let node=doc.createTextNode(s.text);
+    for(const m of s.marks??[])node=E("span",{className:"if-ws-mark-"+m.type,children:[node],...(m.type==="link"?{attrs:{title:m.href}}:{})});
+    return node;
+  });
   function list(items,kind){
-    return E(kind==="ordered"?"ol":"ul",{children:items.map(i=>E("li",{children:[text(i.content),...(i.children?.length?[list(i.children,kind)]:[])]}))});
+    return E(kind==="ordered"?"ol":"ul",{children:items.map(i=>E("li",{children:[...rich(i.content),...(i.children?.length?[list(i.children,kind)]:[])]}))});
   }
   if(model.readOnly)root.appendChild(E("p",{text:"Versión de bloque no compatible. Contenido conservado en modo de solo lectura."}));
   for(const b of model.active()){
@@ -14,12 +18,12 @@ export function createBlockPreview(model,doc=globalThis.document){
     if(!isKnownBlock(b)){root.appendChild(E("p",{text:"Bloque no compatible · "+b.type}));continue;}
     let node;
     switch(b.type){
-      case "paragraph":node=E("p",{text:text(p.content)});break;
-      case "heading":node=E("h"+Math.min(p.level+2,4),{text:text(p.content)});break;
+      case "paragraph":node=E("p",{children:rich(p.content)});break;
+      case "heading":node=E("h"+Math.min(p.level+2,4),{children:rich(p.content)});break;
       case "list":node=list(p.items,p.kind);break;
       case "quoteText":node=E("div",{className:"if-ws-block-quote",children:[E("p",{text:text(p.content)}),E("small",{text:p.attribution||"Cita informal · sin verificación de fuente"})]});break;
       case "divider":node=E("hr",{});break;
-      case "todo":node=E("p",{text:(p.checked?"☑ ":"☐ ")+text(p.content)});break;
+      case "todo":node=E("p",{children:[p.checked?"☑ ":"☐ ",...rich(p.content)]});break;
       case "citationRef":node=E("div",{className:"if-ws-block-quote",children:[E("p",{text:p.literal}),E("small",{text:[p.edition.author,p.edition.title,p.locator.kind+": "+p.locator.value].filter(Boolean).join(" · ")})]});break;
       default:node=E("p",{text:"Referencia vinculada · resolución pendiente"});break;
     }

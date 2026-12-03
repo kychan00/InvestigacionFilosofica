@@ -67,7 +67,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
   const view=E("div",{className:"if-ws-view"});
   const inlineSlot=E("div",{className:"if-ws-inline"});
   const main=E("main",{className:"if-ws-main",children:[breadcrumb,title,back.element,view,inlineSlot]});
-  const host=own(createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(doc),fallbackFocus:title},doc));
+  const host=own(createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(doc),fallbackFocus:title,canLeaveMain:canSuspend},doc));
   const layout=E("div",{className:"if-ws-layout",children:[nav,host.element]});
   function select(label,options,value,onChange){
     const input=E("select",{className:"if-ui-input",attrs:{"aria-label":label},children:options.map(([value,text])=>E("option",{text,attrs:{value}}))});
@@ -101,7 +101,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
   function action(label,callback,variant="secondary"){return button(label,callback,pageLife,variant).element;}
   function text(value){return E("p",{text:value});}
   function openItem(item,opener){
-    if(!closeConsultation())return;
+    if(!canSuspend()||!closeConsultation())return;
     const node=E("article",{className:"if-ws-reading",children:[text(item.subtitle),text(item.text)]});
     host.measure(host.element.getBoundingClientRect().width);
     host.open({id:item.id,title:item.title,node,opener,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"side"});
@@ -142,9 +142,10 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
         ...fixture.projects.map(p=>E("option",{text:p.title,attrs:{value:"project:"+p.id}}))
       ]});
       scopeSelect.value=pageScope;
-      pageLife.listen(scopeSelect,"change",()=>{if(!canSuspend()){scopeSelect.value=pageScope;return;}pageScope=scopeSelect.value;render(true);});
+      pageLife.listen(scopeSelect,"change",()=>{if(!canSuspend()||!closeConsultation()){scopeSelect.value=pageScope;return;}pageScope=scopeSelect.value;render(true);});
       const ctx=pageContext(pageScope);
-      activePages=own(createPagesView({...ctx,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
+      const source=fixture.sources.find(s=>s.projectId===(pageScope==="personal"?projectId:pageScope.slice("project:".length)));
+      activePages=own(createPagesView({...ctx,onConsult:source?opener=>openItem(source,opener):null,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
       append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),activePages.element);
     }else if(route==="document"){
       append(E("article",{className:"if-ws-reading",children:[E("h2",{text:project.documentTitle}),text(project.documentText),E("p",{className:"if-ws-kicker",text:"Documento de ejemplo · edición no disponible todavía"})]}));

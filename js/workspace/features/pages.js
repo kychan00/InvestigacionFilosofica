@@ -8,7 +8,7 @@ import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/pa
 import { createNativeBlockEditor } from "../components/native-block-editor.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
-export function createPagesView({model,state,documents,allocateId,allocateBlockId},doc=globalThis.document){
+export function createPagesView({model,state,documents,allocateId,allocateBlockId,onConsult},doc=globalThis.document){
   const life=createScopeLifecycle(), renderLife=createScopeLifecycle();
   life.addCleanup(()=>renderLife.dispose());
   const E=(tag,props)=>el(tag,props,doc);
@@ -68,6 +68,7 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
         button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
       editor=own(createNativeBlockEditor({model:documents.open(selected),allocateId:allocateBlockId},doc));
       detail.appendChild(editor.element);
+      if(onConsult){const consult=button("Consultar fuente ficticia",()=>{if(canSuspend())onConsult(consult);});detail.appendChild(consult);}
       const destination=E("select",{className:"if-ui-input",attrs:{"aria-label":"Mover a"}});
       destination.appendChild(E("option",{text:"Raíz",attrs:{value:""}}));
       for(const p of model.snapshot().filter(p=>model.visible(p.id)&&!model.pathTo(p.id).some(a=>a.id===selected.id))){

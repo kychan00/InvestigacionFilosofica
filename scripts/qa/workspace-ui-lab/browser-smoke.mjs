@@ -192,7 +192,13 @@ try {
     await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Páginas",exact:true}).click();
     assert.equal(await input.inputValue(),"Ética y razón");
     assert.equal(await input.locator("..").getAttribute("data-block-id"),id);
-    await btn("Duplicar bloque 1").click();await btn("Bajar bloque 1").click();
+    const node=await input.elementHandle();
+    await btn("Consultar fuente ficticia").click();await page.locator(".if-ui-presentation-view").waitFor();
+    await modeMenu().selectOption("inline");assert.equal(await input.evaluate((n,old)=>n===old,node),true);
+    await modeMenu().selectOption("modal");await lock(true);await btn("Cerrar consulta").click();await lock(false);
+    assert.equal(await input.inputValue(),"Ética y razón");await node.dispose();
+    await btn("Acciones del bloque 1").click();await btn("Duplicar bloque 1").click();
+    await btn("Acciones del bloque 1").click();await btn("Bajar bloque 1").click();
     assert.equal(await page.getByRole("textbox",{name:"Párrafo 2",exact:true}).locator("..").getAttribute("data-block-id"),id);
     await noOverflow();
   });

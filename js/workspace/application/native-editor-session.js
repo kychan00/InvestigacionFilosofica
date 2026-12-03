@@ -3,6 +3,7 @@ const sessions=new WeakMap();
 const text=content=>content.map(s=>s.text).join("");
 const plain=content=>content.every(s=>!s.marks?.length&&!s.text.includes("\r"));
 export function editableText(block){
+  if(!block||block.typeVersion!==1)return null;
   const p=block.payload;
   if(["paragraph","heading","quoteText","todo"].includes(block.type)&&plain(p.content))return text(p.content);
   if(block.type==="list"&&p.items.every(i=>!i.children?.length&&plain(i.content)&&!text(i.content).includes("\n")))return p.items.map(i=>text(i.content)).join("\n");
