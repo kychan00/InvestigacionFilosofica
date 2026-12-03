@@ -8,17 +8,40 @@ export function createBlockDocument({pageId,scope,initial=[]}){
   if(!validBlockId(pageId))throw new TypeError("Página inválida.");
   const owner=Object.freeze({...validateScope(scope)});
   let records=new Map(),structureRevision=1;
-  function normalize(b){
+  // Only enabled by the local editor. Not a persistence or revision-history API.
+  const undo=[],redo=[],issued=new Map();
+  let historyEnabled=false,historyBytes=0;
+  const HISTORY_LIMIT=50,HISTORY_BYTES=4*1024*1024;
+  const size=p=>new TextEncoder().encode(JSON.stringify(p)).length;
+  function remember(before,after,structural){
+    const changes=[];
+    let bytes=0;
+    for(const id of new Set([...before.keys(),...after.keys()])){
+      const a=before.get(id)??null,b=after.get(id)??null;
+      if(a===b)continue;
+      changes.push({id,before:a,after:b});
+      bytes+=256+(a?.payload!==b?.payload?(a?size(a.payload):0)+(b?size(b.payload):0):0);
+    }
+    if(!changes.length)return;
+    for(const e of redo)historyBytes-=e.bytes;
+    redo.length=0;
+    // Keep the latest operation even if its estimate exceeds budget.
+    undo.push({changes,structural,bytes});historyBytes+=bytes;
+    while(undo.length>1&&(undo.length>HISTORY_LIMIT||historyBytes>HISTORY_BYTES))historyBytes-=undo.shift().bytes;
+  }
+  function normalize(b,previous){
     if(!b||!validBlockId(b.id)||b.pageId!==pageId||!Number.isSafeInteger(b.rank)||b.rank<1||
       !Number.isSafeInteger(b.revision)||b.revision<1||b.schemaVersion!==1||!["active","trashed"].includes(b.status))throw new TypeError("Registro de bloque inválido.");
     if(Object.keys(b).some(k=>!["id","pageId","rank","revision","schemaVersion","status","type","typeVersion","payload"].includes(k)))throw new TypeError("Campos de registro no soportados.");
-    return Object.freeze({...b,payload:validatePayload(b.type,b.typeVersion,b.payload,owner)});
+    return Object.freeze({...b,payload:previous&&previous.type===b.type&&previous.typeVersion===b.typeVersion&&previous.payload===b.payload?previous.payload:validatePayload(b.type,b.typeVersion,b.payload,owner)});
   }
-  function commit(candidate,structural=false){
+  function commit(candidate,structural=false,recordHistory=true){
     if(candidate.size>MAX_RECORDS)throw new RangeError("Límite local de bloques alcanzado; no se eliminó contenido.");
     const checked=new Map();
-    for(const b of candidate.values()){const n=normalize(b);if(checked.has(n.id))throw new Error("ID duplicado.");checked.set(n.id,n);}
+    for(const b of candidate.values()){const previous=records.get(b.id);const n=b===previous?previous:normalize(b,previous);if(checked.has(n.id))throw new Error("ID duplicado.");checked.set(n.id,n);}
     const revision=structural?nextRev(structureRevision):structureRevision;
+    if(historyEnabled&&recordHistory)remember(records,checked,structural);
+    for(const b of checked.values())issued.set(b.id,Math.max(issued.get(b.id)??0,b.revision));
     records=checked;structureRevision=revision;
   }
   if(!Array.isArray(initial)||new Set(initial.map(b=>b?.id)).size!==initial.length)throw new TypeError("Registros duplicados.");
@@ -28,7 +51,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
   const readOnly=()=>[...records.values()].some(b=>!isKnownBlock(b));
   function writable(){if(readOnly())throw new Error("Documento de versión desconocida: solo lectura.");}
   function requireActive(id){const b=get(id);if(!b||b.status!=="active")throw new Error("Bloque no disponible.");return b;}
-  function assertNew(id){if(!validBlockId(id)||records.has(id))throw new Error("ID de bloque inválido o duplicado.");}
+  function assertNew(id){if(!validBlockId(id)||issued.has(id))throw new Error("ID de bloque inválido o duplicado.");}
   function patch(map,id,changes){const b=map.get(id);map.set(id,{...b,...changes,revision:nextRev(b.revision)});}
   // Local prototype renumbers active siblings. Remote transactional rank allocation is phase 04.
   function ranks(map,ids,newIds=new Set()){
@@ -84,7 +107,28 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     if(a.type!=="paragraph"||b.type!=="paragraph"||ids[ids.indexOf(id)+1]!==followingId||a.payload.semanticRole!==b.payload.semanticRole)throw new Error("Unión no compatible.");
     const next=new Map(records);patch(next,id,{payload:{...a.payload,content:[...a.payload.content,...b.payload.content]}});patch(next,followingId,{status:"trashed"});commit(next,true);return get(id);
   }
-  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,
+  // Undo/redo restores logical records atomically, never historical revision counters.
+  // Undoing creation removes the new record from the local document; redo retains its exact ID.
+  function applyHistory(from,to,key){
+    writable();
+    const entry=from.at(-1);if(!entry)return null;
+    const next=new Map(records);
+    for(const change of entry.changes){
+      const target=change[key];
+      if(!target){next.delete(change.id);continue;}
+      next.set(change.id,{...target,revision:nextRev(issued.get(change.id)??target.revision)});
+    }
+    commit(next,entry.structural,false);
+    from.pop();to.push(entry);
+    return Object.freeze({structural:entry.structural,ids:Object.freeze(entry.changes.map(c=>c.id))});
+  }
+  const localHistory=Object.freeze({
+    enable(){historyEnabled=true;},
+    get canUndo(){return historyEnabled&&undo.length>0&&!readOnly();},
+    get canRedo(){return historyEnabled&&redo.length>0&&!readOnly();},
+    undo:()=>applyHistory(undo,redo,"before"),redo:()=>applyHistory(redo,undo,"after")
+  });
+  return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,localHistory,
     get readOnly(){return readOnly();},get structureRevision(){return structureRevision;},
     snapshot:()=>Object.freeze([...records.values()].sort(ordered))});
 }

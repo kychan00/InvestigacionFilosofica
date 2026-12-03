@@ -11,15 +11,13 @@ export function editableText(block){
 }
 export function createNativeEditorSession(model){
   if(sessions.has(model))return sessions.get(model);
-  const drafts=new Map(),undo=[],redo=[];
+  const drafts=new Map();
+  model.localHistory.enable();
   const segments=value=>value?[{text:value}]:[];
   function writable(id){
     const b=model.get(id);
     if(model.readOnly||!b||b.status!=="active"||editableText(b)===null)throw new Error("Este bloque no admite edición de texto plano.");
     return b;
-  }
-  function remember(id,before,after){
-    undo.push({id,before,after});if(undo.length>50)undo.shift();redo.length=0;
   }
   function stage(id,value){
     writable(id);if(typeof value!=="string")throw new TypeError("Texto inválido.");
@@ -31,20 +29,17 @@ export function createNativeEditorSession(model){
     const value=drafts.get(id);
     if(value===editableText(b)){drafts.delete(id);return false;}
     const payload=b.type==="list"?{...b.payload,items:value.split("\n").map(line=>({content:segments(line)}))}:{...b.payload,content:segments(value)};
-    const updated=model.update(id,payload); // on failure draft remains intact
-    drafts.delete(id);remember(id,b.payload,updated.payload);return true;
+    model.update(id,payload); // on failure draft remains intact
+    drafts.delete(id);return true;
   }
   function clearDraft(id){drafts.delete(id);}
   function requireClean(){if(drafts.size)throw new Error("Hay texto pendiente de aplicar; corríjalo antes de cambiar los bloques.");}
-  function structural(fn){requireClean();const result=fn();undo.length=0;redo.length=0;return result;}
-  function history(from,to,key){
-    requireClean();const entry=from.at(-1);if(!entry)return null;
-    model.update(entry.id,entry[key]);from.pop();to.push(entry);return entry.id;
-  }
+  function structural(fn){requireClean();return fn();}
+  function history(direction){requireClean();return model.localHistory[direction]();}
   const session=Object.freeze({model,stage,commit,clearDraft,structural,
     value:id=>drafts.has(id)?drafts.get(id):editableText(model.get(id)),
     hasDraft:id=>drafts.has(id),get pending(){return drafts.size;},
-    get canUndo(){return !drafts.size&&undo.length>0;},get canRedo(){return !drafts.size&&redo.length>0;},
-    undo:()=>history(undo,redo,"before"),redo:()=>history(redo,undo,"after")});
+    get canUndo(){return !drafts.size&&model.localHistory.canUndo;},get canRedo(){return !drafts.size&&model.localHistory.canRedo;},
+    undo:()=>history("undo"),redo:()=>history("redo")});
   sessions.set(model,session);return session;
 }

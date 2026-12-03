@@ -16,13 +16,13 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const toolbar=E("div",{className:"if-ws-editor-tools"});
   const body=E("div",{className:"if-ws-editor-body"});
   const trash=E("div",{className:"if-ws-editor-tools"});
-  const controls=new Map();
+  const controls=new Map(),checks=new Map();
   let composing=null,selected=null,expandedActions=null;
   const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
   const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
   const insertion=own("Insertar bloque",()=>insert(select.value),life,"primary");
-  const undo=own("Deshacer texto",()=>history("undo"));
-  const redo=own("Rehacer texto",()=>history("redo"));
+  const undo=own("Deshacer cambio",()=>history("undo"));
+  const redo=own("Rehacer cambio",()=>history("redo"));
   toolbar.append(select,insertion.element,undo.element,redo.element);
   element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · texto plano · no se guarda al recargar. Alt+/ abre el selector de bloques."}),toolbar,feedback,body,trash);
   function status(message="Contenido en memoria."){
@@ -32,7 +32,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   function focus(id,offset){const input=controls.get(id);if(!input)return;input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);}
   function change(fn,id,offset){
     if(composing){status("Termine la composición de texto antes de continuar.");return false;}
-    try{const result=session.structural(fn);expandedActions=null;render();focus(typeof id==="function"?id(result):id,offset);status("Estructura actualizada; historial de texto reiniciado.");return true;}
+    try{const result=session.structural(fn);expandedActions=null;render();focus(typeof id==="function"?id(result):id,offset);status("Cambio registrado en el historial local.");return true;}
     catch(error){status(error.message);return false;}
   }
   function insert(type,after=selected){
@@ -41,7 +41,18 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   }
   function history(direction){
     if(composing)return;
-    try{const id=session[direction]();if(id){const input=controls.get(id);if(input)input.value=session.value(id);focus(id);status();}}
+    try{
+      const result=session[direction]();if(!result)return;
+      const id=model.get(selected)?.status==="active"?selected:result.ids.find(id=>model.get(id)?.status==="active");
+      const old=controls.get(id),offset=old?.selectionStart;
+      if(result.structural){expandedActions=null;render();}
+      else for(const changedId of result.ids){
+        const input=controls.get(changedId),check=checks.get(changedId);
+        if(input)input.value=session.value(changedId);
+        if(check)check.checked=model.get(changedId).payload.checked;
+      }
+      focus(id,offset);status(direction==="undo"?"Cambio deshecho.":"Cambio rehecho.");
+    }
     catch(error){status(error.message);}
   }
   function apply(id,input){
@@ -54,7 +65,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
     change(()=>model.splitParagraph(b.id,id,offset),id,0);
   }
   function render(){
-    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();
+    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();checks.clear();
     const blocks=model.active();
     if(!blocks.some(b=>b.id===selected))selected=null;
     if(!blocks.length)body.append(E("p",{text:"Página libre, sin contenido inicial. Inserte un párrafo para comenzar."}));
@@ -75,6 +86,10 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         rowsLife.listen(input,"input",()=>apply(b.id,input));
         rowsLife.listen(input,"keydown",event=>{
           if(composing||event.isComposing||event.keyCode===229)return;
+          if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
+            if(session.pending)return; // native undo can correct an invalid local draft
+            event.preventDefault();history(event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo");return;
+          }
           if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&b.type==="paragraph"){
             if(input.selectionStart===input.selectionEnd&&!session.pending){event.preventDefault();split(b,input);}
           }
@@ -83,7 +98,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         if(b.type==="todo"){
           const checked=E("input",{attrs:{type:"checkbox",checked:b.payload.checked,"aria-label":"Completar tarea "+(i+1)}});
           rowsLife.listen(checked,"change",()=>{if(!change(()=>model.update(b.id,{...model.get(b.id).payload,checked:checked.checked}),b.id))checked.checked=model.get(b.id).payload.checked;});
-          row.append(checked);
+          checks.set(b.id,checked);row.append(checked);
         }
         if(b.type==="quoteText")row.append(E("small",{text:b.payload.attribution||"Cita informal · sin verificación de fuente"}));
       }else{

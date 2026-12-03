@@ -32,11 +32,64 @@ test("plain clipboard text stays literal and list kind is preserved",()=>{
  const s=createNativeEditorSession(d);s.stage("l","<img onerror=alert(1)>\nsegundo");s.commit("l");
  assert.equal(d.get("l").payload.kind,"ordered");assert.equal(d.get("l").payload.items[0].content[0].text,"<img onerror=alert(1)>");
 });
-test("structural actions use existing model and reset text history",()=>{
+test("structural actions share chronological text history",()=>{
  const d=make();seed(d);const s=createNativeEditorSession(d);s.stage("a","A");s.commit("a");assert.equal(s.canUndo,true);
- s.structural(()=>d.duplicate("a","b"));assert.equal(s.canUndo,false);assert.deepEqual(d.active().map(b=>b.id),["a","b"]);
+ s.structural(()=>d.duplicate("a","b"));assert.equal(s.canUndo,true);assert.deepEqual(d.active().map(b=>b.id),["a","b"]);
+ s.undo();assert.deepEqual(d.active().map(b=>b.id),["a"]);s.undo();assert.equal(s.value("a"),"Inicio");
+ s.redo();s.redo();assert.deepEqual(d.active().map(b=>b.id),["a","b"]);
 });
 test("unknown version locks session without mutation",()=>{
  const d=createBlockDocument({pageId:"p",scope:{scopeKind:"personal"},initial:[{id:"future",pageId:"p",rank:1,revision:1,schemaVersion:1,status:"active",type:"future",typeVersion:2,payload:{x:1}}]});
  const s=createNativeEditorSession(d);assert.throws(()=>s.stage("future","x"));assert.equal(d.get("future").payload.x,1);
+});
+
+test("split and join undo preserve identity and advance revisions",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ s.structural(()=>d.splitParagraph("a","b",3));const firstRev=d.get("a").revision,secondRev=d.get("b").revision;
+ s.undo();assert.equal(s.value("a"),"Inicio");assert.equal(d.get("b"),null);assert.ok(d.get("a").revision>firstRev);
+ s.redo();assert.equal(s.value("a"),"Ini");assert.equal(s.value("b"),"cio");assert.ok(d.get("b").revision>secondRev);
+ s.structural(()=>d.joinParagraphs("a","b"));assert.equal(d.get("b").status,"trashed");
+ s.undo();assert.deepEqual(d.active().map(b=>b.id),["a","b"]);assert.equal(s.value("b"),"cio");
+ s.redo();assert.equal(s.value("a"),"Inicio");assert.equal(d.get("b").status,"trashed");
+});
+test("reorder trash and restore are reversible in order",()=>{
+ const d=make();seed(d);seed(d,"b");const s=createNativeEditorSession(d);
+ s.structural(()=>d.move("b","a"));s.structural(()=>d.trash("b"));s.structural(()=>d.restore("b"));
+ s.undo();assert.equal(d.get("b").status,"trashed");s.undo();assert.deepEqual(d.active().map(b=>b.id),["b","a"]);
+ s.undo();assert.deepEqual(d.active().map(b=>b.id),["a","b"]);
+ s.redo();assert.deepEqual(d.active().map(b=>b.id),["b","a"]);
+});
+test("atomic citation survives duplicate undo redo without mutable evidence",()=>{
+ const d=make(),s=createNativeEditorSession(d);
+ const payload={literal:"Texto ficticio",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"fake"},edition:{title:"Edición ficticia"},locator:{kind:"page",value:"7"}};
+ s.structural(()=>d.insert({id:"c",type:"citationRef",payload}));s.structural(()=>d.duplicate("c","copy"));
+ const copy=d.get("copy");s.undo();assert.equal(d.get("copy"),null);s.redo();
+ assert.deepEqual(d.get("copy").payload,copy.payload);assert.ok(d.get("copy").revision>copy.revision);
+ assert.throws(()=>d.update("copy",payload));
+});
+test("divergent edit clears redo and issued IDs cannot be reused",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ s.structural(()=>d.duplicate("a","b"));s.undo();assert.equal(s.canRedo,true);
+ assert.throws(()=>s.structural(()=>d.duplicate("a","b")));assert.equal(s.canRedo,true);
+ s.stage("a","Otra idea");s.commit("a");assert.equal(s.canRedo,false);assert.equal(d.get("b"),null);
+});
+test("invalid draft blocks undo and failed operations preserve history",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ s.stage("a","A");s.commit("a");const before=d.snapshot();
+ assert.throws(()=>s.structural(()=>d.move("a","missing")));assert.deepEqual(d.snapshot(),before);
+ s.stage("a","漢".repeat(12000));assert.throws(()=>s.commit("a"));assert.throws(()=>s.undo());assert.equal(s.canUndo,false);
+ s.stage("a","A");s.commit("a");assert.equal(s.canUndo,true);s.undo();assert.equal(s.value("a"),"Inicio");
+});
+test("bounded local history retains fifty recent small changes",()=>{
+ const d=make();seed(d);const s=createNativeEditorSession(d);
+ for(let i=0;i<55;i++){s.stage("a",String(i));s.commit("a");}
+ for(let i=0;i<50;i++)assert.ok(s.undo());
+ assert.equal(s.canUndo,false);assert.equal(s.value("a"),"4");
+ assert.ok(s.redo());assert.equal(s.value("a"),"5");
+});
+test("todo state and text use the same history across remounts",()=>{
+ const d=make();d.insert({id:"t",type:"todo"});const s=createNativeEditorSession(d);
+ s.stage("t","Leer");s.commit("t");s.structural(()=>d.update("t",{...d.get("t").payload,checked:true}));
+ const reopened=createNativeEditorSession(d);reopened.undo();assert.equal(d.get("t").payload.checked,false);assert.equal(reopened.value("t"),"Leer");
+ reopened.undo();assert.equal(reopened.value("t"),"");reopened.redo();reopened.redo();assert.equal(d.get("t").payload.checked,true);
 });

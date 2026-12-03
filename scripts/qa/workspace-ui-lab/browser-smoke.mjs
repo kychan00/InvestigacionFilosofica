@@ -177,8 +177,8 @@ try {
     const input=page.getByRole("textbox",{name:"Párrafo 1",exact:true});
     const id=await input.locator("..").getAttribute("data-block-id");
     await input.fill("Fenomenología 🙂 <script>");
-    await btn("Deshacer texto").click();assert.equal(await input.inputValue(),"");
-    await btn("Rehacer texto").click();assert.equal(await input.inputValue(),"Fenomenología 🙂 <script>");
+    await btn("Deshacer cambio").click();assert.equal(await input.inputValue(),"");
+    await btn("Rehacer cambio").click();assert.equal(await input.inputValue(),"Fenomenología 🙂 <script>");
     await input.dispatchEvent("compositionstart");
     await input.fill("Ética y razón");
     await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Mi mesa",exact:true}).click();
@@ -200,6 +200,13 @@ try {
     await btn("Acciones del bloque 1").click();await btn("Duplicar bloque 1").click();
     await btn("Acciones del bloque 1").click();await btn("Bajar bloque 1").click();
     assert.equal(await page.getByRole("textbox",{name:"Párrafo 2",exact:true}).locator("..").getAttribute("data-block-id"),id);
+    await btn("Deshacer cambio").click();assert.equal(await input.locator("..").getAttribute("data-block-id"),id);
+    await btn("Deshacer cambio").click();assert.equal(await page.getByRole("textbox",{name:/Párrafo [12]/}).count(),1);
+    await btn("Rehacer cambio").click();await btn("Rehacer cambio").click();
+    assert.equal(await page.getByRole("textbox",{name:"Párrafo 2",exact:true}).locator("..").getAttribute("data-block-id"),id);
+    const second=page.getByRole("textbox",{name:"Párrafo 2",exact:true});
+    await second.fill("Otra idea");await second.press("Control+z");assert.equal(await second.inputValue(),"Ética y razón");
+    await second.press("Control+Shift+z");assert.equal(await second.inputValue(),"Otra idea");
     await noOverflow();
   });
   await runCase("No runtime exceptions or external requests",async()=>{
