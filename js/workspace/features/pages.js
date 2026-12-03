@@ -4,6 +4,7 @@ import { createButton } from "../../shared/ui/button.js";
 import { createField } from "../../shared/ui/field.js";
 import { createPanel } from "../../shared/ui/panel.js";
 import { createPageTreeView } from "../../shared/ui/page-tree.js";
+import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/page-templates.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
 export function createPagesView({model,state,allocateId},doc=globalThis.document){
@@ -20,20 +21,37 @@ export function createPagesView({model,state,allocateId},doc=globalThis.document
     try{fn();feedback.textContent=message;render(true);}
     catch(error){feedback.textContent=error.message||"No se pudo completar la operación.";}
   }
-  function select(id){state.selectedId=id;for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
+  function select(id){if(!model.visible(id))return;state.selectedId=id;state.recents.visit(id);for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
   function render(focus=false){
     renderLife.reset();body.replaceChildren();
     if(state.selectedId&&!model.visible(state.selectedId))state.selectedId=null;
     const selected=state.selectedId?model.get(state.selectedId):null;
+    if(selected)state.recents.visit(selected.id);
     const heading=E("h2",{text:selected?selected.title:"Páginas",attrs:{tabindex:-1}});
-    const tree=own(createPageTreeView({roots:model.children(),children:id=>model.children(id),selectedId:state.selectedId,onSelect:select,expanded:state.expanded},doc));
+    const tree=own(createPageTreeView({roots:model.children(),children:id=>model.children(id),selectedId:state.selectedId,onSelect:select,expanded:state.expanded,iconFor:p=>pageIcon(p.icon).glyph},doc));
     const navigation=own(createPanel({title:"Organización",content:tree.element},doc));
     const newTitle=own(createField({id:"if-ws-new-page-title",label:"Título de la nueva página"},doc));
+    function choice(label,options,value){
+      const select=E("select",{className:"if-ui-input",attrs:{"aria-label":label},children:options.map(o=>E("option",{text:o.label,attrs:{value:o.id}}))});
+      select.value=value;
+      return {select,element:E("label",{className:"if-ws-page-setting",children:[label,select]})};
+    }
+    const template=choice("Plantilla opcional",PAGE_TEMPLATES,"free");
+    const templateHint=E("p",{className:"if-ws-kicker",text:pageTemplate("free").description});
+    renderLife.listen(template.select,"change",()=>{templateHint.textContent=pageTemplate(template.select.value).description;});
+    function shortcuts(label,items){
+      if(!items.length)return;
+      const section=E("section",{className:"if-ws-page-shortcuts",children:[E("h3",{text:label})]});
+      for(const p of items)section.appendChild(button(p.title,()=>select(p.id),"ghost"));
+      navigation.body.appendChild(section);
+    }
+    shortcuts("Favoritos",model.favorites());
+    shortcuts("Recientes",state.recents.list(model));
     const newActions=E("div",{className:"if-ws-page-actions",children:[
-      button("Nueva página",()=>operation(()=>{const p=model.create({id:allocateId(),title:newTitle.input.value});state.selectedId=p.id;},"Página creada en memoria."),"primary")
+      button("Nueva página",()=>operation(()=>{const p=model.create({id:allocateId(),title:newTitle.input.value,templateId:template.select.value});state.selectedId=p.id;},"Página creada en memoria."),"primary")
     ]});
-    if(selected)newActions.appendChild(button("Nueva subpágina",()=>operation(()=>{const p=model.create({id:allocateId(),title:newTitle.input.value,parentPageId:selected.id});state.expanded.add(selected.id);state.selectedId=p.id;},"Subpágina creada en memoria.")));
-    navigation.body.append(newTitle.element,newActions);
+    if(selected)newActions.appendChild(button("Nueva subpágina",()=>operation(()=>{const p=model.create({id:allocateId(),title:newTitle.input.value,templateId:template.select.value,parentPageId:selected.id});state.expanded.add(selected.id);state.selectedId=p.id;},"Subpágina creada en memoria.")));
+    navigation.body.append(newTitle.element,template.element,templateHint,newActions);
     const detail=E("article",{className:"if-ws-page-detail",children:[heading]});
     if(selected){
       const crumbs=E("nav",{className:"if-ws-page-crumbs",attrs:{"aria-label":"Jerarquía de página"}});
@@ -41,6 +59,13 @@ export function createPagesView({model,state,allocateId},doc=globalThis.document
       detail.appendChild(crumbs);
       const title=own(createField({id:"if-ws-rename-page-title",label:"Nombre de la página",value:selected.title},doc));
       detail.append(title.element,button("Renombrar",()=>operation(()=>model.rename(selected.id,title.input.value),"Nombre actualizado.")));
+      const icon=choice("Icono de página",PAGE_ICONS,selected.icon);
+      detail.append(icon.element,button("Cambiar icono",()=>operation(()=>model.customize(selected.id,{icon:icon.select.value}),"Icono actualizado.")),
+        button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
+      if(selected.outline.length){
+        const outline=E("section",{className:"if-ws-page-outline",children:[E("h3",{text:"Esquema inicial · "+pageTemplate(selected.templateId).label}),E("p",{text:"Estructura sugerida, no obligatoria. La edición de bloques aún no está disponible."})]});
+        const list=E("ol",{children:selected.outline.map(s=>E("li",{text:s}))});outline.appendChild(list);detail.appendChild(outline);
+      }
       const destination=E("select",{className:"if-ui-input",attrs:{"aria-label":"Mover a"}});
       destination.appendChild(E("option",{text:"Raíz",attrs:{value:""}}));
       for(const p of model.snapshot().filter(p=>model.visible(p.id)&&!model.pathTo(p.id).some(a=>a.id===selected.id))){

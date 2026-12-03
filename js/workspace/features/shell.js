@@ -8,6 +8,7 @@ import { createPresentationHost } from "../../shared/ui/presentation-host.js";
 import { createShellNavigation } from "../navigation/shell-navigation.js";
 import { createPageTree } from "../domain/page-tree.js";
 import { createPagesView } from "./pages.js";
+import { createPageRecents } from "../application/page-recents.js";
 
 const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",pages:"Páginas",document:"Documento de ejemplo"});
 const themes=Object.freeze([["default","Predeterminado"],["territory","Territorio"],["marginalia","Marginalia"],["observatory","Observatorio"]]);
@@ -26,7 +27,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
   const pageModels=new Map();
   let pageSequence=0, pageScope="personal";
   function pageContext(key){
-    if(!pageModels.has(key))pageModels.set(key,{model:createPageTree(),state:{selectedId:null,expanded:new Set()}});
+    if(!pageModels.has(key))pageModels.set(key,{model:createPageTree(),state:{selectedId:null,expanded:new Set(),recents:createPageRecents()}});
     return pageModels.get(key);
   }
   const pageLife=createScopeLifecycle();
@@ -121,10 +122,14 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
         ["Escribir","Explore la vista de un documento de ejemplo.","document","Ver documento"]
       ]) cards.appendChild(card(name,"",text(desc),action(cta,()=>go(target))));
       append(cards,card("Continuar investigación",project.title,text(project.description),action("Continuar trabajando",()=>go("document"),"primary")));
+      const favorites=E("div",{className:"if-ws-intentions"});
+      for(const [key,ctx] of pageModels)for(const page of ctx.model.favorites())favorites.appendChild(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página favorita"),action("Abrir favorita "+page.title,()=>{pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
+      if(favorites.childElementCount)append(E("h2",{text:"Favoritos"}),favorites);
     }else if(route==="projects"){
       for(const p of fixture.projects)append(card(p.title,"Proyecto ficticio",text(p.description),action("Abrir "+p.title,()=>go("document",p.id))));
     }else if(route==="recent"){
       append(card("Última lectura",project.title,text(project.description),action("Continuar trabajando",()=>go("document"))));
+      for(const [key,ctx] of pageModels)for(const page of ctx.state.recents.list(ctx.model))append(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página reciente · sesión local"),action("Abrir página "+page.title,()=>{pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
     }else if(route==="pages"){
       const scopeSelect=E("select",{className:"if-ui-input",attrs:{"aria-label":"Ámbito de páginas"},children:[
         E("option",{text:"Personal",attrs:{value:"personal"}}),

@@ -12,6 +12,8 @@ const routes = new Map([
   ["/js/workspace/features/shell.js","js/workspace/features/shell.js"],
   ["/js/workspace/features/pages.js","js/workspace/features/pages.js"],
   ["/js/workspace/domain/page-tree.js","js/workspace/domain/page-tree.js"],
+  ["/js/workspace/domain/page-templates.js","js/workspace/domain/page-templates.js"],
+  ["/js/workspace/application/page-recents.js","js/workspace/application/page-recents.js"],
   ["/js/shared/ui/page-tree.js","js/shared/ui/page-tree.js"],
   ["/js/workspace/navigation/shell-navigation.js","js/workspace/navigation/shell-navigation.js"],
   ["/css/workspace/shell.css","css/workspace/shell.css"],

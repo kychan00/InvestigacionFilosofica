@@ -3,7 +3,7 @@ import { createScopeLifecycle } from "../lifecycle/scope.js";
 import { createButton } from "./button.js";
 
 // Nested semantic lists with explicit buttons; no custom ARIA tree keyboard model.
-export function createPageTreeView({roots,children,selectedId=null,onSelect,expanded=new Set()},doc=globalThis.document){
+export function createPageTreeView({roots,children,selectedId=null,onSelect,expanded=new Set(),iconFor=()=>null},doc=globalThis.document){
   if(typeof children!=="function"||typeof onSelect!=="function")throw new TypeError("Tree callbacks required");
   const scope=createScopeLifecycle(), seen=new Set();
   function branch(items,depth){
@@ -13,7 +13,7 @@ export function createPageTreeView({roots,children,selectedId=null,onSelect,expa
       if(seen.has(p.id))continue;seen.add(p.id);
       const li=el("li",{},doc),row=el("div",{className:"if-ui-tree-row"},doc);
       const descendants=children(p.id);
-      const open=createButton({label:p.title,onPress:()=>onSelect(p.id),variant:"ghost"},doc);
+      const open=createButton({label:p.title,icon:iconFor(p),onPress:()=>onSelect(p.id),variant:"ghost"},doc);
       scope.addCleanup(()=>open.destroy());
       if(selectedId===p.id)open.element.setAttribute("aria-current","page");
       if(descendants.length){

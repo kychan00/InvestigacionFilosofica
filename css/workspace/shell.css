@@ -46,3 +46,7 @@
 .if-ws-shell .if-ws-page-feedback {color:var(--if-ui-muted);}
 .if-ws-shell .if-ws-page-trash {border-block-start:1px solid var(--if-ui-border);padding-block-start:.75rem;}
 @media(min-width:1200px){.if-ws-shell .if-ws-page-body {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);}}
+
+.if-ws-shell :is(.if-ws-page-shortcuts,.if-ws-page-outline){display:grid;gap:.4rem;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;border-block-start:1px solid var(--if-ui-border);padding-block-start:.65rem;}
+.if-ws-shell .if-ws-page-shortcuts .if-ui-button{justify-content:flex-start;}
+.if-ws-shell :is(.if-ws-page-shortcuts,.if-ws-page-outline) h3{font-family:var(--if-ui-heading-font);margin:.2rem 0;}

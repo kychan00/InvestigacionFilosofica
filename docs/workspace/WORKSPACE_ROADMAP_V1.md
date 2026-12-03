@@ -62,3 +62,7 @@ Base 01A validada automáticamente en e57958e (ver WORKSPACE_VALIDATION_01A_V1.m
 
 ## Fase 02A — páginas locales
 Modelo de metadatos y jerarquías por ámbito, árbol reutilizable, operaciones locales y papelera implementados inicialmente. Ver WORKSPACE_PAGE_TREE_V1.md. Pruebas añadidas y diferidas según instrucción del mantenedor. Sin editor, datos reales ni persistencia.
+
+
+## Fase 02B
+Catálogo de plantillas, iconos, favoritos, recientes y accesos desde inicio implementados en memoria. La fase 02 tiene implementación local inicial; validación pendiente por pausa. Siguiente fase: 03A modelo canónico de bloques y spike de editor; no activar persistencia.

@@ -1,4 +1,5 @@
 // Pure local page metadata model. No storage, identity/auth or editor payload.
+import { pageTemplate, pageIcon, templateOutline } from "./page-templates.js";
 export const MAX_PAGE_DEPTH = 8;
 const GAP = 1024;
 const MAX_LOCAL_PAGES = 500;
@@ -16,7 +17,13 @@ function validate(records){
     if(!validId(p.id)||map.has(p.id)||!(p.parentPageId===null||validId(p.parentPageId))||
        !Number.isSafeInteger(p.rank)||p.rank<1||!["active","trashed"].includes(p.status)||
        !Number.isSafeInteger(p.revision)||p.revision<1)throw new TypeError("Página inválida.");
-    map.set(p.id,Object.freeze({id:p.id,title:titleOf(p.title),parentPageId:p.parentPageId,rank:p.rank,status:p.status,revision:p.revision}));
+    const templateId=pageTemplate(p.templateId===undefined?"free":p.templateId).id;
+    const icon=pageIcon(p.icon===undefined?"page":p.icon).id;
+    const favorite=p.favorite===undefined?false:p.favorite;
+    if(typeof favorite!=="boolean")throw new TypeError("Favorito inválido.");
+    const outline=p.outline===undefined?templateOutline(templateId):p.outline;
+    if(!Array.isArray(outline)||outline.length>32||outline.some(s=>typeof s!=="string"||!s.trim()||s.length>240))throw new TypeError("Esquema de página inválido.");
+    map.set(p.id,Object.freeze({id:p.id,title:titleOf(p.title),parentPageId:p.parentPageId,rank:p.rank,status:p.status,revision:p.revision,templateId,kind:templateId==="free"?"free":"template",icon,favorite,outline:Object.freeze([...outline])}));
   }
   for(const p of map.values()){
     let cursor=p,depth=0;const seen=new Set();
@@ -66,11 +73,11 @@ export function createPageTree(initial=[]){
     const p=next.get(id);
     next.set(id,{...p,parentPageId:parent,rank});
   }
-  function create({id,title,parentPageId=null,beforeId=null}){
+  function create({id,title,parentPageId=null,beforeId=null,templateId="free",icon="page"}){
     if(!validId(id)||pages.has(id))throw new Error("Identificador inválido o duplicado.");
     requireParent(parentPageId);
     const next=new Map(pages);
-    next.set(id,{id,title:titleOf(title),parentPageId,rank:1,status:"active",revision:1});
+    next.set(id,{id,title:titleOf(title),parentPageId,rank:1,status:"active",revision:1,templateId,icon,favorite:false,outline:templateOutline(templateId)});
     place(next,id,parentPageId,beforeId);commit(next,true);return get(id);
   }
   function rename(id,title){
@@ -78,6 +85,14 @@ export function createPageTree(initial=[]){
     if(p.title===name)return p;
     const next=new Map(pages);patch(next,id,{title:name});commit(next,false);return get(id);
   }
+  function customize(id,{icon,favorite}={}){
+    const p=requireActive(id),changes={};
+    if(icon!==undefined)changes.icon=pageIcon(icon).id;
+    if(favorite!==undefined){if(typeof favorite!=="boolean")throw new TypeError("Favorito inválido.");changes.favorite=favorite;}
+    if(Object.entries(changes).every(([k,v])=>p[k]===v))return p;
+    const next=new Map(pages);patch(next,id,changes);commit(next,false);return get(id);
+  }
+  function favorites(){return [...pages.values()].filter(p=>p.favorite&&visible(p.id)).sort(order);}
   function move(id,parentPageId=null,beforeId=null){
     const p=requireActive(id);requireParent(parentPageId);
     if(parentPageId===id||beforeId===id)throw new Error("Posición inválida.");
@@ -91,7 +106,7 @@ export function createPageTree(initial=[]){
     const p=requireActive(id);
     // Metadata only; block cloning is a separate future contract.
     const suffix=" (copia)";
-    return create({id:newId,title:p.title.slice(0,240-suffix.length)+suffix,parentPageId:p.parentPageId});
+    return create({id:newId,title:p.title.slice(0,240-suffix.length)+suffix,parentPageId:p.parentPageId,icon:p.icon});
   }
   function trash(id){
     requireActive(id);const next=new Map(pages);patch(next,id,{status:"trashed"});commit(next,true);return get(id);
@@ -104,7 +119,7 @@ export function createPageTree(initial=[]){
   function trashRoots(){
     return [...pages.values()].filter(p=>p.status==="trashed"&&pathTo(p.id).slice(0,-1).every(a=>a.status==="active")).sort(order);
   }
-  return Object.freeze({get,visible,pathTo,children,create,rename,move,duplicate,trash,restore,trashRoots,
+  return Object.freeze({get,visible,pathTo,children,create,rename,customize,favorites,move,duplicate,trash,restore,trashRoots,
     snapshot:()=>Object.freeze([...pages.values()].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)),
     get structureRevision(){return structureRevision;}});
 }
