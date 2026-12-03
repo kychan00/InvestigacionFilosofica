@@ -1,0 +1,15 @@
+# Gobernanza de ingeniería
+
+## Autoridad y proceso
+Mantenedor: propietario del repositorio; aprueba alcance, ADR y liberación. Implementador: propone cambios, registra evidencia y riesgos, no se autoaprueba. Revisión técnica/seguridad: independiente cuando sea posible; si no hay revisor disponible, registrar excepción y revisión manual del mantenedor. Investigador: dueño de sus datos, decisiones metodológicas y aceptación de sugerencias.
+
+Un PR maestro draft para la iniciativa, commits por fase y sin cambios ajenos; reconciliar main sin force-push ni pisar otras ramas. Si el tamaño impide revisión, ADR de división en PRs dependientes con rama de integración. No merge ni deploy por defecto. Registrar alcance, base/head SHA, archivos, contratos, tests, limitaciones y rollback de cada fase. Riesgos críticos de privacidad/pérdida bloquean incluso ante petición de acelerar. No reportar checks como verdes sin resultado.
+
+## ADR y control de cambios
+Toda nueva dependencia, cambio de almacenamiento, regla de seguridad, formato de exportación o decisión epistemológica requiere ADR con contexto, opciones, decisión, consecuencias, estado y evidencia. Contratos versionados con compatibilidad explícita; cambios destructivos requieren plan de recuperación y aprobación separada. Se mantiene la documentación en Git, no solo chats. Las reglas antiguas aceptadas del research-vault no se revocan por una propuesta.
+
+## Definition of ready / done
+Ready: alcance delimitado, dependencias conocidas, fixtures, riesgos, criterios y rollback. Done: pruebas relevantes y revisión, documentación actualizada, no regressions observadas, evidencia reproducible. La Fase 00 solo verifica documentación y diff; no es autorización para activar escrituras ni publicar. Fases de implementación: validar pruebas específicas al cerrar el módulo y suite integral antes de merge; no disparar manualmente suites costosas en cada commit intermedio. CI automática puede ejecutarse sin intervención.
+
+## Seguridad operacional
+Nunca secretos, cuentas reales, notas o tesis en Git, logs, fixtures, screenshots públicos o analytics. Licencias de código/dependencias y derechos del contenido se auditan separadamente. Feature flags no son autorización. No permisos compartidos ni publicación en V1. Costos con presupuesto y alertas antes de abrir funcionalidades que multipliquen lecturas/escrituras.

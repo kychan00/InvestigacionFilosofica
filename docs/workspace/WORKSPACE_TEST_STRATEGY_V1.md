@@ -1,0 +1,16 @@
+# Estrategia de validación
+
+No se han corrido suites en Fase 00. Verificar documentación y diff exclusivamente. Los checks automáticos del repositorio pueden iniciarse al abrir PR, no se consideran aprobados sin evidencia.
+
+| Gate | Casos y evidencia requerida |
+|---|---|
+| G0 diseño | Baseline SHA, contratos aprobados, ADR pendientes registrados, alcance sin código, riesgos y owners |
+| G1 shell | Auth no bloqueante, sesión sin verificar, watchdog/errores, flag apagado, rutas anteriores |
+| G2 modelo | Tests unitarios: tipos, límites, IDs, ciclos, orden, refs rotas, versiones, serialización |
+| G3 editor | Clipboard/XSS, IME, teclado, undo, drag alternativo, Safari/iPad, round-trip, tamaño/licencias |
+| G4 persistencia | Firebase Emulator: dos cuentas, no verificado/visitante, lecturas/listas/writes directos; CAS, race, retries, cambios de sesión, deleting y huérfanos |
+| G5 integración | Nota V1 intacta, cita literal y edición, fuente retirada, bibliografía, tableros, temas, Atlas, sin duplicaciones |
+| G6 portabilidad | Backup completo/import a nuevo scope, rechazo corrupto/malicioso, rollback, relaciones y orden |
+| G7 release | Suite npm test, emulador, browser mobile regression, lint/diff, build Pages, checks obligatorios, revisión de seguridad y manual |
+
+Matriz visual: 320, 390, 768, 1024, 1440; cuatro temas × claro/oscuro; teclado, touch, Safari iOS/iPad y Chromium; declarar cobertura real y emulada. Probar fallos de red, límites y cambios de proyecto rápidos. Usar dos cuentas sintéticas y no conectar emulador a prod. Presupuesto de latencia/costo/bundle definido tras baseline, no presentar objetivos como mediciones. Aceptación: cero fallos críticos observados, cero accesos cruzados en casos evaluados, cero pérdida en round-trip, sin regresión en suites existentes. Los resultados son limitados a escenarios ejecutados.

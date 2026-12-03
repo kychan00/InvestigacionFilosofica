@@ -1,0 +1,25 @@
+# Roadmap maestro y criterios de salida
+
+| Fase | Entregable | Gate |
+|---|---|---|
+| 00A | Inventario estático + completar escritores/rutas, baseline, dependencias | Informe reproducible; gaps identificados |
+| 00B | Constitución, arquitectura, gobernanza, ADR, epistemología | Aprobación del mantenedor |
+| 00C | Contratos físicos, seguridad, presupuesto y migración | ADR 013, matriz de reglas, plan emulador/rollback; aprobación |
+| 01 | Shell detrás de flag, solo lectura | G1, no tocar persistencia |
+| 02 | Árbol/páginas y modelo puro | G2, sin escrituras reales hasta 04 |
+| 03 | Spike/editor básico | G3, ADR 004 aprobado |
+| 04 | Repositorio, rules, CAS y recovery | G4 y G-S1, datos sintéticos |
+| 05 | Cuaderno, citas y fuentes | G5, no duplicar datos |
+| 06 | Lecturas y bibliografía | Ediciones, estados y citas preservados |
+| 07 | Protocolo y plantillas | Pregunta existente, libertad metodológica |
+| 08 | Conceptos y problemas | Definiciones y provenance |
+| 09 | Posiciones, argumentos, objeciones | Relaciones tipadas, sin metodología obligatoria |
+| 10 | Atlas y Tabloide | Relación manual/afinidad separadas |
+| 11 | Escritura y export | G6 backup restaurable; formatos académicos progresivos |
+| 12 | Bitácora, tareas y organización | Contexto privado, sin calendario externo obligatorio |
+| 13 | Auditoría, beta opt-in y release | G7, G-S2/G-S3, aprobación explícita |
+
+Dependencias: 00 antes de 01; 01–03 pueden usar mocks sin escribir; 04 antes de cualquier escritura real; 05 antes de integración avanzada; G6 y seguridad antes de beta. Inicial utilizable = 01–05 + backup JSON/MD mínimo y gates de seguridad/portabilidad (adelantar slice de 11). V1 ampliada = resto. No publicar un MVP con backup incompleto ni confundir feature flag con seguridad.
+
+## Estado inicial
+00A preliminar realizada; 00B propuesta versionada en este expediente; 00C borrador lógico, falta decisión de esquema físico y validación de rutas. 01–13 no iniciadas. Prohibido declarar 00 cerrada sin revisión del mantenedor, inventario completo, decisión física y riesgos críticos resueltos por diseño. Sin ejecución de código, migración, tests runtime ni deploy en este expediente.
