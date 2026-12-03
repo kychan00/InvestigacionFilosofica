@@ -53,3 +53,6 @@ GOV-18: una instancia editable por identidad de página activa. Cambiar modo de 
 
 ## Implementación 03A
 Ver [WORKSPACE_BLOCK_MODEL_V1.md](WORKSPACE_BLOCK_MODEL_V1.md). Dominio y proyección de solo lectura local añadidos, sin dependencia de editor; ADR 004 y gate 03 siguen pendientes. Pruebas nuevas diferidas, no certificar continuidad del editor ni persistencia.
+
+## 03B — primer corte provisional
+Ver [WORKSPACE_EDITOR_SPIKE_V1.md](WORKSPACE_EDITOR_SPIKE_V1.md). Adaptador nativo inicial, sin aprobación de ADR ni cierre de G3.

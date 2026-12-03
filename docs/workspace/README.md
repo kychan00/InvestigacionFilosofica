@@ -59,3 +59,6 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Workspace Shell — primera composición
 [Vista previa local y alcance](WORKSPACE_SHELL_V1.md). Base 01A validada automáticamente; nueva navegación y consulta de solo lectura, sin integración real. Gate propio pendiente.
+
+## Fase 03B — escritura local provisional
+[Evaluación y primer adaptador nativo](WORKSPACE_EDITOR_SPIKE_V1.md). ADR 004 pendiente; sin persistencia ni validación nueva.

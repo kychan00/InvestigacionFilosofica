@@ -1,0 +1,112 @@
+import {createElement as el} from "../../shared/dom/elements.js";
+import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";
+import {createButton} from "../../shared/ui/button.js";
+import {createBlockPreview} from "./block-preview.js";
+import {createNativeEditorSession,editableText} from "../application/native-editor-session.js";
+const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
+const names=Object.fromEntries(types);
+export function createNativeBlockEditor({model,allocateId},doc=globalThis.document){
+  const life=createScopeLifecycle(), rowsLife=createScopeLifecycle();
+  life.addCleanup(()=>rowsLife.dispose());
+  const E=(tag,options)=>el(tag,options,doc);
+  const session=createNativeEditorSession(model);
+  const element=E("section",{className:"if-ws-native-editor",attrs:{"aria-label":"Editor local de página"}});
+  if(model.readOnly){element.append(createBlockPreview(model,doc));return {element,canSuspend:()=>true,destroy(){life.dispose();element.remove();}};}
+  const feedback=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
+  const toolbar=E("div",{className:"if-ws-editor-tools"});
+  const body=E("div",{className:"if-ws-editor-body"});
+  const trash=E("div",{className:"if-ws-editor-tools"});
+  const controls=new Map();
+  let composing=null,selected=null;
+  const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
+  const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
+  const insertion=own("Insertar bloque",()=>insert(select.value),life,"primary");
+  const undo=own("Deshacer texto",()=>history("undo"));
+  const redo=own("Rehacer texto",()=>history("redo"));
+  toolbar.append(select,insertion.element,undo.element,redo.element);
+  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · prototipo de texto plano · no se guarda al recargar."}),toolbar,feedback,body,trash);
+  function status(message="Contenido en memoria."){
+    feedback.textContent=message+(session.pending?" · Hay texto pendiente de aplicar.":"");
+    undo.update({disabled:!session.canUndo||!!composing});redo.update({disabled:!session.canRedo||!!composing});
+  }
+  function focus(id,offset){const input=controls.get(id);if(!input)return;input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);}
+  function change(fn,id,offset){
+    if(composing){status("Termine la composición de texto antes de continuar.");return false;}
+    try{const result=session.structural(fn);render();focus(typeof id==="function"?id(result):id,offset);status("Estructura actualizada; historial de texto reiniciado.");return true;}
+    catch(error){status(error.message);return false;}
+  }
+  function insert(type,after=selected){
+    const id=allocateId(),active=model.active(),i=active.findIndex(b=>b.id===after);
+    change(()=>model.insert({id,type,beforeId:i<0?null:active[i+1]?.id??null}),id);
+  }
+  function history(direction){
+    if(composing)return;
+    try{const id=session[direction]();if(id){const input=controls.get(id);if(input)input.value=session.value(id);focus(id);status();}}
+    catch(error){status(error.message);}
+  }
+  function apply(id,input){
+    try{session.stage(id,input.value);if(!composing)session.commit(id);status();}
+    catch(error){status(error.message+" El borrador se conserva.");}
+  }
+  function split(b,input){
+    if(input.selectionStart!==input.selectionEnd){status("Coloque el cursor sin seleccionar texto para dividir.");return;}
+    const offset=input.selectionStart,id=allocateId();
+    change(()=>model.splitParagraph(b.id,id,offset),id,0);
+  }
+  function render(){
+    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();
+    const blocks=model.active();
+    if(!blocks.some(b=>b.id===selected))selected=null;
+    if(!blocks.length)body.append(E("p",{text:"Página libre, sin contenido inicial. Inserte un párrafo para comenzar."}));
+    blocks.forEach((b,i)=>{
+      const label=names[b.type]||"Referencia académica";
+      const row=E("section",{className:"if-ws-editor-block"});row.dataset.blockId=b.id;
+      const title=E("p",{className:"if-ws-kicker",text:label+" · "+(i+1)});
+      row.append(title);
+      const value=editableText(b);
+      let input=null;
+      if(value!==null){
+        input=E("textarea",{className:"if-ui-input if-ws-editor-text if-ws-editor-"+b.type,attrs:{"aria-label":label+" "+(i+1),rows:b.type==="heading"?1:3,placeholder:b.type==="list"?"Un elemento por línea":"Escriba aquí…"}});
+        input.value=session.value(b.id);controls.set(b.id,input);row.append(input);
+        rowsLife.listen(input,"focus",()=>{selected=b.id;});
+        rowsLife.listen(input,"compositionstart",()=>{composing=b.id;status("Componiendo texto…");});
+        rowsLife.listen(input,"compositionend",()=>{composing=null;apply(b.id,input);});
+        rowsLife.listen(input,"input",()=>apply(b.id,input));
+        rowsLife.listen(input,"keydown",event=>{
+          if(composing||event.isComposing||event.keyCode===229)return;
+          if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&b.type==="paragraph"){
+            if(input.selectionStart===input.selectionEnd&&!session.pending){event.preventDefault();split(b,input);}
+          }
+          if(event.key==="/"&&!input.value&&!event.ctrlKey&&!event.metaKey&&!event.altKey){event.preventDefault();selected=b.id;select.focus();}
+        });
+        if(b.type==="todo"){
+          const checked=E("input",{attrs:{type:"checkbox",checked:b.payload.checked,"aria-label":"Completar tarea "+(i+1)}});
+          rowsLife.listen(checked,"change",()=>{if(!change(()=>model.update(b.id,{...model.get(b.id).payload,checked:checked.checked}),b.id))checked.checked=model.get(b.id).payload.checked;});
+          row.append(checked);
+        }
+        if(b.type==="quoteText")row.append(E("small",{text:b.payload.attribution||"Cita informal · sin verificación de fuente"}));
+      }else{
+        const preview=createBlockPreview({readOnly:false,active:()=>[b]},doc);row.append(preview);
+        if(!["divider","pageRef","workRef","noteRef","citationRef"].includes(b.type))row.append(E("small",{text:"Formato conservado sin edición de texto plano."}));
+      }
+      const actions=E("div",{className:"if-ws-editor-tools if-ws-editor-block-actions"});
+      const action=(label,fn,disabled=false)=>{const button=own(label,fn,rowsLife);button.update({disabled});actions.append(button.element);};
+      action("Subir bloque "+(i+1),()=>change(()=>model.move(b.id,blocks[i-1].id),b.id),i===0);
+      action("Bajar bloque "+(i+1),()=>change(()=>model.move(b.id,blocks[i+2]?.id??null),b.id),i===blocks.length-1);
+      action("Duplicar bloque "+(i+1),()=>{const id=allocateId();change(()=>model.duplicate(b.id,id),id);});
+      action("Archivar bloque "+(i+1),()=>change(()=>model.trash(b.id),blocks[i+1]?.id??blocks[i-1]?.id));
+      if(b.type==="paragraph"&&input){
+        action("Dividir párrafo "+(i+1),()=>split(b,input));
+        action("Unir con siguiente "+(i+1),()=>change(()=>model.joinParagraphs(b.id,blocks[i+1].id),b.id),blocks[i+1]?.type!=="paragraph"||editableText(blocks[i+1])===null||blocks[i+1]?.payload.semanticRole!==b.payload.semanticRole);
+      }
+      row.append(actions);body.append(row);
+    });
+    const archived=model.snapshot().filter(b=>b.status==="trashed");
+    if(archived.length)trash.append(E("span",{text:"Bloques archivados:"}));
+    for(const b of archived){const button=own("Restaurar "+(names[b.type]||"referencia")+" · "+b.id,()=>change(()=>model.restore(b.id),b.id),rowsLife);trash.append(button.element);}
+    status();
+  }
+  render();
+  return {element,canSuspend(){if(!composing)return true;status("Termine la composición de texto antes de cambiar de página.");return false;},
+    destroy(){if(life.disposed)return;try{if(composing&&controls.has(composing))session.stage(composing,controls.get(composing).value);life.dispose();}finally{element.remove();}}};
+}

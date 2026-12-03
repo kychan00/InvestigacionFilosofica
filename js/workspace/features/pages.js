@@ -5,10 +5,10 @@ import { createField } from "../../shared/ui/field.js";
 import { createPanel } from "../../shared/ui/panel.js";
 import { createPageTreeView } from "../../shared/ui/page-tree.js";
 import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/page-templates.js";
-import { createBlockPreview } from "../components/block-preview.js";
+import { createNativeBlockEditor } from "../components/native-block-editor.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
-export function createPagesView({model,state,documents,allocateId},doc=globalThis.document){
+export function createPagesView({model,state,documents,allocateId,allocateBlockId},doc=globalThis.document){
   const life=createScopeLifecycle(), renderLife=createScopeLifecycle();
   life.addCleanup(()=>renderLife.dispose());
   const E=(tag,props)=>el(tag,props,doc);
@@ -16,15 +16,18 @@ export function createPagesView({model,state,documents,allocateId},doc=globalThi
   const feedback=E("p",{className:"if-ws-page-feedback",attrs:{role:"status","aria-live":"polite"}});
   const body=E("div",{className:"if-ws-page-body"});
   element.append(E("p",{text:"Páginas de prueba · los cambios se pierden al recargar."}),feedback,body);
+  let editor=null;
+  const canSuspend=()=>!editor||editor.canSuspend();
   const own=c=>{renderLife.addCleanup(()=>c.destroy());return c;};
   const button=(label,fn,variant="secondary")=>own(createButton({label,onPress:fn,variant},doc)).element;
   function operation(fn,message){
+    if(!canSuspend())return;
     try{fn();feedback.textContent=message;render(true);}
     catch(error){feedback.textContent=error.message||"No se pudo completar la operación.";}
   }
-  function select(id){if(!model.visible(id))return;state.selectedId=id;state.recents.visit(id);for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
+  function select(id){if(!canSuspend()||!model.visible(id))return;state.selectedId=id;state.recents.visit(id);for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
   function render(focus=false){
-    renderLife.reset();body.replaceChildren();
+    renderLife.reset();editor=null;body.replaceChildren();
     if(state.selectedId&&!model.visible(state.selectedId))state.selectedId=null;
     const selected=state.selectedId?model.get(state.selectedId):null;
     if(selected)state.recents.visit(selected.id);
@@ -63,7 +66,8 @@ export function createPagesView({model,state,documents,allocateId},doc=globalThi
       const icon=choice("Icono de página",PAGE_ICONS,selected.icon);
       detail.append(icon.element,button("Cambiar icono",()=>operation(()=>model.customize(selected.id,{icon:icon.select.value}),"Icono actualizado.")),
         button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
-      detail.appendChild(createBlockPreview(documents.open(selected),doc));
+      editor=own(createNativeBlockEditor({model:documents.open(selected),allocateId:allocateBlockId},doc));
+      detail.appendChild(editor.element);
       const destination=E("select",{className:"if-ui-input",attrs:{"aria-label":"Mover a"}});
       destination.appendChild(E("option",{text:"Raíz",attrs:{value:""}}));
       for(const p of model.snapshot().filter(p=>model.visible(p.id)&&!model.pathTo(p.id).some(a=>a.id===selected.id))){
@@ -81,7 +85,7 @@ export function createPagesView({model,state,documents,allocateId},doc=globalThi
         up,down,button("Duplicar página vacía",()=>operation(()=>{state.selectedId=model.duplicate(selected.id,allocateId()).id;},"Copia de estructura creada.")),
         button("Enviar a papelera",()=>operation(()=>{model.trash(selected.id);state.selectedId=null;},"Página archivada con sus subpáginas."),"danger")
       ]}));
-      detail.appendChild(E("p",{text:"Modelo de bloques local · vista de solo lectura. Escritura interactiva pendiente."}));
+      detail.appendChild(E("p",{text:"Modelo de bloques local · editor provisional. Sin persistencia remota."}));
     }else detail.appendChild(E("p",{text:"Seleccione una página o cree una nueva."}));
     const trash=E("section",{className:"if-ws-page-trash",children:[E("h3",{text:"Papelera"})]});
     const archived=model.trashRoots();
@@ -92,5 +96,5 @@ export function createPagesView({model,state,documents,allocateId},doc=globalThi
     if(focus)heading.focus({preventScroll:true});
   }
   render();
-  return {element,destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  return {element,canSuspend,destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

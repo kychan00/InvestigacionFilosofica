@@ -168,6 +168,34 @@ try {
       await noOverflow();await lock(false);
     });
   }
+  await runCase("Native editor text, identity, IME and theme continuity",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Páginas",exact:true}).click();
+    await page.getByLabel("Título de la nueva página").fill("Página sintética");
+    await btn("Nueva página").click();
+    await btn("Insertar bloque").click();
+    const input=page.getByRole("textbox",{name:"Párrafo 1",exact:true});
+    const id=await input.locator("..").getAttribute("data-block-id");
+    await input.fill("Fenomenología 🙂 <script>");
+    await btn("Deshacer texto").click();assert.equal(await input.inputValue(),"");
+    await btn("Rehacer texto").click();assert.equal(await input.inputValue(),"Fenomenología 🙂 <script>");
+    await input.dispatchEvent("compositionstart");
+    await input.fill("Ética y razón");
+    await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Mi mesa",exact:true}).click();
+    assert.equal(await input.count(),1);
+    await input.dispatchEvent("compositionend");
+    await page.getByLabel("Apariencia",{exact:true}).selectOption("territory");
+    await page.setViewportSize({width:390,height:800});await noOverflow();
+    assert.equal(await input.inputValue(),"Ética y razón");
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Mi mesa",exact:true}).click();
+    await page.getByRole("navigation",{name:"Mesa de trabajo"}).getByRole("button",{name:"Páginas",exact:true}).click();
+    assert.equal(await input.inputValue(),"Ética y razón");
+    assert.equal(await input.locator("..").getAttribute("data-block-id"),id);
+    await btn("Duplicar bloque 1").click();await btn("Bajar bloque 1").click();
+    assert.equal(await page.getByRole("textbox",{name:"Párrafo 2",exact:true}).locator("..").getAttribute("data-block-id"),id);
+    await noOverflow();
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

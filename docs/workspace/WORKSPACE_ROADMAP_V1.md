@@ -69,3 +69,6 @@ Catálogo de plantillas, iconos, favoritos, recientes y accesos desde inicio imp
 
 ## Fase 03A — modelo de bloques
 Registro de diez tipos, validación JSON y referencias, operaciones locales, inicialización única de plantillas y preview en páginas. Ver WORKSPACE_BLOCK_MODEL_V1.md. Once pruebas nuevas diferidas. Siguiente 03B prototipo de escritura y evaluación de adaptador; no se aprueba todavía ADR 004.
+
+## 03B — primer corte
+Adaptador nativo provisional y evaluación documental; escritura local, historial de texto y pruebas diferidas. Spike enriquecido, continuidad y G3 pendientes. Ver WORKSPACE_EDITOR_SPIKE_V1.md.

@@ -35,6 +35,8 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
     return pageModels.get(key);
   }
   const pageLife=createScopeLifecycle();
+  let activePages=null;
+  const canSuspend=()=>!activePages||activePages.canSuspend();
   life.addCleanup(()=>pageLife.dispose());
   const own=(instance,scope=life)=>{scope.addCleanup(()=>instance.destroy());return instance;};
   const E=(tag,options)=>el(tag,options,doc);
@@ -85,11 +87,11 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
     return !host.state||host.requestClose("navigation");
   }
   function go(route,projectId=navigation.state.projectId){
-    if(!closeConsultation()||!navigation.navigate(route,projectId))return false;
+    if(!canSuspend()||!closeConsultation()||!navigation.navigate(route,projectId))return false;
     setMenu(false);render(true);return true;
   }
   function goBack(){
-    if(!closeConsultation()||!navigation.back())return false;
+    if(!canSuspend()||!closeConsultation()||!navigation.back())return false;
     setMenu(false);render(true);return true;
   }
   function card(title,subtitle,body,actions){
@@ -109,7 +111,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
     return card(item.title,item.subtitle,text(item.summary),b.element);
   }
   function render(focus=false){
-    pageLife.reset();view.replaceChildren();
+    pageLife.reset();activePages=null;view.replaceChildren();
     const {route,projectId}=navigation.state;
     const project=fixture.projects.find(p=>p.id===projectId);
     title.textContent=labels[route];breadcrumb.textContent="Mesa de trabajo"+(route==="home"?"":" / "+labels[route])+(project&&route!=="home"?" / "+project.title:"");
@@ -123,7 +125,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
       for(const [name,desc,target,cta] of [
         ["Organizar","Reúna sus proyectos y materiales.","projects","Ver proyectos"],
         ["Consultar","Acceda a sus fuentes y notas.","library","Ver biblioteca"],
-        ["Escribir","Explore la vista de un documento de ejemplo.","document","Ver documento"]
+        ["Escribir","Cree una página y comience a escribir.","pages","Escribir una página"]
       ]) cards.appendChild(card(name,"",text(desc),action(cta,()=>go(target))));
       append(cards,card("Continuar investigación",project.title,text(project.description),action("Continuar trabajando",()=>go("document"),"primary")));
       const favorites=E("div",{className:"if-ws-intentions"});
@@ -140,9 +142,10 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
         ...fixture.projects.map(p=>E("option",{text:p.title,attrs:{value:"project:"+p.id}}))
       ]});
       scopeSelect.value=pageScope;
-      pageLife.listen(scopeSelect,"change",()=>{pageScope=scopeSelect.value;render(true);});
+      pageLife.listen(scopeSelect,"change",()=>{if(!canSuspend()){scopeSelect.value=pageScope;return;}pageScope=scopeSelect.value;render(true);});
       const ctx=pageContext(pageScope);
-      append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),own(createPagesView({...ctx,allocateId:()=>"local-page-"+(++pageSequence)},doc),pageLife).element);
+      activePages=own(createPagesView({...ctx,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
+      append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),activePages.element);
     }else if(route==="document"){
       append(E("article",{className:"if-ws-reading",children:[E("h2",{text:project.documentTitle}),text(project.documentText),E("p",{className:"if-ws-kicker",text:"Documento de ejemplo · edición no disponible todavía"})]}));
       const source=fixture.sources.find(s=>s.projectId===projectId);
