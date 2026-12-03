@@ -53,3 +53,6 @@ PresentationHost, OpenModeMenu y política responsive, controlador de solicitude
 
 ## Laboratorio de componentes 01A.5
 [Investigation UI Lab](WORKSPACE_UI_LAB_V1.md): ejecución local, matriz de revisión y prueba sintética. Sin página pública ni conexión a servicios privados; gates pendientes.
+
+## Validación 01A — corte c6ba621
+Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.

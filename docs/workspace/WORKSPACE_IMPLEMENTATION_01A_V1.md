@@ -48,3 +48,6 @@ Host de cuatro modos, selector nativo, política responsive y controlador de sol
 
 ## Avance 01A.5
 Galería local y prueba de servidor incorporadas; no HTML estático publicado. Las cinco entregas tienen código inicial. Cierre de 01A condicionado a ejecución de pruebas específicas y navegador, corrección de fallos y revisión de gates. Ver [UI Lab](WORKSPACE_UI_LAB_V1.md).
+
+## Validación 01A — corte c6ba621
+Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.

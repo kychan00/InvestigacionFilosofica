@@ -1,0 +1,154 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createRequire } from "node:module";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createLabServer } from "./server.mjs";
+
+const require = createRequire(process.env.WORKSPACE_PLAYWRIGHT_ROOT
+  ? path.resolve(process.env.WORKSPACE_PLAYWRIGHT_ROOT, "package.json") : import.meta.url);
+const { chromium, webkit } = require("playwright");
+const engines = { chromium, webkit };
+const requested = process.env.WORKSPACE_BROWSER || "chromium";
+if (!Object.hasOwn(engines, requested)) throw new Error("Unsupported browser");
+const evidenceDir = process.env.WORKSPACE_EVIDENCE_DIR || "artifacts/workspace-ui-lab";
+const themes = ["default", "territory", "marginalia", "observatory"];
+const widths = [320, 390, 768, 1024, 1440];
+const evidence = { engine: requested, cases: [], failures: [] };
+const server = createLabServer();
+let browser, context, page;
+server.listen(0, "127.0.0.1");
+await once(server, "listening");
+const base = "http://127.0.0.1:" + server.address().port;
+const modeMenu = () => page.locator(".if-ui-presentation-view select");
+const note = () => page.getByRole("textbox", {name:"Nota sintética editable"});
+const draft = () => page.getByRole("textbox", {name:"Borrador sintético"});
+const btn = name => page.getByRole("button",{name,exact:true});
+const indicator = () => page.locator("#lab-controls > p");
+const mode = async (wanted, effective=wanted) => {
+  await page.waitForFunction(({wanted,effective}) =>
+    document.querySelector("#lab-controls > p")?.textContent ===
+      "Solicitado: "+wanted+" · efectivo: "+effective, {wanted,effective});
+};
+const noOverflow = async () => {
+  const dims=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth}));
+  assert.ok(dims.scroll <= dims.viewport+1, JSON.stringify(dims));
+};
+const lock = async expected => {
+  const locked=await page.evaluate(()=>document.documentElement.style.getPropertyValue("overflow")==="hidden");
+  assert.equal(locked, expected,"Scroll lock mismatch");
+};
+const close = async () => {
+  await btn("Cerrar consulta").or(btn("Volver al trabajo")).click();
+  await page.waitForFunction(()=>document.querySelector("#lab-controls > p")?.textContent==="Sin consulta activa");
+  await lock(false);
+};
+const width = async () => page.locator(".if-ui-presentation-host").evaluate(n=>n.getBoundingClientRect().width);
+async function runCase(name, fn) {
+  try { await fn(); evidence.cases.push({name,result:"pass"}); }
+  catch (error) {
+    evidence.failures.push({name,message:String(error?.message||error)});
+    await mkdir(evidenceDir,{recursive:true});
+    if(page) await page.screenshot({path:path.join(evidenceDir,requested+"-failure.png"),fullPage:true}).catch(()=>{});
+    throw error;
+  }
+}
+
+try {
+  browser=await engines[requested].launch({headless:true});
+  evidence.version=browser.version();
+  context=await browser.newContext({viewport:{width:1440,height:900},reducedMotion:"reduce"});
+  page=await context.newPage();
+  page.setDefaultTimeout(8000);
+  const errors=[], outbound=[];
+  page.on("pageerror",error=>errors.push(String(error.message)));
+  await page.route("**/*",route=>{
+    if(!route.request().url().startsWith(base+"/")){
+      outbound.push(route.request().url()); return route.abort();
+    }
+    return route.continue();
+  });
+  await page.goto(base+"/");
+  await page.locator("#lab-results").getByText("Laboratorio listo.",{exact:false}).waitFor();
+  for(const theme of themes) for(const light of ["light","dark"]) for(const w of widths) {
+    await runCase(theme+" / "+light+" / "+w,async()=>{
+      await page.setViewportSize({width:w,height:w<600?800:900});
+      await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);
+      await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+      const initial="Texto sintético "+theme+" "+light+" "+w;
+      await draft().fill(initial);
+      await btn("Panel derecho").click();
+      const effective=(await width())>=816?"side":"full";
+      await mode("side",effective);
+      await noOverflow(); await lock(false);
+      await note().fill("Nota modificada "+w);
+      await modeMenu().selectOption("modal"); await mode("modal");
+      await lock(true); await noOverflow();
+      assert.equal(await note().inputValue(),"Nota modificada "+w);
+      await modeMenu().selectOption("inline"); await mode("inline");
+      await lock(false); await noOverflow();
+      assert.equal(await draft().inputValue(),initial);
+      assert.equal(await note().inputValue(),"Nota modificada "+w);
+      await modeMenu().selectOption("full"); await mode("full");
+      await noOverflow();
+      assert.equal(await note().inputValue(),"Nota modificada "+w);
+      await close();
+      assert.equal(await draft().inputValue(),initial);
+    });
+  }
+  await runCase("Resize preserves requested side and restores it",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await btn("Panel derecho").click(); await mode("side");
+    await note().fill("Nota conservada");
+    await page.setViewportSize({width:390,height:800}); await mode("side","full");
+    assert.equal(await note().inputValue(),"Nota conservada");
+    await page.setViewportSize({width:1440,height:900}); await mode("side");
+    assert.equal(await note().inputValue(),"Nota conservada"); await close();
+  });
+  await runCase("Dirty guard and Escape",async()=>{
+    await btn("Modal").click(); await mode("modal");
+    await page.getByRole("checkbox",{name:"Bloquear cambio y cierre (simula edición pendiente)"}).check();
+    await modeMenu().selectOption("full"); await mode("modal");
+    await page.keyboard.press("Escape"); await mode("modal"); await lock(true);
+    await page.getByRole("checkbox",{name:"Bloquear cambio y cierre (simula edición pendiente)"}).uncheck();
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(()=>document.querySelector("#lab-controls > p")?.textContent==="Sin consulta activa");
+    await lock(false);
+    assert.equal(await draft().evaluate(n=>n===document.activeElement),true);
+  });
+  await runCase("Confirmation, focus and scroll restoration",async()=>{
+    await btn("Abrir confirmación").click();
+    const dialog=page.getByRole("dialog",{name:"Confirmar operación ficticia"});
+    await dialog.waitFor(); await lock(true);
+    assert.equal(await dialog.getByRole("button",{name:"Cancelar",exact:true}).evaluate(n=>n===document.activeElement),true);
+    await page.keyboard.press("Escape"); await dialog.waitFor({state:"hidden"});
+    await lock(false);
+    assert.equal(await btn("Abrir confirmación").evaluate(n=>n===document.activeElement),true);
+  });
+  await runCase("Latest async request and isolated failure",async()=>{
+    await btn("Simular error").click();
+    await page.getByText("Fallo simulado: la mesa sigue disponible.",{exact:false}).waitFor();
+    await btn("Consulta tardía").click(); await mode("inline");
+    // Wait for the intentionally delayed loader to resolve, then verify only one view.
+    await page.waitForTimeout(400);
+    assert.equal(await note().count(),1);
+    await close();
+  });
+  await runCase("50 repeated modal cycles",async()=>{
+    await btn("Ejecutar 50 ciclos").click();
+    await page.getByText("Comprobaciones sintéticas:",{exact:false}).waitFor();
+    await lock(false); await noOverflow();
+  });
+  await runCase("No runtime exceptions or external requests",async()=>{
+    assert.deepEqual(errors,[]);
+    assert.deepEqual(outbound,[]);
+  });
+  console.log(JSON.stringify({engine:requested,passed:evidence.cases.length,failed:0}));
+} finally {
+  await context?.close().catch(()=>{});
+  await browser?.close().catch(()=>{});
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+  await mkdir(evidenceDir,{recursive:true});
+  await writeFile(path.join(evidenceDir,requested+".json"),JSON.stringify(evidence,null,2)+"\n");
+}

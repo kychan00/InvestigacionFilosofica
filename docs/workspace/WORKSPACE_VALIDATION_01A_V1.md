@@ -1,0 +1,10 @@
+# Evidencia de validación 01A — corte inicial
+
+Baseline de la evidencia: PR #426, head c6ba621d80b3de863fe26d072173a51d4eafaa75. Se revisó el registro real de GitHub Actions de deterministic-preflight, job 143956060779, run 47019120349; conclusión success. npm test se ejecutó como parte del workflow existente, no se ejecutó manualmente un deploy ni suite local. El registro incluye los 35 casos de workspace con resultado correcto: 10 fundamentos, 6 primitivas, 8 contenedores, 10 presentación, 1 servidor local. En el momento de lectura mobile-ui (run 47019120343, job 143956060255) estaba in_progress; no declarar su conclusión. El entorno local no resolvió github.com; no se clonó ni ejecutó el repositorio en el contenedor.
+
+Enlace a evidencia: https://github.com/kychan00/InvestigacionFilosofica/actions/runs/47019120349/job/143956060779
+
+## Browser gate
+Nuevo workflow independiente workspace-ui-lab.yml, solo lectura, sin secretos, Firebase, cambios en package-lock ni despliegues. Playwright 1.56.1, instalado en prefijo temporal de CI, no dependencia runtime. Dos motores (Chromium y WebKit), 40 combinaciones por motor (4 apariencias × 2 luminosidades × 5 tamaños), más escenarios de cambio de ancho, bloqueo/escape, confirmación/foco, carga tardía/error, 50 ciclos y ausencia de excepciones/peticiones externas. Usa el servidor loopback real. Evidencia JSON y captura de fallo sintética. No equivale a Safari iOS real, teclado virtual, VoiceOver ni auditoría WCAG completa. Los temas se ejercitan con fallback de tokens, todavía no con todo el CSS legacy. No medir fugas de memoria por el smoke.
+
+Estado al incorporar el workflow: nuevo código de pruebas, ejecución aún pendiente; no atribuirle resultado de la suite anterior. Fase 01A no cerrada hasta revisar evidencia, corregir fallos y registrar límites. Fase 00 y aprobación de shell continúan pendientes.

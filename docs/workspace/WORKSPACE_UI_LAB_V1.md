@@ -28,3 +28,6 @@ Incluye los 34 casos previos y un caso de servidor local/allowlist. Prueba de na
 
 ## Estado
 Laboratorio y pruebas añadidos, ejecución pendiente. No cierre formal de 01A ni 00; no aprobación de shell, integración con perfil, persistencia o publicación. En 01 se compondrá shell con los mismos componentes, no se copiará el fixture.
+
+## Validación 01A — corte c6ba621
+Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.

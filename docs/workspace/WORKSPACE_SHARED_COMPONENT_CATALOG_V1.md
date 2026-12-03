@@ -49,3 +49,6 @@ El host recibe slots y contenido DOM confiable y separado del documento, no IDs 
 
 ## Avance 01A.5 — consumidor integrado sintético
 Investigation UI Lab consume CORE-01/02/03/04, UI-01/02/03/04/05/07/11/12, TOK-01/02/03 y APP-01. Galería local generada por servidor Node en loopback, allowlist y CSP. Ver [UI Lab](WORKSPACE_UI_LAB_V1.md). Prueba HTTP añadida y smoke interactivo de 50 ciclos; resultados todavía no verificados. No migración de consumidores legacy.
+
+## Validación 01A — corte c6ba621
+Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.
