@@ -1,0 +1,16 @@
+{
+  "name": "if-workspace-editor-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "measure": "node measure.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.33.1",
+    "@tiptap/pm": "3.33.1",
+    "prosemirror-model": "1.25.12",
+    "prosemirror-state": "1.4.4",
+    "prosemirror-view": "1.42.9",
+    "esbuild": "0.28.2"
+  }
+}

@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {projectRichDocument,readRichDocument} from "../js/workspace/application/rich-editor-projection.js";
+import {populateFixture} from "../scripts/qa/workspace-editor-spike/fixture.mjs";
+const make=()=>populateFixture(createBlockDocument({pageId:"spike-page",scope:{scopeKind:"project",projectId:"spike-project"}}));
+test("ten types round trip exactly without mutating canonical model",()=>{const d=make(),before=d.snapshot(),json=projectRichDocument(d);assert.equal(json.content.length,10);assert.deepEqual(readRichDocument(json,d).map(p=>p.payload),d.active().map(b=>b.payload));assert.deepEqual(d.snapshot(),before);});
+test("atomic payloads never enter editor JSON",()=>{const d=make(),json=projectRichDocument(d),node=json.content.at(-1);assert.deepEqual(node,{type:"citationRef",attrs:{blockId:"cr"}});assert.equal(readRichDocument(json,d).at(-1).payload.literal,"Cita ficticia inmutable.");});
+test("reject injected atom content and attributes",()=>{const d=make(),json=projectRichDocument(d);json.content.at(-1).attrs.literal="invented";assert.throws(()=>readRichDocument(json,d));delete json.content.at(-1).attrs.literal;json.content.at(-1).content=[{type:"text",text:"invented"}];assert.throws(()=>readRichDocument(json,d));});
+test("reject missing, duplicated, reordered or changed identities",()=>{const d=make();for(const mutate of [j=>j.content.pop(),j=>j.content[1].attrs.blockId="p",j=>j.content.reverse(),j=>j.content[0].type="heading"]){const j=projectRichDocument(d);mutate(j);assert.throws(()=>readRichDocument(j,d));}});
+test("canonical proposed text update leaves source record untouched",()=>{const d=make(),json=projectRichDocument(d);json.content[0].content[0].text="Nuevo";const proposal=readRichDocument(json,d)[0];assert.equal(proposal.payload.content[0].text,"Nuevo");assert.equal(proposal.revision,d.get("p").revision);assert.notEqual(d.get("p").payload.content[0].text,"Nuevo");});
+test("unsafe URL and unknown mark are rejected",()=>{const d=make(),j=projectRichDocument(d);j.content[0].content[1].marks[0].attrs.href="javascript:alert(1)";assert.throws(()=>readRichDocument(j,d));j.content[0].content[1].marks=[{type:"custom"}];assert.throws(()=>readRichDocument(j,d));});
+test("unknown canonical version prevents editable projection",()=>{const d=createBlockDocument({pageId:"p",scope:{scopeKind:"personal"},initial:[{id:"x",pageId:"p",rank:1,revision:1,schemaVersion:1,status:"active",type:"future",typeVersion:2,payload:{x:1}}]});assert.throws(()=>projectRichDocument(d));});
+test("empty document round trips with omitted content",()=>{const d=createBlockDocument({pageId:"p",scope:{scopeKind:"personal"}});assert.deepEqual(readRichDocument({type:"doc"},d),[]);});
