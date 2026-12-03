@@ -50,3 +50,6 @@ Contenedores y coordinación de overlays implementados inicialmente; casos unita
 
 ## Avance aislado 01A.4
 Sistema de apertura flexible inicial añadido; pendiente ejecución de casos unitarios y navegador, galería 01A.5. No se habilita navegación real ni edición persistente.
+
+## Avance aislado 01A.5
+Laboratorio integrado inicial y prueba HTTP añadidos; cinco slices implementados inicialmente, validación y cierre pendientes. 01 shell aún no iniciado. Ver UI_LAB y catálogo.

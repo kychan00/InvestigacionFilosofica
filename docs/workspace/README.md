@@ -50,3 +50,6 @@ Contenedores UI-04/UI-07 y coordinador CORE-03; estilos de superficies opt-in y 
 
 ## Implementación aislada 01A.4
 PresentationHost, OpenModeMenu y política responsive, controlador de solicitudes y tests sintéticos. Consultar catálogo operativo; validación pendiente.
+
+## Laboratorio de componentes 01A.5
+[Investigation UI Lab](WORKSPACE_UI_LAB_V1.md): ejecución local, matriz de revisión y prueba sintética. Sin página pública ni conexión a servicios privados; gates pendientes.

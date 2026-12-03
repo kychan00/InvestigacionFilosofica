@@ -62,3 +62,6 @@ Continuación solicitada tras describir 01A.3. Mismo alcance limitado: nuevas ut
 
 ## Continuación aislada 01A.4
 Continuación solicitada tras describir 01A.4. Host, selector, política y controlador con datos sintéticos; sin conexión a Firebase ni producción, sin cierre de 00 o aprobación de shell.
+
+## Continuación aislada 01A.5
+Continuación solicitada tras describir el laboratorio. Se conserva el alcance limitado: fixture sintético local sin ruta de producción, sin dependencias, datos reales, Firebase, cambios de reglas, perfil o despliegue. No cierra 00 ni habilita shell.

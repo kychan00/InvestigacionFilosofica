@@ -45,3 +45,6 @@ Dialog/ConfirmDialog, Drawer, SplitPane y coordinador de overlays/foco añadidos
 
 ## Avance 01A.4
 Host de cuatro modos, selector nativo, política responsive y controlador de solicitudes añadidos sobre 01A.1–01A.3. Diez casos sintéticos pendientes de ejecución; 01A.5 galería y validación específica sigue pendiente. Sin router, persistencia ni editor real.
+
+## Avance 01A.5
+Galería local y prueba de servidor incorporadas; no HTML estático publicado. Las cinco entregas tienen código inicial. Cierre de 01A condicionado a ejecución de pruebas específicas y navegador, corrección de fallos y revisión de gates. Ver [UI Lab](WORKSPACE_UI_LAB_V1.md).
