@@ -1,0 +1,59 @@
+// Deferred manual browser evidence. No production network, CI hook or remote data.
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {createRequire} from "node:module";
+import path from "node:path";
+import {createRichLabServer} from "./lab-server.mjs";
+const require=createRequire(process.env.WORKSPACE_PLAYWRIGHT_ROOT?path.resolve(process.env.WORKSPACE_PLAYWRIGHT_ROOT,"package.json"):import.meta.url);
+const {chromium,webkit}=require("playwright"),engine=process.env.WORKSPACE_BROWSER??"chromium";
+if(!["chromium","webkit"].includes(engine))throw new Error("Unsupported engine");
+const server=await createRichLabServer();server.listen(0,"127.0.0.1");await once(server,"listening");
+const base="http://127.0.0.1:"+server.address().port;
+let browser,context;
+try{
+  browser=await ({chromium,webkit}[engine]).launch({headless:true});
+  context=await browser.newContext({viewport:{width:1800,height:1000}});
+  const page=await context.newPage(),errors=[],outbound=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}return route.continue();});
+  const btn=name=>page.getByRole("button",{name,exact:true});
+  const editor=page.locator(".if-ws-rich-document .tiptap");
+  const nav=page.getByRole("navigation",{name:"Mesa de trabajo"});
+  const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  await page.goto(base+"/shell");
+  await nav.getByRole("button",{name:"Páginas",exact:true}).click();
+  await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("project:demo-art");
+  await page.getByLabel("Título de la nueva página").fill("Documento de continuidad");await btn("Nueva página").click();
+  await editor.waitFor();await btn("Insertar bloque").click();
+  await page.keyboard.insertText("Ética y razón");
+  await editor.getByText("Ética y razón",{exact:true}).waitFor();
+  const identity=await editor.elementHandle();
+  await btn("Vincular referencia").click();await page.getByLabel("Clase de referencia").selectOption("citationRef");
+  await page.getByLabel("Referencia disponible").selectOption("demo-citation");await btn("Vincular referencia seleccionada").click();
+  await editor.getByText("Fragmento inventado exclusivamente para probar la captura de citas.",{exact:true}).waitFor();
+  await editor.getByRole("button",{name:"Consultar origen",exact:true}).click();
+  const menu=page.getByLabel("Abrir en",{exact:true});
+  for(const mode of ["inline","side","modal","full","inline"]){
+    await menu.selectOption(mode);
+    assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,identity),true);
+    assert.equal(await editor.count(),1);
+    await overflow();
+  }
+  await btn("Cerrar consulta").click();assert.equal(await editor.evaluate((node,previous)=>node===previous,identity),true);
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"]){
+    await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);
+    await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+    for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});await overflow();assert.equal(await editor.evaluate((node,previous)=>node===previous,identity),true);}
+  }
+  await page.setViewportSize({width:1440,height:900});
+  await btn("Usar editor de texto alternativo").click();assert.equal(await editor.count(),0);
+  const native=page.getByRole("textbox",{name:"Párrafo 1",exact:true});assert.equal(await native.inputValue(),"Ética y razón");
+  await native.fill("Ética práctica");
+  await btn("Usar Tiptap").click();await editor.getByText("Ética práctica",{exact:true}).waitFor();
+  assert.equal(await editor.count(),1);
+  await btn("Deshacer cambio").click();await editor.getByText("Ética y razón",{exact:true}).waitFor();
+  await nav.getByRole("button",{name:"Mi mesa",exact:true}).click();assert.equal(await editor.count(),0);
+  await nav.getByRole("button",{name:"Páginas",exact:true}).click();await editor.getByText("Ética y razón",{exact:true}).waitFor();
+  assert.equal(await editor.count(),1);assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  await identity.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity and fallback"}));
+}finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

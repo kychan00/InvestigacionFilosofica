@@ -1,5 +1,6 @@
 import {Editor,Node,Mark,Extension,getSchema} from "@tiptap/core";
-import {Plugin,PluginKey,TextSelection,NodeSelection} from "@tiptap/pm/state";
+import {Plugin,PluginKey,TextSelection,NodeSelection,Selection} from "@tiptap/pm/state";
+import {rememberRichView,restoreRichView} from "../../../js/workspace/application/rich-view-memory.js";
 import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
 import {createRichReferenceNodeView} from "./reference-node-view.mjs";
 import {nodes,marks} from "./schema.mjs";
@@ -69,6 +70,11 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       catch(error){notify(error.message);}
     }
   });
+  const savedView=restoreRichView(model);
+  if(savedView){
+    try{editor.view.dispatch(editor.state.tr.setSelection(Selection.fromJSON(editor.state.doc,savedView)));}
+    catch{/* Invalid engine position: retain default selection without altering content. */}
+  }
   function selection(){
     const s=editor.state.selection;
     if(s instanceof NodeSelection&&s.node.attrs.blockId){const point={id:s.node.attrs.blockId,offset:0};return {anchor:point,head:point};}
@@ -111,6 +117,6 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   return {editor,controller,execute,selection,get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
-    destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);editor.destroy();}
+    destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}
   };
 }

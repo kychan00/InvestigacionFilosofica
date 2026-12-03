@@ -116,7 +116,7 @@ export function createPresentationHost({ main, inlineSlot, coordinator, fallback
     const next = { ...item, supportedModes, requestedMode, effectiveMode: null, opener: item.opener ?? doc.activeElement };
     if (current) { message("Cierre la consulta actual antes de abrir otra."); return false; }
     const mode = resolve(next, requestedMode);
-    if (!mode || mode === "full" && canLeaveMain && canLeaveMain() !== true) { message("Esta presentación no está disponible."); return false; }
+    if (!mode || ["full", "modal"].includes(mode) && canLeaveMain && canLeaveMain() !== true) { message("Esta presentación no está disponible."); return false; }
     transitioning = true;
     try {
       content.replaceChildren(next.node);

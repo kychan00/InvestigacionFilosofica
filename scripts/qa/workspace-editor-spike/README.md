@@ -14,3 +14,5 @@ Tras aprobar e instalar las dependencias del directorio según el procedimiento 
 
 ## Shell integrado
 El mismo servidor manual ofrece /shell con Tiptap inyectado como fábrica, catálogo del fixture común, PresentationHost y conmutación explícita al editor alternativo. / conserva el spike independiente. El servidor sin dependencias del laboratorio UI original continúa usando el editor nativo. La preferencia es solo por documento en memoria. No hay despliegue ni instalación automática.
+
+Smoke manual del shell integrado: WORKSPACE_BROWSER=chromium npm run smoke o WORKSPACE_BROWSER=webkit npm run smoke, con Playwright disponible en WORKSPACE_PLAYWRIGHT_ROOT (o instalación local autorizada). No se ejecuta automáticamente. Conservación de selección rica limitada al mismo vector de revisiones; cambio de motor conserva contenido e historial, no garantiza traducción de selección.

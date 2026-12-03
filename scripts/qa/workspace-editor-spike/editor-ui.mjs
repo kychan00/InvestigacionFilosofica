@@ -60,7 +60,8 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const archived=E("select",{className:"if-ui-input",attrs:{"aria-label":"Bloque archivado"}});
   const restore=button("Restaurar bloque",()=>{if(archived.value)run({kind:"restore",id:archived.value});});
   const archiveSlot=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[archived,restore.element]});
-  toolbar.append(...markButtons.map(x=>x.b.element),linkToggle.element,undo.element,redo.element);
+  const resume=button("Continuar escritura",()=>{if(mounted&&!mounted.blocked)mounted.editor.view.focus();});
+  toolbar.append(...markButtons.map(x=>x.b.element),linkToggle.element,undo.element,redo.element,resume.element);
   const insertion=E("div",{className:"if-ws-editor-tools",children:[select,insert.element,convertSlot,actionToggle.element]});
   let picker=null,referenceTrigger=null;
   if(references){
@@ -87,7 +88,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
     for(const {type,b} of markButtons){b.update({disabled:blocked||s.empty});b.element.setAttribute("aria-pressed",String(mounted.editor.isActive(type)));}
     for(const b of [link,unlink,linkToggle])b.update({disabled:blocked||s.empty});
-    select.disabled=blocked;insert.update({disabled:blocked});convertSlot.hidden=!c.canConvertSlash||blocked;
+    resume.update({disabled:blocked});select.disabled=blocked;insert.update({disabled:blocked});convertSlot.hidden=!c.canConvertSlash||blocked;
     undo.update({disabled:blocked||!model.localHistory.canUndo});redo.update({disabled:blocked||!model.localHistory.canRedo});
     actionToggle.update({disabled:blocked||!c.id});actionToggle.element.setAttribute("aria-expanded",String(expanded&&!!c.id&&!blocked));
     actions.hidden=!expanded||!c.id||blocked;
