@@ -5,10 +5,11 @@ import { createField } from "../../shared/ui/field.js";
 import { createPanel } from "../../shared/ui/panel.js";
 import { createPageTreeView } from "../../shared/ui/page-tree.js";
 import { PAGE_TEMPLATES, PAGE_ICONS, pageTemplate, pageIcon } from "../domain/page-templates.js";
+import { createLocalReferenceCatalog } from "../application/local-reference-catalog.js";
 import { createNativeBlockEditor } from "../components/native-block-editor.js";
 
 // Consumer of a scoped, in-memory model; no Firestore or rich editor.
-export function createPagesView({model,state,documents,allocateId,allocateBlockId,onConsult},doc=globalThis.document){
+export function createPagesView({model,state,documents,allocateId,allocateBlockId,onConsult,fixture,closeConsultation,onOpenItem},doc=globalThis.document){
   const life=createScopeLifecycle(), renderLife=createScopeLifecycle();
   life.addCleanup(()=>renderLife.dispose());
   const E=(tag,props)=>el(tag,props,doc);
@@ -21,11 +22,11 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
   const own=c=>{renderLife.addCleanup(()=>c.destroy());return c;};
   const button=(label,fn,variant="secondary")=>own(createButton({label,onPress:fn,variant},doc)).element;
   function operation(fn,message){
-    if(!canSuspend())return;
+    if(!canSuspend()||(closeConsultation&&!closeConsultation()))return;
     try{fn();feedback.textContent=message;render(true);}
     catch(error){feedback.textContent=error.message||"No se pudo completar la operación.";}
   }
-  function select(id){if(!canSuspend()||!model.visible(id))return;state.selectedId=id;state.recents.visit(id);for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
+  function select(id){if(!canSuspend()||!model.visible(id)||(closeConsultation&&!closeConsultation()))return;state.selectedId=id;state.recents.visit(id);for(const p of model.pathTo(id).slice(0,-1))state.expanded.add(p.id);render(true);}
   function render(focus=false){
     renderLife.reset();editor=null;body.replaceChildren();
     if(state.selectedId&&!model.visible(state.selectedId))state.selectedId=null;
@@ -66,7 +67,15 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
       const icon=choice("Icono de página",PAGE_ICONS,selected.icon);
       detail.append(icon.element,button("Cambiar icono",()=>operation(()=>model.customize(selected.id,{icon:icon.select.value}),"Icono actualizado.")),
         button(selected.favorite?"Quitar de favoritos":"Añadir a favoritos",()=>operation(()=>model.customize(selected.id,{favorite:!selected.favorite}),"Favoritos actualizados.")));
-      editor=own(createNativeBlockEditor({model:documents.open(selected),allocateId:allocateBlockId},doc));
+      const document=documents.open(selected);
+      const references=fixture?createLocalReferenceCatalog({scope:document.scope,pages:model,fixture,pageId:selected.id}):null;
+      editor=own(createNativeBlockEditor({model:document,allocateId:allocateBlockId,references,onOpenReference:(ref,opener)=>{
+        if(!canSuspend())return;
+        const item=references?.resolve(ref);
+        if(!item){feedback.textContent="Referencia no disponible; se conserva el vínculo.";return;}
+        if(ref.kind==="page")select(ref.id);
+        else onOpenItem?.(item,opener);
+      }},doc));
       detail.appendChild(editor.element);
       if(onConsult){const consult=button("Consultar fuente ficticia",()=>{if(canSuspend())onConsult(consult);});detail.appendChild(consult);}
       const destination=E("select",{className:"if-ui-input",attrs:{"aria-label":"Mover a"}});

@@ -230,6 +230,36 @@ try {
     await page.setViewportSize({width:768,height:900});await noOverflow();
     await page.setViewportSize({width:390,height:800});await noOverflow();
   });
+  await runCase("Scoped reference picker and immutable citation preview",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("project:demo-art");
+    await page.getByLabel("Título de la nueva página").fill("Destino local");await btn("Nueva página").click();
+    await page.getByLabel("Título de la nueva página").fill("Investigación sintética");await btn("Nueva página").click();
+    await btn("Vincular referencia").click();
+    await page.getByLabel("Clase de referencia").selectOption("citationRef");
+    await page.getByLabel("Referencia disponible").selectOption("demo-citation");
+    await btn("Vincular referencia seleccionada").click();
+    const citation=page.locator(".if-ws-reference-card");
+    await citation.getByText("Fragmento inventado exclusivamente para probar la captura de citas.").waitFor();
+    await btn("Consultar origen 1").click();await page.locator(".if-ui-presentation-view").waitFor();
+    await modeMenu().selectOption("inline");await btn("Cerrar consulta").click();
+    await btn("Deshacer cambio").click();assert.equal(await citation.count(),0);
+    await btn("Rehacer cambio").click();assert.equal(await citation.count(),1);
+    await btn("Vincular referencia").click();
+    await page.getByLabel("Clase de referencia").selectOption("noteRef");
+    await page.getByLabel("Referencia disponible").selectOption("demo-note");
+    await btn("Vincular referencia seleccionada").click();
+    assert.equal(await page.locator(".if-ws-reference-card").count(),2);
+    await btn("Vincular referencia").click();
+    await page.getByLabel("Referencia disponible").selectOption({label:"Destino local · Destino local"});
+    await btn("Vincular referencia seleccionada").click();
+    await btn("Abrir página vinculada").click();await page.getByRole("heading",{name:"Destino local",exact:true}).waitFor();
+    await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("project:demo-ethics");
+    await page.getByLabel("Título de la nueva página").fill("Otro ámbito");await btn("Nueva página").click();
+    await btn("Vincular referencia").click();await page.getByLabel("Clase de referencia").selectOption("citationRef");
+    assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
+    await page.setViewportSize({width:390,height:800});await noOverflow();await btn("Cancelar referencia").click();
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

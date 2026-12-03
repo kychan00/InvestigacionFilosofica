@@ -84,3 +84,10 @@
 .if-ws-shell .if-ws-editor-block-head select {max-inline-size:100%;min-inline-size:0;}
 
 .if-ws-shell .if-ws-slash-command[hidden] {display:none;}
+
+.if-ws-shell .if-ws-reference-picker[hidden] {display:none;}
+.if-ws-shell .if-ws-reference-picker,.if-ws-shell .if-ws-reference-card {display:grid;gap:.55rem;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding:.75rem;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius);background:var(--if-ui-surface);}
+.if-ws-shell .if-ws-reference-picker > select {inline-size:100%;min-inline-size:0;}
+.if-ws-shell .if-ws-reference-detail {white-space:pre-wrap;overflow-wrap:anywhere;}
+.if-ws-shell .if-ws-reference-card {border-inline-start:3px solid var(--if-ui-focus);overflow-wrap:anywhere;}
+.if-ws-shell .if-ws-reference-card small {color:var(--if-ui-muted);}

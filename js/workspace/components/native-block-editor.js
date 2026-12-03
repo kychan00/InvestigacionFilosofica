@@ -1,13 +1,15 @@
 import {createElement as el} from "../../shared/dom/elements.js";
 import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";
+import {createReferencePicker} from "./reference-picker.js";
+import {isReferenceType} from "../application/local-reference-catalog.js";
 import {createField} from "../../shared/ui/field.js";
 import {hasMarks} from "../domain/text-ranges.js";
 import {createButton} from "../../shared/ui/button.js";
 import {createBlockPreview} from "./block-preview.js";
 import {createNativeEditorSession,editableText} from "../application/native-editor-session.js";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
-const names=Object.fromEntries(types);
-export function createNativeBlockEditor({model,allocateId},doc=globalThis.document){
+const names={...Object.fromEntries(types),pageRef:"Página vinculada",workRef:"Obra vinculada",noteRef:"Nota vinculada",citationRef:"Captura de cita"};
+export function createNativeBlockEditor({model,allocateId,references,onOpenReference},doc=globalThis.document){
   const life=createScopeLifecycle(), rowsLife=createScopeLifecycle();
   life.addCleanup(()=>rowsLife.dispose());
   const E=(tag,options)=>el(tag,options,doc);
@@ -18,7 +20,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const toolbar=E("div",{className:"if-ws-editor-tools"});
   const body=E("div",{className:"if-ws-editor-body"});
   const trash=E("div",{className:"if-ws-editor-tools"});
-  const controls=new Map(),checks=new Map(),previews=new Map(),hints=new Map(),options=new Map();
+  const controls=new Map(),checks=new Map(),previews=new Map(),hints=new Map(),options=new Map(),referenceButtons=new Map();
   let composing=null,selected=null,expandedActions=null,selection=null;
   const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
   const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
@@ -35,7 +37,23 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const link=own("Aplicar o quitar enlace",()=>format({type:"link",href:linkField.input.value.trim()}),life);
   formats.append(...markButtons.map(b=>b.element),linkField.element,link.element);
   toolbar.append(select,insertion.element,slash.element,undo.element,redo.element);
-  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · formato mediante selección y vista previa · no se guarda al recargar. Alt+/ abre el selector; / solo permite convertir el párrafo."}),toolbar,formats,feedback,body,trash);
+  let picker=null,referenceTrigger=null,referenceAnchor=null;
+  if(references){
+    referenceTrigger=own("Vincular referencia",()=>{
+      if(composing||session.pending){status("Termine la edición antes de vincular una referencia.");return;}
+      referenceAnchor=selected;picker.open();referenceTrigger.element.setAttribute("aria-expanded","true");
+    },life);
+    referenceTrigger.element.setAttribute("aria-expanded","false");
+    picker=createReferencePicker({catalog:references,onInsert:(type,key)=>{
+      try{
+        const entry=references.select(type,key),id=allocateId(),active=model.active(),i=active.findIndex(b=>b.id===referenceAnchor);
+        return change(()=>model.insert({id,type,payload:entry.payload,beforeId:i<0?null:active[i+1]?.id??null}),id);
+      }catch(error){status(error.message);return false;}
+    },onClose:restore=>{referenceTrigger.element.setAttribute("aria-expanded","false");if(restore)referenceTrigger.element.focus();}},doc);
+    picker.element.id="if-ws-reference-picker";referenceTrigger.element.setAttribute("aria-controls",picker.element.id);
+    life.addCleanup(()=>picker.destroy());toolbar.append(referenceTrigger.element);
+  }
+  element.append(E("p",{className:"if-ws-kicker",text:"Escritura local · formato mediante selección y vista previa · no se guarda al recargar. Alt+/ abre el selector; / solo permite convertir el párrafo."}),toolbar,...(picker?[picker.element]:[]),formats,feedback,body,trash);
   function status(message="Contenido en memoria."){
     feedback.textContent=message+(session.pending?" · Hay texto pendiente de aplicar.":"");
     undo.update({disabled:!session.canUndo||!!composing});redo.update({disabled:!session.canRedo||!!composing});
@@ -65,7 +83,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
       input.focus({preventScroll:true});input.setSelectionRange(start,end);capture(id,input);status("Formato actualizado.");
     }catch(error){status(error.message);}
   }
-  function focus(id,offset){const input=controls.get(id);if(!input){if(id)selected=id;return;}input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);capture(id,input);}
+  function focus(id,offset){const input=controls.get(id);if(!input){if(id){selected=id;referenceButtons.get(id)?.focus({preventScroll:true});}return;}input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);capture(id,input);}
   function change(fn,id,offset){
     if(composing){status("Termine la composición de texto antes de continuar.");return false;}
     try{const result=session.structural(fn);expandedActions=null;render();focus(typeof id==="function"?id(result):id,offset);status("Cambio registrado en el historial local.");return true;}
@@ -102,7 +120,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
     change(()=>model.splitParagraph(b.id,id,offset),id,0);
   }
   function render(){
-    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();checks.clear();previews.clear();hints.clear();options.clear();selection=null;
+    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();checks.clear();previews.clear();hints.clear();options.clear();referenceButtons.clear();selection=null;
     const blocks=model.active();
     if(!blocks.some(b=>b.id===selected))selected=null;
     if(!blocks.length)body.append(E("p",{text:"Página libre, sin contenido inicial. Inserte un párrafo para comenzar."}));
@@ -144,7 +162,17 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         }
         if(b.type==="quoteText")row.append(E("small",{text:b.payload.attribution||"Cita informal · sin verificación de fuente"}));
       }else{
-        const preview=createBlockPreview({readOnly:false,active:()=>[b]},doc);row.append(preview);
+        if(isReferenceType(b.type)&&references){
+          const resolved=references.describe(b);
+          const card=E("div",{className:"if-ws-reference-card",children:[E("strong",{text:b.type==="citationRef"?b.payload.edition.title:resolved.title}),E("small",{text:resolved.synthetic?"Registro de laboratorio · ficticio":"Página local"})]});
+          if(b.type==="citationRef")card.append(createBlockPreview({readOnly:false,active:()=>[b]},doc));
+          if(!resolved.available)card.append(E("p",{text:"Origen no disponible. La referencia se conserva."}));
+          else if(onOpenReference){
+            const open=own(b.type==="pageRef"?"Abrir página vinculada":"Consultar origen "+(i+1),()=>{if(!composing&&!session.pending)onOpenReference(resolved.ref,open.element);else status("Termine la edición antes de abrir el origen.");},rowsLife);
+            referenceButtons.set(b.id,open.element);card.append(open.element);
+          }
+          row.append(card);
+        }else row.append(createBlockPreview({readOnly:false,active:()=>[b]},doc));
         if(!["divider","pageRef","workRef","noteRef","citationRef"].includes(b.type))row.append(E("small",{text:"Formato conservado; esta estructura aún no admite edición nativa."}));
       }
       if(input&&["heading","list"].includes(b.type)){

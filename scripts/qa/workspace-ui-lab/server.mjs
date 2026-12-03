@@ -12,7 +12,7 @@ const routes = new Map([
   ["/js/workspace/features/shell.js","js/workspace/features/shell.js"],
   ["/js/workspace/features/pages.js","js/workspace/features/pages.js"],
   ["/js/workspace/domain/page-tree.js","js/workspace/domain/page-tree.js"],
-  ...["domain/block-schema","domain/block-document","domain/text-ranges","application/page-documents","components/block-preview","components/native-block-editor","application/native-editor-session"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
+  ...["domain/block-schema","domain/block-document","domain/text-ranges","application/page-documents","components/block-preview","components/native-block-editor","application/native-editor-session","application/local-reference-catalog","components/reference-picker"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
   ["/js/workspace/domain/page-templates.js","js/workspace/domain/page-templates.js"],
   ["/js/workspace/application/page-recents.js","js/workspace/application/page-recents.js"],
   ["/js/shared/ui/page-tree.js","js/shared/ui/page-tree.js"],

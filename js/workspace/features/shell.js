@@ -145,7 +145,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
       pageLife.listen(scopeSelect,"change",()=>{if(!canSuspend()||!closeConsultation()){scopeSelect.value=pageScope;return;}pageScope=scopeSelect.value;render(true);});
       const ctx=pageContext(pageScope);
       const source=fixture.sources.find(s=>s.projectId===(pageScope==="personal"?projectId:pageScope.slice("project:".length)));
-      activePages=own(createPagesView({...ctx,onConsult:source?opener=>openItem(source,opener):null,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
+      activePages=own(createPagesView({...ctx,fixture,closeConsultation,onOpenItem:openItem,onConsult:source?opener=>openItem(source,opener):null,allocateId:()=>"local-page-"+(++pageSequence),allocateBlockId:()=>"local-block-"+(++blockSequence)},doc),pageLife);
       append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),activePages.element);
     }else if(route==="document"){
       append(E("article",{className:"if-ws-reading",children:[E("h2",{text:project.documentTitle}),text(project.documentText),E("p",{className:"if-ws-kicker",text:"Documento de ejemplo · edición no disponible todavía"})]}));
