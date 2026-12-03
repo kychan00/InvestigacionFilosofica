@@ -82,3 +82,5 @@
 .if-ws-shell .if-ws-format-tools .if-ui-field {flex:1 1 12rem;min-inline-size:0;}
 .if-ws-shell .if-ws-formatted-preview {font-size:1rem;min-inline-size:0;overflow-wrap:anywhere;}
 .if-ws-shell .if-ws-editor-block-head select {max-inline-size:100%;min-inline-size:0;}
+
+.if-ws-shell .if-ws-slash-command[hidden] {display:none;}

@@ -18,7 +18,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const toolbar=E("div",{className:"if-ws-editor-tools"});
   const body=E("div",{className:"if-ws-editor-body"});
   const trash=E("div",{className:"if-ws-editor-tools"});
-  const controls=new Map(),checks=new Map(),previews=new Map(),hints=new Map();
+  const controls=new Map(),checks=new Map(),previews=new Map(),hints=new Map(),options=new Map();
   let composing=null,selected=null,expandedActions=null,selection=null;
   const own=(label,onPress,scope=life,variant="ghost")=>{const b=createButton({label,onPress,variant},doc);scope.addCleanup(()=>b.destroy());return b;};
   const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de bloque"},children:types.map(([value,label])=>E("option",{text:label,attrs:{value}}))});
@@ -26,6 +26,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
   const undo=own("Deshacer cambio",()=>history("undo"));
   const redo=own("Rehacer cambio",()=>history("redo"));
   const slash=own("Convertir / en bloque",()=>{if(selected)change(()=>model.convertSlash(selected,select.value),selected);},life);
+  slash.element.classList.add("if-ws-slash-command");
   const formats=E("div",{className:"if-ws-editor-tools if-ws-format-tools",attrs:{"aria-label":"Formato de selección"}});
   const marks=[["bold","Negrita"],["italic","Cursiva"],["underline","Subrayado"],["strike","Tachado"],["code","Código"],["subscript","Subíndice"],["superscript","Superíndice"]];
   const markButtons=marks.map(([type,label])=>own(label,()=>format({type}),life));
@@ -82,9 +83,10 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
       const old=controls.get(id),offset=old?.selectionStart;
       if(result.structural){expandedActions=null;render();}
       else for(const changedId of result.ids){
-        const input=controls.get(changedId),check=checks.get(changedId);
+        const input=controls.get(changedId),check=checks.get(changedId),option=options.get(changedId);
         if(input){input.value=session.value(changedId);refreshPreview(changedId);}
         if(check)check.checked=model.get(changedId).payload.checked;
+        if(option)option.element.value=String(model.get(changedId).payload[option.field]);
       }
       focus(id,offset);status(direction==="undo"?"Cambio deshecho.":"Cambio rehecho.");
     }
@@ -100,7 +102,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
     change(()=>model.splitParagraph(b.id,id,offset),id,0);
   }
   function render(){
-    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();checks.clear();previews.clear();hints.clear();selection=null;
+    rowsLife.reset();body.replaceChildren();trash.replaceChildren();controls.clear();checks.clear();previews.clear();hints.clear();options.clear();selection=null;
     const blocks=model.active();
     if(!blocks.some(b=>b.id===selected))selected=null;
     if(!blocks.length)body.append(E("p",{text:"Página libre, sin contenido inicial. Inserte un párrafo para comenzar."}));
@@ -116,7 +118,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         input=E("textarea",{className:"if-ui-input if-ws-editor-text if-ws-editor-"+b.type,attrs:{"aria-label":label+" "+(i+1),rows:b.type==="heading"?1:3,placeholder:b.type==="list"?"Un elemento por línea":"Escriba aquí…"}});
         input.value=session.value(b.id);controls.set(b.id,input);row.append(input);
         rowsLife.listen(input,"focus",()=>capture(b.id,input));
-        rowsLife.listen(input,"select",()=>capture(b.id,input));
+        rowsLife.listen(input,"select",()=>{if(doc.activeElement===input)capture(b.id,input);});
         rowsLife.listen(input,"keyup",()=>capture(b.id,input));
         rowsLife.listen(input,"pointerup",()=>capture(b.id,input));
         rowsLife.listen(input,"beforeinput",event=>{if(!composing&&!session.hasDraft(b.id))hints.set(b.id,{old:input.value,start:input.selectionStart,end:input.selectionEnd,inputType:event.inputType});});
@@ -151,7 +153,7 @@ export function createNativeBlockEditor({model,allocateId},doc=globalThis.docume
         const option=E("select",{className:"if-ui-input",attrs:{"aria-label":(b.type==="heading"?"Nivel de encabezado ":"Tipo de lista ")+(i+1)},children:values.map(([value,text])=>E("option",{text,attrs:{value}}))});
         option.value=String(b.payload[field]);
         rowsLife.listen(option,"change",()=>{if(!change(()=>model.update(b.id,{...model.get(b.id).payload,[field]:field==="level"?Number(option.value):option.value}),b.id))option.value=String(model.get(b.id).payload[field]);});
-        head.append(option);
+        options.set(b.id,{element:option,field});head.append(option);
       }
       const actions=E("div",{className:"if-ws-editor-tools if-ws-editor-block-actions",attrs:{hidden:expandedActions!==b.id}});
       actions.id="if-ws-block-actions-"+b.id;

@@ -223,7 +223,10 @@ try {
     await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("heading");
     await btn("Convertir / en bloque").click();
     await page.getByRole("textbox",{name:"Encabezado 3",exact:true}).waitFor();
-    await btn("Deshacer cambio").click();assert.equal(await third.inputValue(),"/");
+    const level=page.getByLabel("Nivel de encabezado 3",{exact:true});await level.selectOption("1");
+    await btn("Deshacer cambio").click();assert.equal(await level.inputValue(),"2");
+    await btn("Rehacer cambio").click();assert.equal(await level.inputValue(),"1");
+    await btn("Deshacer cambio").click();await btn("Deshacer cambio").click();assert.equal(await third.inputValue(),"/");
     await page.setViewportSize({width:768,height:900});await noOverflow();
     await page.setViewportSize({width:390,height:800});await noOverflow();
   });
