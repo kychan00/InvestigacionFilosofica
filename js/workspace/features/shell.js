@@ -6,8 +6,10 @@ import { createStateView } from "../../shared/ui/state-view.js";
 import { createOverlayCoordinator } from "../../shared/ui/overlay.js";
 import { createPresentationHost } from "../../shared/ui/presentation-host.js";
 import { createShellNavigation } from "../navigation/shell-navigation.js";
+import { createPageTree } from "../domain/page-tree.js";
+import { createPagesView } from "./pages.js";
 
-const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",document:"Documento de ejemplo"});
+const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",pages:"Páginas",document:"Documento de ejemplo"});
 const themes=Object.freeze([["default","Predeterminado"],["territory","Territorio"],["marginalia","Marginalia"],["observatory","Observatorio"]]);
 
 // Explicitly enabled synthetic preview only. No auth, Firebase, editor or storage.
@@ -21,6 +23,12 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
   if(!fixture || fixture.synthetic!==true || !Array.isArray(fixture.projects) || !fixture.projects.length ||
       !Array.isArray(fixture.sources) || !Array.isArray(fixture.notes)) throw new TypeError("Synthetic fixture required");
   const navigation=createShellNavigation({projectIds:fixture.projects.map(p=>p.id),initialProject:fixture.projects[0].id});
+  const pageModels=new Map();
+  let pageSequence=0, pageScope="personal";
+  function pageContext(key){
+    if(!pageModels.has(key))pageModels.set(key,{model:createPageTree(),state:{selectedId:null,expanded:new Set()}});
+    return pageModels.get(key);
+  }
   const pageLife=createScopeLifecycle();
   life.addCleanup(()=>pageLife.dispose());
   const own=(instance,scope=life)=>{scope.addCleanup(()=>instance.destroy());return instance;};
@@ -40,7 +48,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
   }
   setMenu(false);
   const navButtons=new Map();
-  for(const route of ["home","recent","projects","library","notebook"]){
+  for(const route of ["home","recent","projects","library","notebook","pages"]){
     const b=button(labels[route],()=>go(route));
     navButtons.set(route,b);nav.appendChild(b.element);
   }
@@ -66,7 +74,7 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
     E("div",{className:"if-ws-brand",children:[E("span",{text:"❦",attrs:{"aria-hidden":true}}),E("strong",{text:"Investigación Filosófica"})]}),
     navToggle.element,E("div",{className:"if-ws-settings",children:[appearance,light]})
   ]});
-  const preview=E("p",{className:"if-ws-preview",text:"Vista previa local · datos ficticios · solo lectura. No se guardan cambios."});
+  const preview=E("p",{className:"if-ws-preview",text:"Vista previa local · datos ficticios · cambios de páginas solo en memoria. No se guardan al recargar."});
   element.append(header,preview,layout);
   function closeConsultation(){
     return !host.state||host.requestClose("navigation");
@@ -117,6 +125,15 @@ export function createWorkspaceShell({ enabled=false, fixture }={},doc=globalThi
       for(const p of fixture.projects)append(card(p.title,"Proyecto ficticio",text(p.description),action("Abrir "+p.title,()=>go("document",p.id))));
     }else if(route==="recent"){
       append(card("Última lectura",project.title,text(project.description),action("Continuar trabajando",()=>go("document"))));
+    }else if(route==="pages"){
+      const scopeSelect=E("select",{className:"if-ui-input",attrs:{"aria-label":"Ámbito de páginas"},children:[
+        E("option",{text:"Personal",attrs:{value:"personal"}}),
+        ...fixture.projects.map(p=>E("option",{text:p.title,attrs:{value:"project:"+p.id}}))
+      ]});
+      scopeSelect.value=pageScope;
+      pageLife.listen(scopeSelect,"change",()=>{pageScope=scopeSelect.value;render(true);});
+      const ctx=pageContext(pageScope);
+      append(E("label",{className:"if-ws-page-setting",children:["Ámbito de páginas",scopeSelect]}),own(createPagesView({...ctx,allocateId:()=>"local-page-"+(++pageSequence)},doc),pageLife).element);
     }else if(route==="document"){
       append(E("article",{className:"if-ws-reading",children:[E("h2",{text:project.documentTitle}),text(project.documentText),E("p",{className:"if-ws-kicker",text:"Documento de ejemplo · edición no disponible todavía"})]}));
       const source=fixture.sources.find(s=>s.projectId===projectId);

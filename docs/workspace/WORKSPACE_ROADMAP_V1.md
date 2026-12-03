@@ -59,3 +59,6 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Inicio de Fase 01
 Base 01A validada automáticamente en e57958e (ver WORKSPACE_VALIDATION_01A_V1.md). Primera composición de shell de solo lectura en servidor local; ver WORKSPACE_SHELL_V1.md. Pruebas nuevas pendientes; 02 y persistencia no iniciadas.
+
+## Fase 02A — páginas locales
+Modelo de metadatos y jerarquías por ámbito, árbol reutilizable, operaciones locales y papelera implementados inicialmente. Ver WORKSPACE_PAGE_TREE_V1.md. Pruebas añadidas y diferidas según instrucción del mantenedor. Sin editor, datos reales ni persistencia.

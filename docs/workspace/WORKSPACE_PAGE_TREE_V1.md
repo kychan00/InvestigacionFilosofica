@@ -1,0 +1,9 @@
+# Fase 02A — Páginas y jerarquías locales
+
+Modelo puro por ámbito, personal y por proyecto. Operaciones de metadatos: crear, renombrar, mover, ordenar, duplicar página vacía, archivar y restaurar. Árbol de listas semánticas con controles accesibles nativos y breadcrumb. Sin editor real ni persistencia; las páginas locales desaparecen al recargar. No reutilizar identificadores de prototipo como claves remotas.
+
+Integridad: IDs opacos, máximo 8 niveles incluyendo descendientes, padre existente en el mismo modelo, rechazo de ciclos y operaciones inválidas sin aplicar el cambio. Rank entero con huecos 1024, orden estable rank+ID, normalización de hermanos cuando se agota hueco. Límite de 500 páginas por modelo local para prototipo, no contrato de cuota Firestore. structureRevision local por ámbito; para almacenamiento real falta decidir CAS por contenedor, incluida raíz, límite transaccional de normalización y concurrencia. No afirmar integridad del servidor.
+
+Papelera: status trashed solo en raíz archivada directamente, visibilidad efectiva heredada de ancestros. Restaurar ancestro no restaura páginas previamente archivadas por separado. No purga. Duplicar únicamente metadatos de página vacía, no bloques ni subárbol; copia de contenido futura exige IDs nuevos, refs y recuperación conforme contrato del editor.
+
+UI: acceso Páginas dentro del shell, selector de ámbito personal/proyecto, creación sin formulario metodológico obligatorio, botones subir/bajar y mover sin drag. No iconos/favoritos ni plantillas todavía. Una selección/expansión por ámbito en memoria, sin URLs privadas. Solo laboratorio /shell y flag por defecto off. Pruebas unitarias agregadas, ejecución diferida por política [skip ci]. Fase 02 no habilita escrituras reales. El siguiente slice podrá integrar páginas con el editor y referencias sin duplicar biblioteca/cuaderno.

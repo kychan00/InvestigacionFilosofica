@@ -1,5 +1,5 @@
 // Phase 01: in-memory navigation only. No private URLs or persistence.
-export const SHELL_ROUTES = Object.freeze(["home","recent","projects","library","notebook","document"]);
+export const SHELL_ROUTES = Object.freeze(["home","recent","projects","library","notebook","pages","document"]);
 export function createShellNavigation({ projectIds = [], initialProject = null } = {}) {
   const projects = new Set(projectIds);
   if (initialProject !== null && !projects.has(initialProject)) throw new TypeError("Unknown initial project");

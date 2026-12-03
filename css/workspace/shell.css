@@ -31,3 +31,18 @@
   .if-ws-shell .if-ws-nav {display:grid;}
   .if-ws-shell .if-ws-header > .if-ui-button {display:none;}
 }
+
+/* Page tree: indentation bounded, buttons wrap, no horizontal page overflow. */
+.if-ui-root .if-ui-page-tree {list-style:none;margin:0;padding-inline-start:.55rem;min-inline-size:0;max-inline-size:100%;}
+.if-ui-root .if-ui-page-tree[hidden] {display:none;}
+.if-ui-root .if-ui-tree-row {display:flex;align-items:center;gap:.2rem;min-inline-size:0;}
+.if-ui-root .if-ui-tree-row > .if-ui-button:not(.if-ui-button--icon) {flex:1;justify-content:flex-start;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ui-root .if-ui-tree-row [aria-current="page"] {border-color:var(--if-ui-focus);font-weight:700;}
+.if-ws-shell .if-ws-page-body {display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);align-items:start;}
+.if-ws-shell :is(.if-ws-pages,.if-ws-page-detail,.if-ws-page-setting,.if-ws-page-crumbs,.if-ws-page-actions) {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+.if-ws-shell :is(.if-ws-page-detail,.if-ws-page-setting,.if-ws-page-trash) {display:grid;gap:.6rem;justify-items:start;}
+.if-ws-shell .if-ws-page-setting > select {inline-size:100%;}
+.if-ws-shell :is(.if-ws-page-actions,.if-ws-page-crumbs) {display:flex;flex-wrap:wrap;gap:.45rem;}
+.if-ws-shell .if-ws-page-feedback {color:var(--if-ui-muted);}
+.if-ws-shell .if-ws-page-trash {border-block-start:1px solid var(--if-ui-border);padding-block-start:.75rem;}
+@media(min-width:1200px){.if-ws-shell .if-ws-page-body {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);}}

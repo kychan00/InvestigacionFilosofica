@@ -55,3 +55,6 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## CORE-05 — observación segura de ancho
 js/shared/lifecycle/observe-width.js: observeWidth(element, onWidth, scope), devolución de release o null sin soporte. Consumidores: SplitPane y PresentationHost. Notificaciones coalescentes y mutaciones fuera de la entrega ResizeObserver, cleanup de frame y observer, deduplicación por ancho. Test unitario sintético y gate real Chromium/WebKit. Incorporado como corrección del fallo WebKit observado en 62f5b57; nueva validación pendiente.
+
+## UI-08 — árbol de páginas
+js/shared/ui/page-tree.js: createPageTreeView, listas anidadas, selección y expansión por botones, profundidad acotada y cleanup; consumidor pages.js. Breadcrumb inicial de página en consumidor. Pruebas de dominio agregadas; browser pendiente. No dependencias nuevas.
