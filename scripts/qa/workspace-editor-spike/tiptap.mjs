@@ -1,6 +1,7 @@
 import {Editor,Node,Mark,Extension,getSchema} from "@tiptap/core";
-import {Plugin,PluginKey,TextSelection} from "@tiptap/pm/state";
+import {Plugin,PluginKey,TextSelection,NodeSelection} from "@tiptap/pm/state";
 import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
+import {createRichReferenceNodeView} from "./reference-node-view.mjs";
 import {nodes,marks} from "./schema.mjs";
 const attributes=spec=>Object.fromEntries(Object.entries(spec.attrs??{}).map(([k,v])=>[k,{default:v.default,rendered:false}]));
 const extensions=[
@@ -13,7 +14,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onStatus=()=>{}}){
+export function mountEditable(element,{model,allocateId,references,onOpenReference,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
   let syncing=false,destroyed=false,compositionTimer=null,viewFailed=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
@@ -25,7 +26,9 @@ export function mountEditable(element,{model,allocateId,references,onStatus=()=>
       catch(error){if(!controller.pending)controller.reject(tr.doc.toJSON(),error);notify(error.message);return false;}
     }})];
   }});
-  const editor=new Editor({element,extensions:[...extensions,guard],content:controller.json(),injectCSS:false,editable:true,
+  const referenceTypes=new Set(["pageRef","workRef","noteRef","citationRef"]);
+  const localExtensions=extensions.map(ext=>referenceTypes.has(ext.name)?ext.extend({addNodeView(){return ({node})=>createRichReferenceNodeView({node,model,references,onOpenReference,canOpen:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):ext);
+  const editor=new Editor({element,extensions:[...localExtensions,guard],content:controller.json(),injectCSS:false,editable:true,
     editorProps:{
       attributes:{"aria-label":"Editor Tiptap experimental",role:"textbox","aria-multiline":"true"},
       handlePaste(view,event){
@@ -68,6 +71,7 @@ export function mountEditable(element,{model,allocateId,references,onStatus=()=>
   });
   function selection(){
     const s=editor.state.selection;
+    if(s instanceof NodeSelection&&s.node.attrs.blockId){const point={id:s.node.attrs.blockId,offset:0};return {anchor:point,head:point};}
     const point=$p=>$p.depth>0?{id:$p.node(1).attrs.blockId,offset:$p.pos-$p.start(1)}:null;
     return {anchor:point(s.$anchor),head:point(s.$head)};
   }
@@ -97,7 +101,7 @@ export function mountEditable(element,{model,allocateId,references,onStatus=()=>
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+  return {editor,controller,execute,selection,get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);editor.destroy();}

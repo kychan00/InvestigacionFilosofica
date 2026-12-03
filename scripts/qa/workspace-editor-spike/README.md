@@ -8,3 +8,6 @@ Fuentes: https://tiptap.dev/docs/editor/getting-started/install/vanilla-javascri
 
 ## Candidato elegido
 El mantenedor seleccionó Tiptap. ProseMirror directo permanece como control comparativo. mountEditable es un punto de entrada experimental sin UI de producto; los comandos del controlador son explícitos y el JSON rechazado se expone al consumidor para recuperación. No activar en shell hasta integrar recuperación y validar comportamiento. El runner existente continúa midiendo ambos candidatos (incluye ahora código del mount Tiptap exportado; comparar con bundle completo de UI en gate separado).
+
+## Laboratorio visual Tiptap (no ejecutado)
+Tras aprobar e instalar las dependencias del directorio según el procedimiento anterior, ejecutar npm run lab y abrir http://127.0.0.1:4181/. Es un documento de prueba independiente con los cuatro perfiles, toolbar, selector, referencias y recuperación. No activa rutas públicas ni modifica el shell. La consulta se limita a texto ficticio. La UI aún no dispone de drag, importación HTML, edición estructural completa de listas ni recuperación persistente.

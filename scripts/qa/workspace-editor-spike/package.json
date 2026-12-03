@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "measure": "node measure.mjs"
+    "measure": "node measure.mjs",
+    "lab": "node lab-server.mjs"
   },
   "dependencies": {
     "@tiptap/core": "3.33.1",

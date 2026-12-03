@@ -48,6 +48,9 @@ export function createRichEditorController({model,allocateId,references}){
           if(!entry)throw new Error("Referencia no disponible.");
           return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
         }
+        case "convertSlash":
+          if(!ordinary.has(intent.type))throw new Error("Tipo no disponible.");
+          return model.convertSlash(id,intent.type);
         case "split":return model.splitParagraph(id,allocateId(),intent.offset);
         case "join":return model.joinParagraphs(id,intent.followingId);
         case "move":return model.move(id,beforeId);

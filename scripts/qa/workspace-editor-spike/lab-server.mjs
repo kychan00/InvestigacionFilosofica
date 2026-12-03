@@ -1,0 +1,23 @@
+// Explicit manual invocation only; loopback with exact resource allowlist.
+import {build} from "esbuild";
+import {createServer} from "node:http";
+import {readFile} from "node:fs/promises";
+import {fileURLToPath} from "node:url";
+const here=new URL(".",import.meta.url),root=new URL("../../../",here);
+const bundle=await build({absWorkingDir:fileURLToPath(here),entryPoints:["lab-client.mjs"],bundle:true,format:"esm",platform:"browser",write:false});
+const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tiptap · laboratorio local</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/shell.css"><link rel="stylesheet" href="/editor.css"><link rel="stylesheet" href="/lab.css"></head><body><main id="spike" class="if-ui-root if-ws-shell" data-profile-shell="marginalia" data-theme="light"><h1>Laboratorio Tiptap</h1><label>Apariencia <select id="theme"><option value="default">Predeterminado</option><option value="territory">Territorio</option><option value="marginalia" selected>Marginalia</option><option value="observatory">Observatorio</option></select></label> <label>Luminosidad <select id="light"><option value="light">Claro</option><option value="dark">Oscuro</option></select></label><p id="consult" role="status"></p></main><script type="module" src="/client.js"></script></body></html>';
+const paths=new Map([["/tokens.css",new URL("css/shared/tokens.css",root)],["/components.css",new URL("css/shared/components.css",root)],["/shell.css",new URL("css/workspace/shell.css",root)],["/editor.css",new URL("editor-ui.css",here)]]);
+const port=Number(process.env.WORKSPACE_EDITOR_PORT??4181);
+if(!Number.isInteger(port)||port<1024||port>65535)throw new Error("Puerto inválido");
+const server=createServer(async(req,res)=>{
+  res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
+  res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  const send=(code,type,body)=>{res.writeHead(code,{"Content-Type":type});res.end(body);};
+  if(req.headers.host!=="127.0.0.1:"+port||req.method!=="GET")return send(403,"text/plain","Local only");
+  if(req.url==="/")return send(200,"text/html; charset=utf-8",html);
+  if(req.url==="/client.js")return send(200,"text/javascript; charset=utf-8",bundle.outputFiles[0].contents);
+  if(req.url==="/lab.css")return send(200,"text/css; charset=utf-8","body{margin:0} #spike{max-width:960px;margin:auto;padding:1rem;box-sizing:border-box;background:var(--if-ui-surface);min-height:100vh} #spike>label{display:inline-flex;flex-wrap:wrap;margin:0 .5rem .75rem 0}");
+  if(!paths.has(req.url))return send(404,"text/plain","Not in allowlist");
+  try{return send(200,"text/css; charset=utf-8",await readFile(paths.get(req.url)));}catch{return send(404,"text/plain","Unavailable");}
+});
+server.listen(port,"127.0.0.1",()=>console.log("Tiptap lab: http://127.0.0.1:"+port));

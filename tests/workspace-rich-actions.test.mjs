@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {richBlockContext} from "../js/workspace/application/rich-editor-actions.js";
+import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
+const make=()=>{const d=createBlockDocument({pageId:"p",scope:{scopeKind:"personal"}});d.insert({id:"a",payload:{content:[{text:"/"}]}});d.insert({id:"b"});d.insert({id:"c",type:"divider"});return d;};
+test("block actions are scoped to a single selected identity",()=>{const d=make();const a=richBlockContext(d,{anchorId:"a",headId:"a"});assert.equal(a.id,"a");assert.equal(a.canUp,false);assert.equal(a.canJoin,true);assert.equal(a.beforeId,"b");assert.equal(a.downBeforeId,"c");assert.equal(a.canConvertSlash,true);});
+test("multi-block selection cannot trigger arbitrary block actions",()=>{const d=make();const c=richBlockContext(d,{anchorId:"a",headId:"b"});assert.equal(c.id,null);assert.equal(c.canJoin,false);assert.equal(c.canDown,false);assert.equal(c.beforeId,null);});
+test("last block can move up, but not down or join",()=>{const d=make();const c=richBlockContext(d,{anchorId:"c",headId:"c"});assert.equal(c.canUp,true);assert.equal(c.upBeforeId,"b");assert.equal(c.canDown,false);assert.equal(c.canJoin,false);});
+test("archive invalidates stale selection identity",()=>{const d=make();d.trash("a");assert.equal(richBlockContext(d,{anchorId:"a",headId:"a"}).id,null);});
+test("slash conversion via rich command preserves ID and is undoable",()=>{const d=make(),c=createRichEditorController({model:d,allocateId:()=>"new"});c.command({kind:"convertSlash",id:"a",type:"heading"});assert.equal(d.get("a").type,"heading");c.command({kind:"undo"});assert.equal(d.get("a").payload.content[0].text,"/");assert.throws(()=>c.command({kind:"convertSlash",id:"a",type:"citationRef"}));});
