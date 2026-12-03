@@ -50,3 +50,6 @@ No declarar 00 cerrada mientras D1 no se complete y el mantenedor no apruebe. Si
 El spike 03 determina motor de edición, bundle, IME y transiciones editables; 04 determina contratos ejecutables de rules, CAS, recuperación, presupuestos y pruebas de emulador. Purga, respaldo restaurable, política de retención, IAM y plan/costo deben resolverse antes de activar datos nuevos o beta conforme gates existentes. No introducir backend, activar facturación o cambiar plan sin aprobación. Cualquier requisito técnico no probado permanece pendiente, no se rebaja para cerrar documentación.
 
 Siguiente artefacto: WORKSPACE_IMPLEMENTATION_01A_V1.md. Un único PR, sin merge automático.
+
+## Excepción registrada — 2026-12-02
+El mantenedor autorizó continuar con «Vamos» tras proponer explícitamente el inicio aislado 01A.1. Se limita a utilidades compartidas, fixtures sintéticos y tests; sin Firebase, datos reales, rutas de producción, cambios de perfil, nuevas dependencias, reglas, migraciones ni deploy. D1 y aprobación de cierre general permanecen pendientes. No implica aprobación de 01 shell ni de persistencia.

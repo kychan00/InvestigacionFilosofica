@@ -1,0 +1,18 @@
+# Catálogo operativo de componentes compartidos
+
+Fase 01A.1 — implementación inicial aislada autorizada mediante continuación del mantenedor el 2 de diciembre de 2026. No constituye cierre formal de 00 ni autorización para persistencia, conexión a Firebase, cambios de perfil o despliegue.
+
+| ID | Ruta | API / responsabilidad | Consumidores | Evidencia / estado |
+|---|---|---|---|---|
+| CORE-01 | js/shared/dom/elements.js | createElement(tag, options, doc), safeHttpUrl(value, base): texto literal, lista acotada de tags/atributos, URL HTTP(S), button no-submit por defecto | tests; UI-01–UI-12 previstos | Implementación inicial; tests/workspace-shared-dom.test.mjs |
+| CORE-02 | js/shared/lifecycle/scope.js | createScopeLifecycle(): capture, isCurrent, guard, listen, addCleanup, reset, dispose, resourceCount | tests; UI-03/04/07/11 y shell previstos | Implementación inicial; tests/workspace-shared-lifecycle.test.mjs |
+
+CORE-01 no es un sanitizador HTML general. Los Nodes aportados por el llamador deben venir de código confiable, no de un parseo de HTML arbitrario. No admite SVG, imágenes externas, estilos libres ni nuevos atributos de forma automática. Ampliar solo con caso de uso y test. La base de URL debe ser confiable y explícita; no valida reputación ni autorización de destinos.
+
+CORE-02 es por instancia, no singleton. Los consumidores deben liberar observers, timers y suscripciones mediante addCleanup, y usar capture/guard para resultados asíncronos; AbortSignal no cancela automáticamente operaciones que no lo admitan. reset invalida la generación antes de liberar recursos; dispose es terminal e idempotente. Las limpiezas son síncronas, no deben reentrar en reset/dispose; errores se agregan después de intentar todas. resourceCount contabiliza registros propios, no mide memoria global. No incluye datos privados. Tests de EventTarget y doble DOM no sustituyen navegador real.
+
+## Próximos componentes
+01A.2: tokens, Button/IconButton, Panel, StateView y Field sobre estos contratos. No crear componentes duplicados. Actualizar este catálogo con consumidores efectivos y resultados reales al cierre de subfase.
+
+## Validación
+Pruebas unitarias agregadas en la ruta que npm test descubre. No ejecutadas manualmente al crear este commit; resultados pendientes de verificación. No se ha ejecutado CI integral ni validación en navegador. La revisión de seguridad y auditoría de escritores siguen pendientes para fases de persistencia.

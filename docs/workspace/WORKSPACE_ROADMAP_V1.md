@@ -38,3 +38,6 @@ Desde 01A aplicar [USABILITY](WORKSPACE_USABILITY_V1.md). El shell debe mostrar 
 
 ## Revisión de cierre 00
 Consultar [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Cierre pendiente D1 y aprobación del mantenedor; [IMPLEMENTATION_01A](WORKSPACE_IMPLEMENTATION_01A_V1.md) desglosa slices 01A.1–01A.5. Una excepción para prototipo aislado solo es válida si el mantenedor la autoriza explícitamente, sin datos reales, Firebase, cambios de perfil o deploy. No confundir excepción con cierre ni reducir gates de seguridad.
+
+## Inicio aislado 01A.1
+Excepción autorizada y registrada en PHASE_00_REVIEW; implementadas utilidades DOM/lifecycle y agregados tests específicos, aún sin veredicto de ejecución. No se conecta al shell, Firebase o páginas previas. Fase 00 no cerrada; 01A.2–01A.5 y 01–13 pendientes.

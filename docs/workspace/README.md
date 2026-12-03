@@ -1,6 +1,6 @@
 # Research Workspace V1 — Fase 00
 
-Fecha: 2026-12-02. Estado: propuesta documental para revisión, sin implementación.
+Fecha: 2026-12-02. Estado: arquitectura en revisión; 01A.1 aislada en implementación, sin persistencia ni despliegue.
 Baseline de auditoría: `35a61d16c05d1ec8f2bf4b02814dee16e359ce5a` (main). PR maestro en rama feature/research-workspace-v1; no merge automático.
 
 La Mesa de Trabajo amplía el perfil privado sin sustituir el motor público, la biblioteca, los proyectos, el cuaderno, el Tabloide 2D ni los Atlas. Leer en este orden:
@@ -38,3 +38,6 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 ## Revisión de cierre y preparación 01A
 - [Revisión Fase 00](WORKSPACE_PHASE_00_REVIEW_V1.md): coherencia, evidencia disponible y gates pendientes; no declara cierre.
 - [Plan 01A](WORKSPACE_IMPLEMENTATION_01A_V1.md): slices de componentes, superficies y fixture aislado. Pendiente autorización.
+
+## Implementación aislada 01A.1
+- [Catálogo operativo compartido](WORKSPACE_SHARED_COMPONENT_CATALOG_V1.md): CORE-01 y CORE-02, código inicial y pruebas unitarias añadidas. Autorización limitada; 00 sigue pendiente de cierre formal.

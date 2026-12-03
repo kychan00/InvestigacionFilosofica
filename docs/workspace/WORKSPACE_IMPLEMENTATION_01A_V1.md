@@ -33,3 +33,6 @@ Entidad sintética con ID estable, título, texto y revisión mock; adaptador de
 ## Rollback y control
 
 Todo código nuevo separado, flag apagado, sin cambio de rutas anteriores. Si un slice rompe compilación o pruebas, corregir antes de ampliar alcance; revertir commit de slice cuando proceda sin borrar trabajo de otras ramas. No force-push. No merge hasta autorización y gates de release. Actualizar registro de componentes con path/API/consumidores/evidencia y actualizar roadmap por entregable, no por porcentaje subjetivo.
+
+## Avance 01A.1
+Implementación inicial de CORE-01/CORE-02 bajo js/shared y pruebas unitarias en tests/workspace-shared-*.test.mjs. Ver [catálogo](WORKSPACE_SHARED_COMPONENT_CATALOG_V1.md). Validación pendiente; 01A.2–01A.5 no iniciadas. La excepción registrada no modifica gates de cierre ni seguridad.
