@@ -16,3 +16,6 @@ Editor lazy, no listeners por cada bloque fuera de vista, paginación del árbol
 
 ## Especificación detallada
 Ver [NAVIGATION](WORKSPACE_NAVIGATION_V1.md) y [EDITOR_CONTRACT](WORKSPACE_EDITOR_CONTRACT_V1.md) para páginas, accesos, foco, historial, referencias académicas y comportamiento de edición. No presentar módulos futuros como disponibles.
+
+## Diseño componible
+Una capa de tokens semánticos y primitives compartidas para las cuatro apariencias; mantener selector de tema, comportamiento y preferencias actuales. Ornamentación por shell, no duplicación de botones/paneles/modales. Ver [COMPONENT_SYSTEM](WORKSPACE_COMPONENT_SYSTEM_V1.md) para contratos y CSS aislado.

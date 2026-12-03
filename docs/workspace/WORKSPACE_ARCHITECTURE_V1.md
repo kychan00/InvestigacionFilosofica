@@ -24,3 +24,6 @@ Un bloque referencia una entidad existente mediante identificador tipado y ámbi
 - https://tiptap.dev/docs/editor/getting-started/overview
 - https://firebase.google.com/docs/firestore/manage-data/transactions
 - https://firebase.google.com/docs/firestore/quotas
+
+## Componentes compartidos
+[COMPONENT_SYSTEM](WORKSPACE_COMPONENT_SYSTEM_V1.md) define shared/dom, shared/ui, lifecycle y componentes académicos compuestos. Código nuevo se organiza por responsabilidades; no mover legacy automáticamente. shared es neutral, sin imports de Firebase, IA, editor o features; dependencias hacia contratos puros y adaptadores. UI recibe datos y callbacks, no escribe directamente.

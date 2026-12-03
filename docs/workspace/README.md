@@ -24,3 +24,7 @@ Estos cuatro documentos concretan el diseño y sustituyen alternativas prelimina
 - [Recuperación y purga](WORKSPACE_RECOVERY_PURGE_V1.md): opt-in local, borrado controlado, riesgos y gates.
 - [Aceptación académica](WORKSPACE_ACADEMIC_ACCEPTANCE_V1.md): historias verificables de uso por fase.
 Las decisiones son propuestas, no resultados de implementación. Estas especificaciones refinan los contratos previos; cualquier diferencia se resuelve mediante ADR y aprobación.
+
+## Reutilización transversal
+- [Sistema de componentes](WORKSPACE_COMPONENT_SYSTEM_V1.md): inventario de candidatos, contratos, catálogo y tokens.
+- [Plan de adopción](WORKSPACE_COMPONENT_ADOPTION_V1.md): 01A como fundación del shell y gates C01–C06. No se inicia código durante 00.

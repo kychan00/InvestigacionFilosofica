@@ -13,3 +13,6 @@ Ready: alcance delimitado, dependencias conocidas, fixtures, riesgos, criterios 
 
 ## Seguridad operacional
 Nunca secretos, cuentas reales, notas o tesis en Git, logs, fixtures, screenshots públicos o analytics. Licencias de código/dependencias y derechos del contenido se auditan separadamente. Feature flags no son autorización. No permisos compartidos ni publicación en V1. Costos con presupuesto y alertas antes de abrir funcionalidades que multipliquen lecturas/escrituras.
+
+## Regla transversal de reutilización (propuesta GOV-16)
+Antes de añadir código repetido consultar el catálogo, reutilizar contrato existente o justificar diferencia. Componentes compartidos se prueban aisladamente y en consumidores; no extraer por coincidencias superficiales ni forzar refactor de legacy. Exigir API, variantes, lifecycle, dependencias, pruebas y evidencia de consumidores. Aplicar C01–C06 de COMPONENT_ADOPTION en revisión.

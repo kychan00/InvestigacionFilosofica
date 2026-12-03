@@ -37,3 +37,10 @@ Para aceptar: registrar fecha, responsable, evidencia, versión y condiciones. L
 | WS-ADR-021 | Purga cliente vs servicio mínimo | Callable autenticada propuesta, sin rutas arbitrarias; IAM, costos y pruebas pendientes; beta bloqueada. |
 | WS-ADR-022 | Aceptación por componentes vs recorrido académico | Casos por fase y E2E con evidencia, preservación y trazabilidad. |
 No se aprueban todavía 004, 014, 015, 018, 020 o 021 por este documento; las pruebas y decisiones de plan/origen requieren evidencia.
+
+## Reutilización transversal
+| ID | Contexto / alternativas | Propuesta y consecuencia |
+|---|---|---|
+| WS-ADR-023 | UI duplicada por módulo vs componentes compartidos | ES modules y CSS semántico, composición, catálogo, lifecycle y adaptadores; shared neutral, sin Firebase/IA ni dependencia de feature. Extraer según usos reales y migrar legacy gradualmente. |
+| WS-ADR-024 | Paletas copiadas vs tokens semánticos | Reusar theme y shell existentes; alias semánticos y variantes por raíz, sin repetir CSS ni preferencias. |
+Ambos ADR propuestos, con verificación en 01A y adopción gradual.

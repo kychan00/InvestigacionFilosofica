@@ -26,3 +26,6 @@ Dependencias: 00 antes de 01; 01–03 pueden usar mocks sin escribir; 04 antes d
 
 ## Refinamiento 00C
 Contratos de editor, navegación, recuperación/purga y casos académicos versionados. Restan revisión del mantenedor, inventario de escritores completo y cierre de decisiones 013/018/019 por diseño; 004 se decide con spike en 03, 020/021 antes de beta y cualquier activación persistente que dependa de ellas. No exigir resultados de spike para comenzar shell de solo lectura tras aprobar 00; no instalar ni desplegar en esta fase.
+
+## Fundación compartida 01A
+Antes de componer el shell 01, entregar primitives de UI, lifecycle, tokens, catálogo y casos aislados conforme [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md). Es una subfase de 01; conserva numeración y PR maestro. Las fases 02–12 deben consumir componentes existentes y documentar excepciones. No iniciar 01A hasta aprobación de 00.

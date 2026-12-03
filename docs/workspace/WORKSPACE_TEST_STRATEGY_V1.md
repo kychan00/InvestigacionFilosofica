@@ -14,3 +14,6 @@ No se han corrido suites en Fase 00. Verificar documentación y diff exclusivame
 | G7 release | Suite npm test, emulador, browser mobile regression, lint/diff, build Pages, checks obligatorios, revisión de seguridad y manual |
 
 Matriz visual: 320, 390, 768, 1024, 1440; cuatro temas × claro/oscuro; teclado, touch, Safari iOS/iPad y Chromium; declarar cobertura real y emulada. Probar fallos de red, límites y cambios de proyecto rápidos. Usar dos cuentas sintéticas y no conectar emulador a prod. Presupuesto de latencia/costo/bundle definido tras baseline, no presentar objetivos como mediciones. Aceptación: cero fallos críticos observados, cero accesos cruzados en casos evaluados, cero pérdida en round-trip, sin regresión en suites existentes. Los resultados son limitados a escenarios ejecutados.
+
+## Gate 01A y contratos de componentes
+Pruebas C01–C06 de [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md): dos instancias, update/destroy, cleanup, focus, teclado, datos adversarios, temas y geometría, dependencia neutral, paridad de consumidores migrados. Galería sintética no publicada; usar discovery real de npm test. No se han ejecutado suites en 00.
