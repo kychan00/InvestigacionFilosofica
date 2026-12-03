@@ -28,3 +28,6 @@ Las decisiones son propuestas, no resultados de implementación. Estas especific
 ## Reutilización transversal
 - [Sistema de componentes](WORKSPACE_COMPONENT_SYSTEM_V1.md): inventario de candidatos, contratos, catálogo y tokens.
 - [Plan de adopción](WORKSPACE_COMPONENT_ADOPTION_V1.md): 01A como fundación del shell y gates C01–C06. No se inicia código durante 00.
+
+## Principio de sencillez operativa
+- [GOV-17: facilidad de navegación, consulta y escritura](WORKSPACE_USABILITY_V1.md). Regla solicitada por el mantenedor; 10 escenarios de aceptación propuestos y gate transversal desde 01A.

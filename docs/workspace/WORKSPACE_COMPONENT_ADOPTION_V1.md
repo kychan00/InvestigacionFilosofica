@@ -32,3 +32,6 @@ Construir SourceCard, CitationCard, NoteCard y EntityPicker sobre las fuentes ex
 | C06 | Persistencia/privacidad intactas, fixtures sintéticos; no claims de seguridad de componente visual. |
 
 Fase 01A es un subpaso de 01, no nueva iniciativa ni PR separado. No exige suite completa tras cada componente: pruebas específicas al cierre de subfase y regresión integral antes de release, conforme gobernanza. La arquitectura no está implementada aún. El mantenedor debe aprobar Fase 00 antes de comenzar 01A; los gates de persistencia y beta siguen vigentes.
+
+## C07 — Claridad de composición
+Los componentes compartidos deben simplificar el recorrido, no generar capas visibles innecesarias: navegación estable, nombres coherentes, acción primaria, foco, retorno y opciones secundarias accesibles. Revisar GOV-17 y U01–U10 al componer el shell; no crear una pantalla o modal por cada componente.

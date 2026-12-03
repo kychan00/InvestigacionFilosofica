@@ -29,3 +29,6 @@ Contratos de editor, navegación, recuperación/purga y casos académicos versio
 
 ## Fundación compartida 01A
 Antes de componer el shell 01, entregar primitives de UI, lifecycle, tokens, catálogo y casos aislados conforme [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md). Es una subfase de 01; conserva numeración y PR maestro. Las fases 02–12 deben consumir componentes existentes y documentar excepciones. No iniciar 01A hasta aprobación de 00.
+
+## Gate transversal GOV-17
+Desde 01A aplicar [USABILITY](WORKSPACE_USABILITY_V1.md). El shell debe mostrar orientación y accesos claros antes de añadir módulos; fases posteriores verifican consulta, escritura, retorno y concentración conforme U01–U10. No añadir complejidad visible por cada entidad técnica. Sin cambio en los gates de persistencia, beta o aprobación de 00.

@@ -31,3 +31,6 @@ Estado: especificación de casos, no resultados. Los módulos se habilitan por f
 
 ## Criterios transversales
 Aprobación por evidencia, no por cantidad de campos llenos. La investigación no requiere hipótesis ni metodología predefinida. Ningún dato de lectura o escritura sale a analítica/IA por defecto. Las exportaciones de citas requieren revisión académica cuando metadatos incompletos. Todo bloque futuro debe tener comportamiento de versión desconocida y exportación. Aceptación de UX por usuario no reemplaza pruebas de seguridad, accesibilidad y preservación. Las fases 01–04 usan datos simulados antes de activar persistencia.
+
+## Usabilidad transversal
+Además de A01–A16, ejecutar U01–U10 de [USABILITY](WORKSPACE_USABILITY_V1.md) según fase habilitada. Verificar recorrido sin tutorial obligatorio, consulta de fuentes sin perder borrador, accesos directos y retorno; registrar pasos, bloqueos y dispositivos. No considerar un recorrido aprobado únicamente porque sus componentes funcionan por separado.

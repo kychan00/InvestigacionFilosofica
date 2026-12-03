@@ -19,3 +19,6 @@ Ver [NAVIGATION](WORKSPACE_NAVIGATION_V1.md) y [EDITOR_CONTRACT](WORKSPACE_EDITO
 
 ## Diseño componible
 Una capa de tokens semánticos y primitives compartidas para las cuatro apariencias; mantener selector de tema, comportamiento y preferencias actuales. Ornamentación por shell, no duplicación de botones/paneles/modales. Ver [COMPONENT_SYSTEM](WORKSPACE_COMPONENT_SYSTEM_V1.md) para contratos y CSS aislado.
+
+## Sencillez sin perder identidad visual
+GOV-17: priorizar el área de trabajo, controles comunes reconocibles y divulgación progresiva de opciones avanzadas. Modo concentración reversible, sin ocultar estado de guardado ni salida. Mantener los cuatro temas ornamentales y composición responsive, sin superponer controles. No confundir simplicidad de interacción con estética minimalista. Ver [USABILITY](WORKSPACE_USABILITY_V1.md).

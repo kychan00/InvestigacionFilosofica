@@ -20,3 +20,6 @@ Escritorio: navegación izquierda, página centro, inspector derecho con fuentes
 
 ## Casos de aceptación
 N01: usuario sin proyectos crea página personal tras habilitar V1; N02: abrir proyecto anterior conserva biblioteca y notas; N03: enlace a página borrada o UID distinto no revela datos; N04: cambiar página con guardado fallido conserva borrador; N05: navegación atrás/adelante y restauración de sesión no mezclan proyectos; N06: mover a descendiente rechazado; N07: mismo proyecto en móvil/tablet/escritorio, acceso a cuaderno y Atlas sin duplicación; N08: flag apagado mantiene perfil; N09: cambio de tema no reinicia editor ni pierde selección. No ejecutar estos casos en fase documental.
+
+## Prioridad de navegación (GOV-17)
+Organizar, consultar y escribir son intenciones principales, no modos separados ni almacenes nuevos. Mantener acceso directo a última página, proyecto y creación libre, contexto visible y retorno estable. Agrupar herramientas especializadas; evitar navegación redundante, modal sobre modal y configuraciones previas obligatorias. Panel contextual para fuentes/notas sin abandonar borrador, con alternativa de vista completa accesible. Ver [USABILITY](WORKSPACE_USABILITY_V1.md) para objetivos U01–U10.

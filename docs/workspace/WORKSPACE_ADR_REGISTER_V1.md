@@ -44,3 +44,8 @@ No se aprueban todavía 004, 014, 015, 018, 020 o 021 por este documento; las pr
 | WS-ADR-023 | UI duplicada por módulo vs componentes compartidos | ES modules y CSS semántico, composición, catálogo, lifecycle y adaptadores; shared neutral, sin Firebase/IA ni dependencia de feature. Extraer según usos reales y migrar legacy gradualmente. |
 | WS-ADR-024 | Paletas copiadas vs tokens semánticos | Reusar theme y shell existentes; alias semánticos y variantes por raíz, sin repetir CSS ni preferencias. |
 Ambos ADR propuestos, con verificación en 01A y adopción gradual.
+
+## Claridad de interacción
+| ID | Contexto / alternativas | Propuesta y consecuencia |
+|---|---|---|
+| WS-ADR-025 | Exponer todos los módulos como pantallas equivalentes vs divulgación progresiva | Navegación estable, tres intenciones primarias y herramientas contextuales; conservar todas las capacidades, sin modos obligatorios ni duplicar datos. GOV-17 solicitado por mantenedor; detalles de diseño pendientes de validación U01–U10. |

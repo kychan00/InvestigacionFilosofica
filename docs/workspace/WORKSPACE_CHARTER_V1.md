@@ -21,6 +21,8 @@ Un entorno privado, libre y personalizable para descubrir, seleccionar, estudiar
 | GOV-13 | Flujo esencial independiente de IA. |
 | GOV-14 | Costos, rendimiento y mantenimiento acotados. |
 | GOV-15 | Decisiones, riesgos y evidencia revisables. |
+| GOV-16 | Reutilización transversal: consultar y componer componentes compartidos antes de duplicar código; ver gobernanza. |
+| GOV-17 | Sencillez operativa: navegación, consulta y escritura fáciles; complejidad avanzada opcional, sin pérdida de funciones ni datos. Ver [criterios de usabilidad](WORKSPACE_USABILITY_V1.md). |
 
 ## Alcance V1
 Shell privado, páginas jerárquicas y bloques, notas y referencias reutilizables, lecturas, protocolo, conceptos, problemas, posiciones y argumentos, vistas de Atlas y Tabloide, escritura, bitácora, tareas, exportación/restauración. V1 inicial: shell, páginas, bloques básicos, persistencia segura, integración de cuaderno, exportación JSON/Markdown; lo demás progresivo.

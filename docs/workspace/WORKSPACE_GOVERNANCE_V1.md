@@ -16,3 +16,6 @@ Nunca secretos, cuentas reales, notas o tesis en Git, logs, fixtures, screenshot
 
 ## Regla transversal de reutilización (propuesta GOV-16)
 Antes de añadir código repetido consultar el catálogo, reutilizar contrato existente o justificar diferencia. Componentes compartidos se prueban aisladamente y en consumidores; no extraer por coincidencias superficiales ni forzar refactor de legacy. Exigir API, variantes, lifecycle, dependencias, pruebas y evidencia de consumidores. Aplicar C01–C06 de COMPONENT_ADOPTION en revisión.
+
+## GOV-17 — Sencillez operativa
+Regla solicitada por el mantenedor: la mesa no debe convertirse en un rompecabezas. Cada fase debe justificar la tarea, acceso principal, retorno, uso móvil, estados y continuidad del borrador. Aplicar U01–U10 de [WORKSPACE_USABILITY_V1.md](WORKSPACE_USABILITY_V1.md) según capacidad disponible. La facilidad no autoriza reducir seguridad, accesibilidad o trazabilidad. Los objetivos concretos de interacción son propuestas pendientes de validación.
