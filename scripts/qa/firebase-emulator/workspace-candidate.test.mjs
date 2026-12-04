@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp,deleteField,writeBatch,Timestamp} from "firebase/firestore";
+if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
+const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
+const env=await initializeTestEnvironment({projectId:"demo-workspace-candidate",firestore:{rules}});
+const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
+const outsider=env.authenticatedContext("bob",{email_verified:true}).firestore();
+const unverified=env.authenticatedContext("alice",{email_verified:false}).firestore();
+const anon=env.unauthenticatedContext().firestore();
+const base=["users","alice","projects","p"],personal=["users","alice","workspace","personal"];
+const at=(db,...parts)=>doc(db,...base,...parts);
+const ts=Timestamp.fromMillis(1000);
+const page=(parentPageId=null,status="active")=>({schemaVersion:1,title:"P",parentPageId,rank:1024,status,revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[],structureRevision:1,createdAt:ts,updatedAt:ts});
+const block=(pageId="a",extra={})=>({schemaVersion:1,pageId,rank:1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text:"Original"}]},lastOperationId:null,lastOperationKind:null,createdAt:ts,updatedAt:ts,...extra});
+const save=(extra={})=>({payload:{content:[{text:"Nuevo"}]},revision:2,lastOperationId:"save-1",lastOperationKind:"save",updatedAt:serverTimestamp(),...extra});
+async function seed({root={},pages={a:page()},blocks={b:block()},path=base}={}){
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  await setDoc(doc(db,...path),{...(path===personal?{schemaVersion:1}:{workspaceVersion:1}),status:"active",treeRevision:1,...root});
+  for(const [id,data] of Object.entries(pages))await setDoc(doc(db,...path,"wsPages",id),data);
+  for(const [id,data] of Object.entries(blocks))await setDoc(doc(db,...path,"wsBlocks",id),data);
+  await setDoc(doc(db,...path,"wsRevisions","h"),{fixture:true});
+ });
+}
+test("verified owner reads known workspace collections; other identities cannot get or list or write",async()=>{
+ await seed();
+ for(const kind of ["wsPages","wsBlocks","wsRevisions"]){
+  const id={wsPages:"a",wsBlocks:"b",wsRevisions:"h"}[kind];
+  await assertSucceeds(getDoc(at(owner,kind,id)));await assertSucceeds(getDocs(collection(owner,...base,kind)));
+  for(const db of [outsider,unverified,anon]){
+   await assertFails(getDoc(at(db,kind,id)));await assertFails(getDocs(collection(db,...base,kind)));await assertFails(updateDoc(at(db,kind,id),{revision:2}));await assertFails(deleteDoc(at(db,kind,id)));
+  }
+ }
+});
+test("unknown nested collections and arbitrary depth denied even to owner",async()=>{
+ await seed();
+ for(const path of [[...base,"wsConcepts","x"],[...base,"unknown","x"],[...base,"wsPages","a","hidden","x"],["users","alice","unexpected","x"]]){
+  await assertFails(getDoc(doc(owner,...path)));await assertFails(setDoc(doc(owner,...path),{secret:"x"}));
+ }
+});
+test("legacy profile merge and known user collections remain permitted",async()=>{
+ await env.clearFirestore();
+ const profile=doc(owner,"users","alice");await assertSucceeds(setDoc(profile,{displayName:"Alice"}));await assertSucceeds(setDoc(profile,{profileShell:"territory"},{merge:true}));
+ for(const kind of ["library","workBibliographies","savedAuthors","authorIdentityDecisions"]){
+  const ref=doc(owner,"users","alice",kind,"x");await assertSucceeds(setDoc(ref,{title:"Legacy"}));await assertSucceeds(updateDoc(ref,{title:"Editado"}));await assertSucceeds(getDoc(ref));await assertSucceeds(getDocs(collection(owner,"users","alice",kind)));await assertSucceeds(deleteDoc(ref));
+ }
+ await assertFails(deleteDoc(profile));
+});
+test("legacy project create edit pause archive and sweep remain possible",async()=>{
+ await env.clearFirestore();
+ await assertSucceeds(setDoc(at(owner),{title:"Legacy",status:"active"}));
+ for(const kind of ["subprojects","works","authors","notes","noteBoards","noteLinks"]){await assertSucceeds(setDoc(at(owner,kind,"x"),{title:"Legacy"}));}
+ await assertSucceeds(updateDoc(at(owner),{status:"paused"}));await assertSucceeds(updateDoc(at(owner,"notes","x"),{title:"Editado"}));
+ await assertSucceeds(updateDoc(at(owner),{status:"archived"}));await assertSucceeds(updateDoc(at(owner),{deleting:true,updatedAt:serverTimestamp()}));
+ await assertFails(updateDoc(at(owner),{deleting:false}));await assertFails(setDoc(at(owner,"works","new"),{title:"No"}));
+ for(const kind of ["subprojects","works","authors","notes","noteBoards","noteLinks"]){await assertSucceeds(deleteDoc(at(owner,kind,"x")));}
+ await assertSucceeds(deleteDoc(at(owner)));await assertSucceeds(getDocs(collection(owner,...base,"notes")));
+});
+test("protected project rejects legacy deleting, marker removal and direct delete",async()=>{
+ await seed();await assertSucceeds(updateDoc(at(owner),{title:"Nuevo"}));
+ for(const patch of [{deleting:true},{workspaceVersion:deleteField()},{workspaceVersion:2},{treeRevision:2},{purging:true}])await assertFails(updateDoc(at(owner),patch));
+ await assertFails(deleteDoc(at(owner)));
+});
+test("client cannot activate a new workspace root",async()=>{
+ await env.clearFirestore();await assertSucceeds(setDoc(at(owner),{title:"Legacy",status:"active"}));
+ await assertFails(updateDoc(at(owner),{workspaceVersion:1,treeRevision:1}));await assertFails(setDoc(doc(owner,...personal),{schemaVersion:1,status:"active",treeRevision:1}));
+ await assertFails(setDoc(at(owner,"wsPages","a"),page()));
+});
+test("ordinary save allowed only on existing supported block and increments revision",async()=>{
+ await seed();await assertSucceeds(updateDoc(at(owner,"wsBlocks","b"),save()));
+ assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().revision,2);
+ await assertFails(updateDoc(at(owner,"wsBlocks","b"),save({revision:3})));
+ await assertFails(updateDoc(at(owner,"wsBlocks","b"),save({revision:4,lastOperationId:"other"})));
+});
+test("ordinary save denies forged immutable metadata and invalid top-level payload",async()=>{
+ await seed();
+ for(const patch of [{pageId:"other"},{rank:10},{status:"trashed"},{type:"heading"},{typeVersion:2},{schemaVersion:2},{createdAt:serverTimestamp()},{updatedAt:ts},{lastOperationKind:"structure"},{uid:"bob"},{payload:{content:[],semanticRole:"hypothesis"}},{payload:{content:"not-list"}},{payload:{content:[],extra:true}}])await assertFails(updateDoc(at(owner,"wsBlocks","b"),save(patch)));
+});
+test("archived and paused projects remain readable but not writable",async()=>{
+ for(const status of ["archived","paused"]){await seed({root:{status}});await assertSucceeds(getDoc(at(owner,"wsBlocks","b")));await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));}
+});
+test("deleting or purging root denies workspace and legacy changes",async()=>{
+ for(const root of [{deleting:true},{purging:true}]){await seed({root});await assertFails(getDoc(at(owner,"wsBlocks","b")));await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));await assertFails(setDoc(at(owner,"notes","new"),{title:"No"}));}
+});
+test("ancestor archived, missing or cyclic denies save",async()=>{
+ for(const pages of [{a:page("parent"),parent:page(null,"trashed")},{a:page("missing")},{a:page("a")}]){await seed({pages});await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));}
+});
+test("eight levels allowed, ninth denied",async()=>{
+ for(const count of [8,9]){
+  const pages=Object.fromEntries(Array.from({length:count},(_,i)=>["p"+i,page(i===0?null:"p"+(i-1))]));
+  await seed({pages,blocks:{b:block("p"+(count-1))}});
+  const result=updateDoc(at(owner,"wsBlocks","b"),save());
+  if(count===8)await assertSucceeds(result);else await assertFails(result);
+ }
+});
+test("same atomic request cannot archive project and save block",async()=>{
+ await seed();const batch=writeBatch(owner);batch.update(at(owner),{status:"archived"});batch.update(at(owner,"wsBlocks","b"),save());await assertFails(batch.commit());
+});
+test("atomic citations and unknown block versions read only",async()=>{
+ for(const extra of [{type:"citationRef",payload:{literal:"Captured"}},{typeVersion:2}]){await seed({blocks:{b:block("a",extra)}});await assertSucceeds(getDoc(at(owner,"wsBlocks","b")));await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));}
+});
+test("structural creation deletion and checkpoint mutation still denied",async()=>{
+ await seed();await assertFails(setDoc(at(owner,"wsBlocks","new"),block()));await assertFails(deleteDoc(at(owner,"wsBlocks","b")));await assertFails(updateDoc(at(owner,"wsPages","a"),{title:"New"}));await assertFails(setDoc(at(owner,"wsRevisions","new"),{fixture:true}));await assertFails(updateDoc(at(owner,"wsRevisions","h"),{fixture:false}));await assertFails(deleteDoc(at(owner,"wsRevisions","h")));
+});
+test("personal scope supports same narrow save without permitting root writes",async()=>{
+ await seed({path:personal});const ref=doc(owner,...personal,"wsBlocks","b");
+ await assertSucceeds(getDoc(ref));await assertSucceeds(updateDoc(ref,save()));await assertFails(getDoc(doc(outsider,...personal,"wsBlocks","b")));await assertFails(updateDoc(doc(owner,...personal),{status:"archived"}));
+});
+test.after(async()=>env.cleanup());

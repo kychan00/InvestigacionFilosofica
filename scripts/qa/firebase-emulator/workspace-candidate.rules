@@ -1,0 +1,166 @@
+rules_version = '2';
+// CANDIDATE FOR LOCAL EMULATOR ONLY. Not referenced by firebase.json.
+// Deliberately incomplete: activation, structure, checkpoints and purge denied.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+    function safeId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$')
+        && !id.matches('^__.*__$') && !(id in ['constructor', 'prototype']);
+    }
+    function counter(n) {
+      return n is int && n >= 1 && n <= 9007199254740991;
+    }
+    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision']); }
+    function notPurging(d) { return d.get('purging', false) == false && d.get('status', '') != 'purging'; }
+    function notDeleting(d) { return d.get('deleting', false) == false; }
+    function legacyProjectCreate(d) {
+      return !marked(d) && !d.keys().hasAny(['purging']) && notDeleting(d);
+    }
+    function projectUpdate(old, next) {
+      return notPurging(old) && notPurging(next)
+        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','purging'])
+        && (marked(old) ? notDeleting(next) :
+          (old.get('deleting', false) == true
+            ? next.get('deleting', false) == true && next.diff(old).affectedKeys().hasOnly(['deleting','updatedAt'])
+            : next.get('deleting', false) in [true,false]));
+    }
+    function legacyChild(kind) {
+      return kind in ['subprojects','works','authors','notes','noteBoards','noteLinks'];
+    }
+    function legacyWritable(uid,pid) {
+      let p = getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data;
+      // Legacy paused/archived editing is intentionally unchanged.
+      return notDeleting(p) && notPurging(p);
+    }
+    function legacyDeletable(uid,pid) {
+      let p = get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data;
+      return notPurging(p) && (notDeleting(p) || !marked(p));
+    }
+    function readableRoot(d,personal) {
+      return (personal ? d.get('schemaVersion',0) == 1 : d.get('workspaceVersion',0) == 1)
+        && counter(d.treeRevision) && notDeleting(d) && notPurging(d)
+        && (personal ? d.status in ['active','archived'] : d.status in ['active','paused','archived']);
+    }
+    function writableRoot(d,personal) {
+      return readableRoot(d,personal) && d.status == 'active';
+    }
+    // Bounded ancestor traversal: 8 page reads max, no recursion.
+    function activePage(d) {
+      return d.schemaVersion == 1 && d.status == 'active' && counter(d.revision)
+        && (d.parentPageId == null || safeId(d.parentPageId));
+    }
+    function activeChain1(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null);
+    }
+    function activeChain2(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain1(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain3(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain2(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain4(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain3(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain5(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain4(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain6(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain5(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain7(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain6(uid,rootCollection,rootId,d.parentPageId));
+    }
+    function activeChain8(uid,rootCollection,rootId,pageId) {
+      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain7(uid,rootCollection,rootId,d.parentPageId));
+    }
+    // Top-level payload validation only. No arbitrary recursive validation
+    // of text runs or exact UTF-8 byte counts in Rules. Codec remains mandatory.
+    function contentList(p) { return p.content is list && p.content.size() <= 1024; }
+    function payloadAllowed(t,p,old) {
+      return p is map && (
+        (t == 'paragraph' && p.keys().hasAll(['content']) && p.keys().hasOnly(['content','semanticRole'])
+          && contentList(p) && p.get('semanticRole',null) == old.get('semanticRole',null)
+          && (!p.keys().hasAny(['semanticRole']) || p.semanticRole in ['reflection','hypothesis','question','paraphrase','objection','synthesis']))
+        || (t == 'heading' && p.keys().hasAll(['content','level']) && p.keys().hasOnly(['content','level'])
+          && contentList(p) && p.level in [1,2,3])
+        || (t == 'quoteText' && p.keys().hasAll(['content']) && p.keys().hasOnly(['content','attribution'])
+          && contentList(p) && p.get('attribution',null) == old.get('attribution',null)
+          && (!p.keys().hasAny(['attribution']) || (p.attribution is string && p.attribution.size() <= 1000)))
+        || (t == 'todo' && p.keys().hasAll(['content','checked']) && p.keys().hasOnly(['content','checked'])
+          && contentList(p) && p.checked is bool)
+        || (t == 'list' && p.keys().hasAll(['kind','items']) && p.keys().hasOnly(['kind','items'])
+          && p.kind in ['bullet','ordered'] && p.items is list && p.items.size() <= 100)
+      );
+    }
+    function ordinarySave(old,next) {
+      let keys = ['pageId','rank','status','revision','schemaVersion','type','typeVersion','payload','lastOperationId','lastOperationKind','createdAt','updatedAt'];
+      return old.keys().hasAll(keys) && old.keys().hasOnly(keys)
+        && next.keys().hasAll(keys) && next.keys().hasOnly(keys)
+        && old.schemaVersion == 1 && old.typeVersion == 1 && old.status == 'active'
+        && safeId(old.pageId) && counter(old.rank) && counter(old.revision)
+        && counter(next.revision) && next.revision == old.revision + 1
+        && next.diff(old).affectedKeys().hasOnly(['payload','revision','lastOperationId','lastOperationKind','updatedAt'])
+        && old.createdAt is timestamp && next.updatedAt == request.time
+        && next.updatedAt >= old.createdAt
+        && safeId(next.lastOperationId) && next.lastOperationId != old.lastOperationId
+        && next.lastOperationKind == 'save'
+        && payloadAllowed(old.type,next.payload,old.payload);
+    }
+    function workspaceCollection(kind) { return kind in ['wsPages','wsBlocks','wsRevisions']; }
+
+    match /users/{uid} {
+      // Keep legacy profile merge behavior. Account purge protocol not yet designed.
+      allow get: if owner(uid);
+      allow create,update: if owner(uid);
+      allow delete: if false;
+      match /{kind}/{entryId} {
+        allow read,write: if owner(uid) && kind in ['library','workBibliographies','savedAuthors','authorIdentityDecisions'];
+      }
+      match /projects/{pid} {
+        allow read: if owner(uid);
+        allow create: if owner(uid) && legacyProjectCreate(request.resource.data);
+        allow update: if owner(uid) && projectUpdate(resource.data,request.resource.data);
+        allow delete: if owner(uid) && !marked(resource.data) && notPurging(resource.data)
+          && resource.data.get('deleting',false) == true;
+        match /{kind}/{entryId} {
+          // Reads remain available for legacy cleanup/listeners after root removal.
+          allow read: if owner(uid) && legacyChild(kind);
+          allow create,update: if owner(uid) && legacyChild(kind) && legacyWritable(uid,pid);
+          allow delete: if owner(uid) && legacyChild(kind) && legacyDeletable(uid,pid);
+          allow read: if owner(uid) && workspaceCollection(kind)
+            && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
+          allow update: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
+            && ordinarySave(resource.data,request.resource.data)
+            && activeChain8(uid,'projects',pid,resource.data.pageId);
+        }
+      }
+      match /workspace/personal {
+        allow get: if owner(uid);
+        allow create,update,delete: if false;
+        match /{kind}/{entryId} {
+          allow read: if owner(uid) && workspaceCollection(kind)
+            && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
+          allow update: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
+            && ordinarySave(resource.data,request.resource.data)
+            && activeChain8(uid,'workspace','personal',resource.data.pageId);
+        }
+      }
+      // Settings and future workspace collections remain denied.
+    }
+    match /{document=**} { allow read,write: if false; }
+  }
+}

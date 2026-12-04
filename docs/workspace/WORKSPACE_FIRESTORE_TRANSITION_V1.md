@@ -38,3 +38,6 @@ Auditar normalización de checkpoints automáticos (metadata lastOperationId/upd
 
 ## 04B.1 — conversión aislada
 Ver WORKSPACE_FIRESTORE_CODEC_V1.md: DTO físicos, rutas exactas, lectura de ciclo de vida, campos explícitos, separación dominio/transporte, timestamps confirmados normalizados y clase de operación para replay. Encode de fixtures no equivale a escritura SDK; reglas, índices y timestamps de servidor pendientes. 15 casos diferidos. Revisión estática confirma que el plan estructural ya elimina lastOperationId/updatedAt antes de construir checkpoints; no se modifica ese comportamiento. Sin SDK ni conexión.
+
+## 04B.2 — rules candidatas iniciales
+Ver WORKSPACE_RULES_CANDIDATE_V1.md. Candidata aislada sin wildcard permisivo, rutas legacy explícitas, marcador protegido, lectura Workspace y guardado ordinario acotado con ancestros y getAfter. Activación y estructura denegadas. 16 escenarios de emulador escritos y diferidos; sin instalación/compilación/ejecución. No modificar reglas activas ni configuración. Próximo: cobertura legacy real y completar invariantes estructurales. G-S1 pendiente.
