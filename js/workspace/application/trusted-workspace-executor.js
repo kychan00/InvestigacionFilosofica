@@ -8,6 +8,7 @@ import {planFirestoreCheckpointRestore} from "./firestore-checkpoint-restore-pla
 import {workspaceDocumentPath,decodePageRecord,decodeBlockRecord,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail,WorkspaceRepositoryError,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 import {validateScope} from "../domain/block-schema.js";
+import {operationReceiptPath,fingerprintOperation,createOperationReceipt,readOperationReceipt} from "./workspace-operation-receipt.js";
 
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
@@ -102,14 +103,37 @@ async function observations(tx,actor,request,rootPath,reserve){
 // implement an atomic transaction, repeat callbacks safely, and return the
 // exact callback value only after confirmation. It is a trusted dependency,
 // not a client-supplied object or a security boundary by itself.
-export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,runTransaction,allocateCheckpointId}={}){
+export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,runTransaction,allocateCheckpointId,receiptDigest=null}={}){
   if(synthetic!==true||typeof authorize!=="function"||typeof runTransaction!=="function"||typeof allocateCheckpointId!=="function")fail("INVALID","Puerto sintético explícito requerido.");
-  async function execute(request,credential){
+  if(receiptDigest!==null&&typeof receiptDigest!=="function")fail("INVALID","Huella confiable inválida.");
+  async function context(request,credential){
     const cmd=canonicalRequest(request);
     const identity=await authorize(credential,cmd.scope);
     if(!identity||identity.emailVerified!==true||identity.allowed!==true)fail("UNAUTHENTICATED","Acceso al ámbito no autorizado.");
     const actor=Object.freeze({uid:identity.uid,emailVerified:true});
     const rootPath=workspaceDocumentPath(actor.uid,cmd.scope,"wsPages",cmd.operation.operationId).slice(0,-2);
+    const receiptPath=receiptDigest?operationReceiptPath(actor.uid,cmd.scope,cmd.operation.operationId):null;
+    const fingerprint=receiptDigest?await fingerprintOperation({actor,request:cmd,digest:receiptDigest}):null;
+    return {cmd,actor,rootPath,receiptPath,fingerprint};
+  }
+  async function inspect(tx,{cmd,actor,rootPath,receiptPath,fingerprint}){
+    const root=await tx.get(rootPath);
+    if(!root)fail("NOT_FOUND","Ámbito no disponible.");
+    decodeWorkspaceRoot(cmd.scope,root); // archived/paused allowed; deleting/purging denied
+    return readOperationReceipt({actor,request:cmd,fingerprint,data:await tx.get(receiptPath)});
+  }
+  async function reconcile(request,credential){
+    if(!receiptDigest)fail("INVALID","Registro de recibos no habilitado.");
+    const ctx=await context(request,credential),attempts=new Set();
+    const result=await runTransaction(async tx=>{
+      const found=await inspect(tx,ctx);attempts.add(found);return found;
+    });
+    if(!attempts.has(result))fail("ACK_UNKNOWN","Lectura de confirmación no verificable.");
+    return result;
+  }
+  async function execute(request,credential){
+    const ctx=await context(request,credential);
+    const {cmd,actor,rootPath,receiptPath,fingerprint}=ctx;
     const ids=new Map(),attempts=new Set();
     let staged=false;
     const reserve=blockId=>{
@@ -124,6 +148,10 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
     try{
       const confirmed=await runTransaction(async tx=>{
         if(!tx||typeof tx.get!=="function"||typeof tx.list!=="function"||typeof tx.stageWrites!=="function")fail("INVALID","Puerto transaccional incompleto.");
+        if(receiptPath){
+          const found=await inspect(tx,ctx);
+          if(found.status==="committed"){const replay=freeze({...found.receipt,replayed:true});attempts.add(replay);return replay;}
+        }
         const observation=await observations(tx,actor,cmd,rootPath,reserve);
         const plan=routes[cmd.kind]({actor,scope:cmd.scope,operation:cmd.operation,observation});
         assertPlan(plan,actor,cmd,rootPath);
@@ -132,7 +160,8 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
           ...(Object.hasOwn(plan,"treeRevision")?{treeRevision:plan.treeRevision}:{}),
           ...(Object.hasOwn(plan,"structureRevision")?{structureRevision:plan.structureRevision}:{}),
           ...(Object.hasOwn(plan,"blockRevision")?{blockId:plan.blockId,blockRevision:plan.blockRevision,checkpointId:plan.checkpointId}:{})});
-        if(plan.writes.length){staged=true;await tx.stageWrites(plan.writes);}
+        const writes=receiptPath?[...plan.writes,createOperationReceipt({actor,request:cmd,fingerprint,summary})]:plan.writes;
+        if(writes.length){staged=true;await tx.stageWrites(Object.freeze(writes));}
         attempts.add(summary);
         return summary;
       });
@@ -146,5 +175,5 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
       fail("INVALID","No se pudo preparar la transacción.");
     }
   }
-  return Object.freeze({execute});
+  return Object.freeze({execute,reconcile});
 }

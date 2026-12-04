@@ -65,3 +65,6 @@ Contrato común de ejecutor sintético con dispatch cerrado, identidad inyectada
 
 ## 04B.2 — décimo corte
 Restauración de contenido histórico de bloque compatible por ejecutor sintético común, incluso checkpoint de split/join con ID opaco. CAS, fuente válida y par atómico con snapshot previo; sin cambios estructurales implícitos. 16 unitarios diferidos. Reconciliación durable, restauración estructural integral y activación pendientes.
+
+## 04B.2 — undécimo corte
+Recibo atómico de operación y reconciliación sintética read-only, huella de comando/actor/ámbito, replay explícito y ausencia incierta. Colección wsOperations propuesta, denegada al cliente. 12 unitarios diferidos; activación, retención/purga y puerto real pendientes. Ver WORKSPACE_OPERATION_RECEIPTS_V1.md.
