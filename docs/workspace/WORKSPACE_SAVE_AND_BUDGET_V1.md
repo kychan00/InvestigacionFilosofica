@@ -30,3 +30,6 @@ MVP de escritura: probar ack remoto, offline, reconnect, dos pestañas, conflict
 
 ## Refinamiento de recuperación durable
 [RECOVERY_PURGE](WORKSPACE_RECOVERY_PURGE_V1.md) concreta opt-in IndexedDB, riesgos del mismo origen, ack, restauración y límites propuestos. No activar hasta pruebas y revisión; no prometer garantía ante eviction/crash. La estimación previa se mantiene ilustrativa; medir consultas paginadas completas y mutaciones estructurales en 03/04.
+
+## Implementación sintética 04A.2
+Controlador page-bound con ventana 1250 ms/10 s, una solicitud en vuelo y reintento explícito. Estado reviewed tras comparación y conservación de borrador: aplicar explícitamente. Ver WORKSPACE_PHASE_04_PREPARATION_V1.md. No implica confirmación Firestore ni recuperación tras recarga; sin medición.
