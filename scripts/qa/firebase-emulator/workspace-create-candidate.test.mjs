@@ -88,4 +88,14 @@ test("personal creation succeeds, other identity and nonactive root denied",asyn
  await seed({path:personal});await assertFails(createPage({path:personal,db:other}));await assertSucceeds(createPage({path:personal}));await assertSucceeds(createBlock({path:personal}));
  await seed({root:{status:"archived"}});await assertFails(createPage());await assertFails(createBlock());
 });
+test("complete academic template remains denied to client; no partial records",async()=>{
+ for(const sections of [["Objeto de estudio","Problemática","Problema y pregunta","Justificación","Objetivos","Metodología","Delimitación"],["Edición consultada","Pregunta y tesis del autor","Argumentos y conceptos","Citas y localizadores","Reflexiones y objeciones"]]){
+  await seed();const b=writeBatch(owner);
+  b.update(at(project),{treeRevision:2,lastTreeOperationId:"template-1",lastTreePageId:"new",updatedAt:serverTimestamp()});
+  b.set(at(project,owner,"wsPages","new"),{...freshPage(),templateId:sections.length===7?"protocol":"reading",kind:"template",outline:sections});
+  for(const [i,title] of sections.entries())b.set(at(project,owner,"wsBlocks","h"+i),{...freshBlock("heading",{level:2,content:[{text:title}]},"template-1","new"),rank:(i+1)*1024,lastOperationKind:"template"});
+  await assertFails(b.commit());assert.equal((await getDoc(at(project))).data().treeRevision,1);assert.equal((await getDoc(at(project,owner,"wsPages","new"))).exists(),false);
+  for(let i=0;i<sections.length;i++)assert.equal((await getDoc(at(project,owner,"wsBlocks","h"+i))).exists(),false);
+ }
+});
 test.after(async()=>env.cleanup());

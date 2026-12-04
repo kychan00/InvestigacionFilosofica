@@ -50,3 +50,6 @@ Corrección estática de duplicación de servicio de rules; restauración histó
 
 ## 04B.2 — quinto corte
 Creación mínima de página libre (raíz + página) y bloque vacío (página + bloque), contadores y marcadores vinculados, subpágina hasta ocho niveles para creación de página. Plantillas remotas, refs, movimientos, límites globales y activación pendientes. 12 escenarios emulador + 2 unitarios diferidos. Sin compilación, conexión ni despliegue.
+
+## 04B.2 — sexto corte
+Compilador atómico de plantillas con inventario completo y CAS, codec físico, 7/9 descriptores de escritura, timestamps de servidor separados. Requiere ejecutor confiable aprobado, no implementado. Denegación cliente conservada; 13 unitarios + 1 escenario emulador diferidos. Ver WORKSPACE_TEMPLATE_TRANSACTION_V1.md.
