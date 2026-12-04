@@ -1,3 +1,4 @@
+import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
 import {createPageTree} from "../domain/page-tree.js";
 import {createBlockDocument} from "../domain/block-document.js";
 import {validBlockId,validateScope} from "../domain/block-schema.js";
@@ -20,7 +21,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const model=createBlockDocument({pageId:p.id,scope,initial:[...blocks.values()].filter(b=>b.pageId===p.id)});
       for(const b of model.snapshot())blocks.set(b.id,Object.freeze({...b,lastOperationId:null,updatedAt:null}));
     }
-    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion});
+    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map()});
   }
   const sessions=new Set();
   let offline=false,loseNextAck=false;
@@ -40,7 +41,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const s=root(),page=s.pages.get(pageId);
       if(!page)fail("NOT_FOUND","Página no disponible.");
       const blocks=[...s.blocks.values()].filter(b=>b.pageId===pageId).sort((a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0));
-      return Object.freeze({page,visible:s.pages.visible(pageId),blocks:Object.freeze(blocks),synthetic:true});
+      return Object.freeze({page,structureRevision:s.structures.get(pageId),visible:s.pages.visible(pageId),blocks:Object.freeze(blocks),synthetic:true});
     }
     function saveBlock(operation){
       const s=root(true),b=s.blocks.get(operation?.blockId);
@@ -58,7 +59,47 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Resultado no confirmado; reintente la misma operación.");}
       return Object.freeze({status:"confirmed",block:next,replayed:false});
     }
-    return Object.freeze({readPage,saveBlock,close(){token.active=false;sessions.delete(token);}});
+    function mutateStructure(op){
+      const s=root(true);validateStructuralOperation(op);
+      if(!s.pages.visible(op.pageId))fail("NOT_FOUND","Página no disponible.");
+      const revision=s.structures.get(op.pageId),last=s.lastStructural.get(op.pageId);
+      const records=[...s.blocks.values()].filter(b=>b.pageId===op.pageId);
+      if(last?.operation.operationId===op.operationId){
+        if(equal(last.operation,op)&&last.revision===revision&&last.vector.length===records.length&&last.vector.every(v=>s.blocks.get(v.id)?.revision===v.revision)){
+          return Object.freeze({status:"confirmed",structureRevision:revision,blocks:last.blocks,replayed:true});
+        }
+        fail("CONFLICT","La operación estructural ya no puede repetirse.");
+      }
+      const changes=planStructuralOperation({op,scope:s.scope,records,structureRevision:revision,hasId:id=>s.blocks.has(id)});
+      if(!changes.length)return Object.freeze({status:"confirmed",structureRevision:revision,blocks:Object.freeze([]),replayed:false});
+      const timestamp=clock();
+      if(!Number.isSafeInteger(timestamp)||timestamp<0)fail("INVALID","Reloj sintético inválido.");
+      const blocks=Object.freeze(changes.map(({after})=>Object.freeze({...after,lastOperationId:op.operationId,updatedAt:timestamp})));
+      const snapshots=[];
+      if(["archive","restore","split","join","convertSlash"].includes(op.intent.kind)){
+        for(const {before,after} of changes){
+          if(!before||equal(before.payload,after.payload)&&before.status===after.status&&before.type===after.type)continue;
+          const checkpointId=JSON.stringify([op.operationId,before.id,after.revision]);
+          if(s.checkpoints.has(checkpointId))fail("CONFLICT","Checkpoint ya existente.");
+          snapshots.push(Object.freeze({id:checkpointId,blockId:before.id,pageId:op.pageId,baseRevision:before.revision,targetRevision:after.revision,reason:op.intent.kind,snapshot:Object.freeze({...before}),createdAt:timestamp}));
+        }
+      }
+      // All validation and candidate construction precede any writes.
+      const storedOperation=JSON.parse(JSON.stringify(op));
+      const nextRevision=revision+1;
+      for(const b of blocks)s.blocks.set(b.id,b);
+      for(const snapshot of snapshots)s.checkpoints.set(snapshot.id,snapshot);
+      s.structures.set(op.pageId,nextRevision);
+      const vector=[...s.blocks.values()].filter(b=>b.pageId===op.pageId).map(b=>({id:b.id,revision:b.revision}));
+      s.lastStructural.set(op.pageId,{operation:storedOperation,revision:nextRevision,vector,blocks});
+      if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Resultado estructural no confirmado; reintente la misma operación.");}
+      return Object.freeze({status:"confirmed",structureRevision:nextRevision,blocks,replayed:false});
+    }
+    function listCheckpoints(pageId){
+      const s=root();if(!s.pages.get(pageId))fail("NOT_FOUND","Página no disponible.");
+      return Object.freeze([...s.checkpoints.values()].filter(c=>c.pageId===pageId));
+    }
+    return Object.freeze({readPage,saveBlock,mutateStructure,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({

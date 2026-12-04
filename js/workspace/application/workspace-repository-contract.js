@@ -16,7 +16,9 @@ export function validateBlockSave(operation,block,scope){
   if(!block||block.id!==operation.blockId||block.status!=="active")fail("NOT_FOUND","Bloque no disponible.");
   if(!isKnownBlock(block))fail("READ_ONLY","Versión de bloque desconocida.");
   if(["pageRef","workRef","noteRef","citationRef","divider"].includes(block.type))fail("READ_ONLY","El bloque no admite edición de contenido.");
-  return validatePayload(block.type,block.typeVersion,operation.payload,scope);
+  const payload=validatePayload(block.type,block.typeVersion,operation.payload,scope);
+  if(block.type==="paragraph"&&payload.semanticRole!==block.payload.semanticRole||block.type==="quoteText"&&payload.attribution!==block.payload.attribution)fail("READ_ONLY","Los metadatos académicos requieren un comando explícito.");
+  return payload;
 }
 // Canonical JSON equality independent of object key ordering, not of array order.
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
