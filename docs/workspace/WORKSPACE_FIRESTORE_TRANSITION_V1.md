@@ -47,3 +47,6 @@ Protocolo mínimo de archivo/restauración de un bloque en página raíz y check
 
 ## 04B.2 — cuarto corte
 Corrección estática de duplicación de servicio de rules; restauración histórica de contenido acotada mediante pareja atómica y fuente histórica existente, hasta seis niveles, sourceCheckpointId en codec. 9 escenarios emulador + 2 codec diferidos. No compilación, ejecución, activación o despliegue.
+
+## 04B.2 — quinto corte
+Creación mínima de página libre (raíz + página) y bloque vacío (página + bloque), contadores y marcadores vinculados, subpágina hasta ocho niveles para creación de página. Plantillas remotas, refs, movimientos, límites globales y activación pendientes. 12 escenarios emulador + 2 unitarios diferidos. Sin compilación, conexión ni despliegue.

@@ -46,7 +46,11 @@ export function decodeWorkspaceRoot(scope,data){
   const allowed=scope.scopeKind==="project"?["active","paused","archived"]:["active","archived","purging"];
   if(!allowed.includes(data.status)||Object.hasOwn(data,"deleting")&&typeof data.deleting!=="boolean"||Object.hasOwn(data,"purging")&&typeof data.purging!=="boolean")fail("INVALID","Ciclo de vida desconocido.");
   if(data.deleting===true||data.purging===true||data.status==="purging")fail("NOT_FOUND","Ámbito no disponible.");
-  return Object.freeze({treeRevision:counter(data.treeRevision),status:data.status,writable:data.status==="active"});
+  const markerKeys=["lastTreeOperationId","lastTreePageId"];
+  const hasMarkers=markerKeys.some(k=>Object.hasOwn(data,k));
+  if(hasMarkers&&!markerKeys.every(k=>Object.hasOwn(data,k)))fail("INVALID","Identidad de árbol incompleta.");
+  const markers=hasMarkers?{lastTreeOperationId:id(data.lastTreeOperationId),lastTreePageId:id(data.lastTreePageId)}:{};
+  return Object.freeze({treeRevision:counter(data.treeRevision),status:data.status,writable:data.status==="active",...markers});
 }
 function canonicalPage(p){
   exact(p,["id",...pageFields]);id(p.id);

@@ -1,6 +1,6 @@
 rules_version = '2';
 // CANDIDATE FOR LOCAL EMULATOR ONLY. Not referenced by firebase.json.
-// Deliberately incomplete: activation, creation, complex structure and purge denied.
+// Deliberately incomplete: activation, templates, complex structure and purge denied.
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) {
@@ -14,7 +14,7 @@ service cloud.firestore {
     function counter(n) {
       return n is int && n >= 1 && n <= 9007199254740991;
     }
-    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision']); }
+    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId']); }
     function notPurging(d) { return d.get('purging', false) == false && d.get('status', '') != 'purging'; }
     function notDeleting(d) { return d.get('deleting', false) == false; }
     function legacyProjectCreate(d) {
@@ -22,7 +22,7 @@ service cloud.firestore {
     }
     function projectUpdate(old, next) {
       return notPurging(old) && notPurging(next)
-        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','purging'])
+        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','purging'])
         && (marked(old) ? notDeleting(next) :
           (old.get('deleting', false) == true
             ? next.get('deleting', false) == true && next.diff(old).affectedKeys().hasOnly(['deleting','updatedAt'])
@@ -243,6 +243,63 @@ service cloud.firestore {
       return contentRestoreDelta(before,after) && after.lastOperationId == hid
         && checkpointMatches(h,hid,before,h.targetId,'restoreCheckpoint',after.revision);
     }
+    // One new free page per root revision. Parent must already exist in
+    // the same scope. No activation or template creation through this path.
+    function freePage(d) {
+      let keys = ['title','parentPageId','rank','status','revision','templateId','kind','icon','favorite','outline','schemaVersion','structureRevision','createdAt','updatedAt'];
+      return d.keys().hasAll(keys) && d.keys().hasOnly(keys)
+        && d.schemaVersion == 1 && d.revision == 1 && d.structureRevision == 1
+        && d.status == 'active' && counter(d.rank)
+        && d.title is string && d.title.size() <= 240 && d.title.matches('^[^[:space:]](.*[^[:space:]])?$')
+        && d.templateId == 'free' && d.kind == 'free' && d.outline == []
+        && d.favorite == false && d.icon in ['page','book','idea','question','argument','folder']
+        && (d.parentPageId == null || safeId(d.parentPageId))
+        && d.createdAt == request.time && d.updatedAt == request.time;
+    }
+    function treeCreationDelta(old,next,pid,personal) {
+      return writableRoot(old,personal) && writableRoot(next,personal)
+        && next.diff(old).affectedKeys().hasOnly(['treeRevision','lastTreeOperationId','lastTreePageId','updatedAt'])
+        && counter(next.treeRevision) && next.treeRevision == old.treeRevision + 1
+        && safeId(pid) && next.lastTreePageId == pid && safeId(next.lastTreeOperationId)
+        && next.lastTreeOperationId != old.get('lastTreeOperationId',null)
+        && next.updatedAt == request.time;
+    }
+    function rootPageCreation(uid,rc,rid,old,next,personal) {
+      let path = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(next.lastTreePageId);
+      return treeCreationDelta(old,next,next.lastTreePageId,personal)
+        && !exists(path) && freePage(getAfter(path).data);
+    }
+    function createFreePage(uid,rc,rid,pid,d,personal) {
+      let path = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid);
+      return freePage(d) && treeCreationDelta(get(path).data,getAfter(path).data,pid,personal)
+        && (d.parentPageId == null ||
+          (d.parentPageId != pid
+           && activeChain7(uid,rc,rid,d.parentPageId)));
+    }
+    // Insert exactly an empty canonical text block into an existing
+    // root-level page; references and template content need another protocol.
+    function emptyBlock(d) {
+      let keys = ['pageId','rank','status','revision','schemaVersion','type','typeVersion','payload','lastOperationId','lastOperationKind','createdAt','updatedAt'];
+      return d.keys().hasAll(keys) && d.keys().hasOnly(keys)
+        && knownBlock(d) && d.status == 'active' && d.revision == 1
+        && d.lastOperationKind == 'structure' && safeId(d.lastOperationId)
+        && d.createdAt == request.time && d.updatedAt == request.time
+        && ((d.type in ['paragraph','quoteText'] && d.payload == {'content':[]})
+          || (d.type == 'heading' && d.payload == {'level':2,'content':[]})
+          || (d.type == 'list' && d.payload == {'kind':'bullet','items':[{'content':[]}]})
+          || (d.type == 'todo' && d.payload == {'content':[],'checked':false})
+          || (d.type == 'divider' && d.payload == {}));
+    }
+    function createEmptyBlock(uid,rc,rid,bid,d) {
+      let path = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(d.pageId);
+      return emptyBlock(d) && pageStructureDelta(get(path).data,getAfter(path).data,bid,d.lastOperationId);
+    }
+    function pageBlockCreation(uid,rc,rid,pid,old,next) {
+      let path = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(next.lastStructureBlockId);
+      let b = getAfter(path).data;
+      return pageStructureDelta(old,next,next.lastStructureBlockId,next.lastStructureOperationId)
+        && emptyBlock(b) && b.pageId == pid && b.lastOperationId == next.lastStructureOperationId;
+    }
     function workspaceCollection(kind) { return kind in ['wsPages','wsBlocks','wsRevisions']; }
 
     match /users/{uid} {
@@ -256,7 +313,9 @@ service cloud.firestore {
       match /projects/{pid} {
         allow read: if owner(uid);
         allow create: if owner(uid) && legacyProjectCreate(request.resource.data);
-        allow update: if owner(uid) && projectUpdate(resource.data,request.resource.data);
+        allow update: if owner(uid) && (projectUpdate(resource.data,request.resource.data)
+          || (request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
+            && rootPageCreation(uid,'projects',pid,resource.data,request.resource.data,false)));
         allow delete: if owner(uid) && !marked(resource.data) && notPurging(resource.data)
           && resource.data.get('deleting',false) == true;
         match /{kind}/{entryId} {
@@ -277,7 +336,14 @@ service cloud.firestore {
           allow update: if owner(uid) && kind == 'wsPages' && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
-            && structuralPage(uid,'projects',pid,entryId,resource.data,request.resource.data);
+            && (exists(/databases/$(database)/documents/users/$(uid)/projects/$(pid)/wsBlocks/$(request.resource.data.lastStructureBlockId))
+              ? structuralPage(uid,'projects',pid,entryId,resource.data,request.resource.data)
+              : pageBlockCreation(uid,'projects',pid,entryId,resource.data,request.resource.data));
+          allow create: if owner(uid) && kind == 'wsPages' && safeId(entryId)
+            && createFreePage(uid,'projects',pid,entryId,request.resource.data,false);
+          allow create: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
+            && createEmptyBlock(uid,'projects',pid,entryId,request.resource.data);
           allow create: if owner(uid) && kind == 'wsRevisions' && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && safeId(request.resource.data.get('targetId',''))
@@ -291,7 +357,9 @@ service cloud.firestore {
       }
       match /workspace/personal {
         allow get: if owner(uid);
-        allow create,update,delete: if false;
+        allow create,delete: if false;
+        allow update: if owner(uid) && request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
+          && rootPageCreation(uid,'workspace','personal',resource.data,request.resource.data,true);
         match /{kind}/{entryId} {
           allow read: if owner(uid) && workspaceCollection(kind)
             && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
@@ -306,7 +374,14 @@ service cloud.firestore {
           allow update: if owner(uid) && kind == 'wsPages' && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
-            && structuralPage(uid,'workspace','personal',entryId,resource.data,request.resource.data);
+            && (exists(/databases/$(database)/documents/users/$(uid)/workspace/personal/wsBlocks/$(request.resource.data.lastStructureBlockId))
+              ? structuralPage(uid,'workspace','personal',entryId,resource.data,request.resource.data)
+              : pageBlockCreation(uid,'workspace','personal',entryId,resource.data,request.resource.data));
+          allow create: if owner(uid) && kind == 'wsPages' && safeId(entryId)
+            && createFreePage(uid,'workspace','personal',entryId,request.resource.data,true);
+          allow create: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
+            && createEmptyBlock(uid,'workspace','personal',entryId,request.resource.data);
           allow create: if owner(uid) && kind == 'wsRevisions' && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && safeId(request.resource.data.get('targetId',''))

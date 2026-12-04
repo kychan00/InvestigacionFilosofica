@@ -14,3 +14,6 @@ Los campos físicos lastStructureOperationId y lastStructureBlockId aparecen jun
 
 ## Restauración de contenido 04B.2
 Para reason restoreCheckpoint, sourceCheckpointId es obligatorio en metadata física, no puede igualar ID del nuevo checkpoint. Retenido en ida/vuelta del DTO; no se confunde con snapshot anterior ni con ID del bloque. La relación con fuente se comprueba mediante rules y futuro adaptador, no por codec individual. Portabilidad de procedencia física pendiente. Dos casos diferidos.
+
+## Creación mínima 04B.2
+La proyección de raíz admite lastTreeOperationId y lastTreePageId como pareja opcional estricta, sin reescribir datos legacy. Solo para operaciones de árbol acotadas; no confundir con autorización ni replay ilimitado. Dos casos de codec diferidos.
