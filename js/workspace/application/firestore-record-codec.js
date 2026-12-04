@@ -100,7 +100,9 @@ export function encodeBlockRecord(record,metadata,scope){
 const reasons=new Set(["archive","restore","split","join","convertSlash","restoreCheckpoint","named"]);
 function checkpoint(documentId,data,scope){
   id(documentId);if(!plain(data))fail("INVALID","Revisión física inválida.");version(data.schemaVersion);
-  exact(data,data.reason==="named"?[...historyFields,"label"]:historyFields);
+  const extra=data.reason==="named"?["label"]:data.reason==="restoreCheckpoint"?["sourceCheckpointId"]:[];
+  exact(data,[...historyFields,...extra]);
+  if(data.reason==="restoreCheckpoint"&&id(data.sourceCheckpointId)===documentId)fail("INVALID","Una restauración no puede referirse a sí misma.");
   id(data.targetId);id(data.pageId);id(data.operationId);
   if(data.targetType!=="block"||!reasons.has(data.reason)||!revision(data.baseRevision)||!revision(data.targetRevision))fail("INVALID","Checkpoint incompatible.");
   if(data.reason==="named"){
@@ -109,20 +111,20 @@ function checkpoint(documentId,data,scope){
   const snapshot=canonicalBlock(data.snapshot,scope);
   if(snapshot.id!==data.targetId||snapshot.pageId!==data.pageId||snapshot.revision!==data.baseRevision)fail("INVALID","Snapshot de otro bloque o revisión.");
   const createdAt=timestamp(data.createdAt);
-  return Object.freeze({...pick(data,data.reason==="named"?[...historyFields,"label"]:historyFields),snapshot,createdAt});
+  return Object.freeze({...pick(data,[...historyFields,...extra]),snapshot,createdAt});
 }
 export function decodeCheckpointRecord(documentId,data,scope){
   const h=checkpoint(documentId,data,scope);
   const record=Object.freeze({id:documentId,blockId:h.targetId,pageId:h.pageId,baseRevision:h.baseRevision,targetRevision:h.targetRevision,reason:h.reason,
     ...(h.reason==="named"?{label:h.label}:{}),snapshot:h.snapshot,createdAt:h.createdAt.seconds*1000+Math.floor(h.createdAt.nanoseconds/1000000)});
-  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,operationId:h.operationId,createdAt:h.createdAt}),readOnly:!isKnownBlock(h.snapshot)});
+  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,operationId:h.operationId,createdAt:h.createdAt,...(h.reason==="restoreCheckpoint"?{sourceCheckpointId:h.sourceCheckpointId}:{})}),readOnly:!isKnownBlock(h.snapshot)});
 }
 export function encodeCheckpointRecord(record,metadata,scope){
   exact(record,["id","blockId","pageId","baseRevision","targetRevision","reason","snapshot","createdAt",...(record.reason==="named"?["label"]:[])]);
-  exact(metadata,["schemaVersion","operationId","createdAt"]);version(metadata.schemaVersion);
+  exact(metadata,["schemaVersion","operationId","createdAt",...(record.reason==="restoreCheckpoint"?["sourceCheckpointId"]:[])]);version(metadata.schemaVersion);
   const createdAt=timestamp(metadata.createdAt);
   if(record.createdAt!==createdAt.seconds*1000+Math.floor(createdAt.nanoseconds/1000000))fail("INVALID","Fecha histórica incompatible.");
-  const data={schemaVersion:1,targetType:"block",targetId:record.blockId,pageId:record.pageId,baseRevision:record.baseRevision,targetRevision:record.targetRevision,reason:record.reason,snapshot:record.snapshot,createdAt,operationId:metadata.operationId,...(record.reason==="named"?{label:record.label}:{})};
+  const data={schemaVersion:1,targetType:"block",targetId:record.blockId,pageId:record.pageId,baseRevision:record.baseRevision,targetRevision:record.targetRevision,reason:record.reason,snapshot:record.snapshot,createdAt,operationId:metadata.operationId,...(record.reason==="named"?{label:record.label}:{}),...(record.reason==="restoreCheckpoint"?{sourceCheckpointId:metadata.sourceCheckpointId}:{})};
   const checked=checkpoint(record.id,data,scope);
   if(!isKnownBlock(checked.snapshot))fail("READ_ONLY","Checkpoint de versión desconocida.");
   return checked;

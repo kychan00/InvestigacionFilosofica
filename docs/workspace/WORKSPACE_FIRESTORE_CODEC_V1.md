@@ -11,3 +11,6 @@ DTO acepta timestamps no negativos y válidos hasta fin de 9999; no equiparar a 
 
 ## Refinamiento 04B.2
 Los campos físicos lastStructureOperationId y lastStructureBlockId aparecen juntos o no aparecen; IDs seguros y separados del registro de dominio. La candidata estructural mínima los utiliza para vincular el incremento de structureRevision al bloque y checkpoint de la misma operación. Dos casos de codec diferidos. El codec genérico todavía admite IDs de checkpoint opacos; la candidata exige ID=operationId para las operaciones aquí soportadas. No se modifica la versión de esquema aún; aprobación y pruebas pendientes.
+
+## Restauración de contenido 04B.2
+Para reason restoreCheckpoint, sourceCheckpointId es obligatorio en metadata física, no puede igualar ID del nuevo checkpoint. Retenido en ida/vuelta del DTO; no se confunde con snapshot anterior ni con ID del bloque. La relación con fuente se comprueba mediante rules y futuro adaptador, no por codec individual. Portabilidad de procedencia física pendiente. Dos casos diferidos.

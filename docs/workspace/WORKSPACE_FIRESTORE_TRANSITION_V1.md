@@ -44,3 +44,6 @@ Ver WORKSPACE_RULES_CANDIDATE_V1.md. Candidata aislada sin wildcard permisivo, r
 
 ## 04B.2 — tercer corte
 Protocolo mínimo de archivo/restauración de un bloque en página raíz y checkpoint nombrado en jerarquía activa. Triple documento vinculado, historial exacto append-only, marcadores de transporte en página. 13 casos emulador + 2 codec sin ejecutar. No activar producción ni extender a estructura compleja sin presupuesto. Ver WORKSPACE_RULES_CANDIDATE_V1.md.
+
+## 04B.2 — cuarto corte
+Corrección estática de duplicación de servicio de rules; restauración histórica de contenido acotada mediante pareja atómica y fuente histórica existente, hasta seis niveles, sourceCheckpointId en codec. 9 escenarios emulador + 2 codec diferidos. No compilación, ejecución, activación o despliegue.

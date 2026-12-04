@@ -91,4 +91,66 @@ test("one root-level page marker cannot authorize two block changes",async()=>{
 test("personal scope uses same triple and other account cannot mutate",async()=>{
  await seed({path:personal});await assertFails(transition({path:personal,db:other}));await assertSucceeds(transition({path:personal}));assert.equal((await getDoc(at(personal,owner,"wsBlocks","b"))).data().status,"trashed");
 });
+
+function restoreContent({path=project,db=owner,old=block({revision:2,payload:{content:[{text:"Actual"}]}}),op="recover-1",source="named-1",payload={content:[{text:"Original"}]},skip=[],blockPatch={},historyPatch={}}={}){
+ const batch=writeBatch(db);
+ if(!skip.includes("block"))batch.update(at(path,db,"wsBlocks","b"),{payload,revision:old.revision+1,lastOperationId:op,lastOperationKind:"restoreCheckpoint",updatedAt:serverTimestamp(),...blockPatch});
+ if(!skip.includes("history"))batch.set(at(path,db,"wsRevisions",op),{...history(old,op,"restoreCheckpoint"),sourceCheckpointId:source,...historyPatch});
+ return batch.commit();
+}
+async function seedRestore({path=project,pages={a:page()},original=block(),current=block({revision:2,payload:{content:[{text:"Actual"}]}}),sourcePatch={},sourceId="named-1",root={}}={}){
+ await seed({path,pages,blocks:{b:current},root});
+ await env.withSecurityRulesDisabled(ctx=>setDoc(at(path,ctx.firestore(),"wsRevisions",sourceId),{...history(original,sourceId,"named"),createdAt:ts,...sourcePatch}));
+ return current;
+}
+test("restore historical payload creates pre-restore checkpoint and keeps page structure unchanged",async()=>{
+ const old=await seedRestore();await assertSucceeds(restoreContent({old}));const b=(await getDoc(at(project,owner,"wsBlocks","b"))).data();
+ assert.equal(b.revision,3);assert.deepEqual(b.payload,block().payload);assert.equal(b.rank,old.rank);assert.equal(b.type,old.type);
+ const h=(await getDoc(at(project,owner,"wsRevisions","recover-1"))).data();assert.deepEqual(h.snapshot,snapshot(old));assert.equal(h.sourceCheckpointId,"named-1");
+ assert.equal((await getDoc(at(project,owner,"wsPages","a"))).data().structureRevision,1);
+ await assertSucceeds(restoreContent({old:b,op:"recover-2",source:"recover-1",payload:old.payload}));
+ assert.deepEqual((await getDoc(at(project,owner,"wsBlocks","b"))).data().payload,old.payload);
+});
+test("restore cannot omit checkpoint or block",async()=>{
+ const old=await seedRestore();for(const part of ["block","history"])await assertFails(restoreContent({old,skip:[part]}));
+ assert.equal((await getDoc(at(project,owner,"wsBlocks","b"))).data().revision,2);assert.equal((await getDoc(at(project,owner,"wsRevisions","recover-1"))).exists(),false);
+});
+test("restore must use exact historical payload and correct revision",async()=>{
+ const old=await seedRestore();await assertFails(restoreContent({old,payload:{content:[{text:"Forged"}]}}));await assertFails(restoreContent({old,blockPatch:{revision:4}}));
+ for(const patch of [{rank:1},{type:"heading"},{pageId:"other"},{status:"trashed"},{createdAt:serverTimestamp()}])await assertFails(restoreContent({old,blockPatch:patch}));
+});
+test("restore rejects missing, wrong-block, wrong-page and future source",async()=>{
+ const old=await seedRestore();await assertFails(restoreContent({old,source:"missing"}));await assertFails(restoreContent({old,source:"recover-1"}));
+ for(const patch of [{targetId:"other"},{pageId:"other"},{targetRevision:5},{snapshot:{...snapshot(block()),id:"other"}},{snapshot:{...snapshot(block()),pageId:"other"}},{snapshot:{...snapshot(block()),type:"heading"}}]){
+  await seedRestore({sourcePatch:patch});await assertFails(restoreContent({old}));
+ }
+});
+test("restore rejects forged prior snapshot and reused checkpoint identity",async()=>{
+ const old=await seedRestore();await assertFails(restoreContent({old,historyPatch:{snapshot:snapshot(block())}}));await assertFails(restoreContent({old,op:"named-1",source:"named-1"}));
+ await assertSucceeds(restoreContent({old}));await assertFails(restoreContent({old}));
+});
+test("explicit history restore permits historical semantic role and quote attribution",async()=>{
+ for(const [type,prior,next] of [["paragraph",{content:[{text:"Original"}],semanticRole:"hypothesis"},{content:[{text:"Actual"}],semanticRole:"reflection"}],["quoteText",{content:[{text:"Original"}],attribution:"Autor A"},{content:[{text:"Actual"}],attribution:"Autor B"}]]){
+  const original=block({type,payload:prior}),old=await seedRestore({original,current:block({type,revision:2,payload:next})});
+  await assertSucceeds(restoreContent({old,payload:prior}));
+ }
+});
+test("archived page, archived block and incompatible atom cannot restore content",async()=>{
+ let old=await seedRestore({pages:{a:page(null,"trashed")}});await assertFails(restoreContent({old}));
+ old=await seedRestore({current:block({revision:2,status:"trashed"})});await assertFails(restoreContent({old}));
+ const p={literal:"Cita",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"w"},edition:{title:"Edición"},locator:{kind:"page",value:"7"}};
+ old=await seedRestore({original:block({type:"citationRef",payload:p}),current:block({type:"citationRef",revision:2,payload:p})});await assertFails(restoreContent({old,payload:p}));
+});
+test("six-level restore fits theoretical individual cap, seventh denied",async()=>{
+ for(const count of [6,7]){
+  const pages=Object.fromEntries(Array.from({length:count},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),pageId="p"+(count-1);
+  const old=await seedRestore({pages,original:block({pageId}),current:block({pageId,revision:2,payload:{content:[{text:"Actual"}]}})});
+  if(count===6)await assertSucceeds(restoreContent({old}));else await assertFails(restoreContent({old}));
+ }
+});
+test("personal restore allowed, other user and archived scope denied",async()=>{
+ let old=await seedRestore({path:personal});await assertFails(restoreContent({path:personal,db:other,old}));await assertSucceeds(restoreContent({path:personal,old}));
+ old=await seedRestore({root:{status:"archived"}});await assertFails(restoreContent({old}));
+});
 test.after(async()=>env.cleanup());
+
