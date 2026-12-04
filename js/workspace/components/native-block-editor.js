@@ -69,6 +69,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     picker=createReferencePicker({catalog:references,onInsert:(type,key)=>{
       try{
         const entry=references.select(type,key),id=allocateId(),active=model.active(),i=active.findIndex(b=>b.id===referenceAnchor);
+        if(referenceAnchor!==null&&i<0)throw new Error("El bloque de inserción ya no está disponible. Vuelva a abrir el selector.");
         return change(()=>model.insert({id,type,payload:entry.payload,beforeId:i<0?null:active[i+1]?.id??null}),id);
       }catch(error){status(error.message);return false;}
     },onClose:restore=>{referenceTrigger.element.setAttribute("aria-expanded","false");if(restore)referenceTrigger.element.focus();}},doc);
@@ -117,7 +118,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
       input.focus({preventScroll:true});input.setSelectionRange(start,end);capture(id,input);status("Formato actualizado.");
     }catch(error){status(error.message);}
   }
-  function focus(id,offset){const input=controls.get(id);if(!input){if(id){selected=id;referenceButtons.get(id)?.focus({preventScroll:true});}return;}input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);capture(id,input);}
+  function focus(id,offset){const input=controls.get(id);if(!input){if(id){selected=id;selection=null;referenceButtons.get(id)?.focus({preventScroll:true});status();}return;}input.focus({preventScroll:true});if(offset!==undefined)input.setSelectionRange(offset,offset);capture(id,input);}
   function change(fn,id,offset){
     if(composing){status("Termine la composición de texto antes de continuar.");return false;}
     try{const result=session.structural(fn);expandedActions=null;render();focus(typeof id==="function"?id(result):id,offset);status("Cambio registrado en el historial local.");return true;}
@@ -133,7 +134,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
       const result=session[direction]();if(!result)return;
       const id=model.get(selected)?.status==="active"?selected:result.ids.find(id=>model.get(id)?.status==="active");
       const old=controls.get(id),range=old?{start:old.selectionStart,end:old.selectionEnd,direction:old.selectionDirection}:null;
-      if(result.structural){expandedActions=null;render();}
+      if(result.structural||result.ids.some(changedId=>{const b=model.get(changedId);return b?.status==="active"&&(editableText(b)===null||!controls.has(changedId));})){expandedActions=null;render();}
       else for(const changedId of result.ids){
         const input=controls.get(changedId),check=checks.get(changedId),option=options.get(changedId);
         if(input){input.value=session.value(changedId);refreshPreview(changedId);}

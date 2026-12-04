@@ -68,6 +68,7 @@ function readRichDocument(json,model){
     if(node.type!==b.type||node.attrs?.blockId!==b.id)fail("Identidad, orden o tipo modificado.");
     const expected=projectRichBlock(b,model.scope);
     shape(node.attrs,Object.keys(expected.attrs));
+    if(b.type==="paragraph"&&node.attrs.semanticRole!==expected.attrs.semanticRole||b.type==="quoteText"&&node.attrs.attribution!==expected.attrs.attribution)fail("Los metadatos académicos requieren un comando explícito.");
     let payload;
     if(atomic.has(b.type)||b.type==="divider"){
       if(!Array.isArray(contentOf(node))||contentOf(node).length)fail("Nodo atómico alterado.");

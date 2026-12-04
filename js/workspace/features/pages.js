@@ -93,7 +93,7 @@ export function createPagesView({model,state,documents,allocateId,allocateBlockI
       detail.append(moveLabel,E("div",{className:"if-ws-page-actions",children:[
         button("Mover",()=>operation(()=>{const parent=destination.value||null;model.move(selected.id,parent);if(parent)for(const p of model.pathTo(parent))state.expanded.add(p.id);},"Página movida.")),
         up,down,button("Duplicar página vacía",()=>operation(()=>{state.selectedId=model.duplicate(selected.id,allocateId()).id;},"Copia de estructura creada.")),
-        button("Enviar a papelera",()=>operation(()=>{model.trash(selected.id);state.selectedId=null;},"Página archivada con sus subpáginas."),"danger")
+        button("Enviar a papelera",()=>operation(()=>{const affected=model.snapshot().filter(p=>model.visible(p.id)&&model.pathTo(p.id).some(a=>a.id===selected.id)).map(p=>p.id);if(documents.hasPending(affected))throw new Error("Resuelva los borradores de esta página y sus subpáginas antes de archivarlas.");model.trash(selected.id);state.selectedId=null;},"Página archivada con sus subpáginas."),"danger")
       ]}));
       detail.appendChild(E("p",{text:"Modelo de bloques local · editor provisional. Sin persistencia remota."}));
     }else detail.appendChild(E("p",{text:"Seleccione una página o cree una nueva."}));

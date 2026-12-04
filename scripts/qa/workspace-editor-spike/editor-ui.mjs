@@ -78,6 +78,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     referenceTrigger.element.setAttribute("aria-expanded","false");
     picker=own(createReferencePicker({catalog:references,onInsert:(type,key)=>{
       const blocks=model.active(),i=blocks.findIndex(b=>b.id===referenceAnchor);
+      if(referenceAnchor!==null&&i<0){report("El bloque de inserción ya no está disponible. Vuelva a abrir el selector.");return false;}
       return run({kind:"reference",type,key,beforeId:i>=0?blocks[i+1]?.id??null:null});
     },onClose:focus=>{referenceTrigger.element.setAttribute("aria-expanded","false");if(focus)referenceTrigger.element.focus();}},doc));
     insertion.append(referenceTrigger.element);

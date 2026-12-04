@@ -129,13 +129,13 @@ export function createWorkspaceShell({ enabled=false, fixture, richEditorFactory
       ]) cards.appendChild(card(name,"",text(desc),action(cta,()=>go(target))));
       append(cards,card("Continuar investigación",project.title,text(project.description),action("Continuar trabajando",()=>go("document"),"primary")));
       const favorites=E("div",{className:"if-ws-intentions"});
-      for(const [key,ctx] of pageModels)for(const page of ctx.model.favorites())favorites.appendChild(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página favorita"),action("Abrir favorita "+page.title,()=>{pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
+      for(const [key,ctx] of pageModels)for(const page of ctx.model.favorites())favorites.appendChild(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página favorita"),action("Abrir favorita "+page.title,()=>{if(!canSuspend()||!closeConsultation())return;pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
       if(favorites.childElementCount)append(E("h2",{text:"Favoritos"}),favorites);
     }else if(route==="projects"){
       for(const p of fixture.projects)append(card(p.title,"Proyecto ficticio",text(p.description),action("Abrir "+p.title,()=>go("document",p.id))));
     }else if(route==="recent"){
       append(card("Última lectura",project.title,text(project.description),action("Continuar trabajando",()=>go("document"))));
-      for(const [key,ctx] of pageModels)for(const page of ctx.state.recents.list(ctx.model))append(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página reciente · sesión local"),action("Abrir página "+page.title,()=>{pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
+      for(const [key,ctx] of pageModels)for(const page of ctx.state.recents.list(ctx.model))append(card(page.title,key==="personal"?"Personal":fixture.projects.find(p=>"project:"+p.id===key)?.title||"Proyecto",text("Página reciente · sesión local"),action("Abrir página "+page.title,()=>{if(!canSuspend()||!closeConsultation())return;pageScope=key;ctx.state.selectedId=page.id;for(const p of ctx.model.pathTo(page.id).slice(0,-1))ctx.state.expanded.add(p.id);go("pages");})));
     }else if(route==="pages"){
       const scopeSelect=E("select",{className:"if-ui-input",attrs:{"aria-label":"Ámbito de páginas"},children:[
         E("option",{text:"Personal",attrs:{value:"personal"}}),

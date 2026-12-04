@@ -39,7 +39,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       handlePaste(){return true;},
       handleDrop(){return true;},
       handleKeyDown(view,event){
-        if(event.isComposing||controller.composing)return false;
+        if(event.isComposing||event.keyCode===229||controller.composing)return false;
         if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
           event.preventDefault();execute({kind:event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo"});return true;
         }
@@ -101,7 +101,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     onTransaction({editor,transaction}){
       if(syncing||!transaction.docChanged)return;
       try{controller.accept(editor.getJSON());notify("Contenido local actualizado.");}
-      catch(error){notify(error.message);}
+      catch(error){viewFailed=true;notify(error.message);}
     }
   });
   function writeClipboard(view,event,cut){
@@ -123,7 +123,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       if(cut){
         const tr=view.state.tr.deleteSelection();
         controller.prepare(tr.doc.toJSON());view.dispatch(tr);
-        notify("Texto copiado; eliminación aplicada si la revisión era compatible.");
+        notify(controller.pending||viewFailed?"Texto copiado; eliminación rechazada.":"Texto copiado y eliminado.");
       }else notify("Selección copiada como texto plano.");
     }catch(error){notify(error.message);}
     return true;
@@ -195,7 +195,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
   return {editor,controller,execute,selection,listPoint,setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
-    resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
+    resync(){if(controller.pending||controller.composing)return false;try{sync(controller.resyncCanonical(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}
   };

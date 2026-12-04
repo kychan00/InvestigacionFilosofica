@@ -86,6 +86,7 @@ export function createRichEditorController({model,allocateId,references}){
     json:()=>copy(projection.json),prepare,accept,reject,command,startComposition,finishComposition,
     get composing(){return !!composition;},get pending(){return !!rejected||!!session.pending;},
     get rejected(){return rejected?copy(rejected):null;},
+    resyncCanonical(){clean();return refresh();},
     // Explicit discard only; UI must offer recovery/copy first.
     discardRejected(){if(composition)throw new Error("Composición activa.");rejected=null;return refresh();}
   });
