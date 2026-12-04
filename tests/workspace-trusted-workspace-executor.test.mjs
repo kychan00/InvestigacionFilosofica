@@ -15,7 +15,7 @@ function fixture({repeat=false,lose=false,partial=false,deny=false,forged=false}
  const events=[],reservations=[];
  const executor=createSyntheticTrustedWorkspaceExecutor({synthetic:true,
   authorize:async(credential,s)=>{events.push("auth");return {uid:"A",emailVerified:credential==="token",allowed:!deny&&s.projectId==="p"};},
-  allocateCheckpointId:({blockId})=>{reservations.push(blockId);return "history-"+blockId;},
+  allocateCheckpointId:({operationId,blockId})=>{reservations.push(blockId);return operationId==="op"?"history-"+blockId:"history-"+operationId+"-"+blockId;},
   runTransaction:async cb=>{
     let result,writes;
     for(let attempt=0;attempt<(repeat?2:1);attempt++){
@@ -54,3 +54,9 @@ test("stale tree command rejected without writes",async()=>{const s=fixture(),c=
 test("lost acknowledgement is ambiguous and no automatic reapply",async()=>{const s=fixture({lose:true});await reject(s.executor.execute(join(),"token"),"ACK_UNKNOWN");assert.equal(s.events.filter(e=>e==="stage").length,1);assert.equal(s.store.get(key([...root,"wsBlocks","y"])).status,"trashed");});
 test("forged callback confirmation cannot be treated as receipt",async()=>{const s=fixture({forged:true});await reject(s.executor.execute(template(),"token"),"ACK_UNKNOWN");});
 test("no-op transaction returns no writes",async()=>{const s=fixture(),a=await s.executor.execute(structural("blockMove",{kind:"move",id:"y",beforeId:null}),"token");assert.equal(a.noOp,true);assert.equal(a.writeCount,0);assert.ok(!s.events.includes("stage"));});
+
+const restore=(extra={})=>({kind:"restoreCheckpoint",scope,operation:{operationId:"restore-1",pageId:"a",blockId:"x",expectedRevision:2,checkpointId:"history-x",...extra}});
+test("restore after actual synthetic join uses same executor and does not unarchive second paragraph",async()=>{const s=fixture();await s.executor.execute(join(),"token");const a=await s.executor.execute(restore(),"token");assert.equal(a.writeCount,2);assert.equal(a.blockRevision,3);assert.equal(a.checkpointId,"history-restore-1-x");assert.equal(s.store.get(key([...root,"wsBlocks","x"])).payload.content[0].text,"Alpha");assert.equal(s.store.get(key([...root,"wsBlocks","y"])).status,"trashed");assert.equal(s.store.get(key([...root,"wsPages","a"])).structureRevision,2);assert.equal(s.store.get(key([...root,"wsRevisions",a.checkpointId])).sourceCheckpointId,"history-x");});
+test("restore missing source does not stage or mutate",async()=>{const s=fixture();await reject(s.executor.execute(restore(),"token"),"NOT_FOUND");assert.ok(!s.events.includes("stage"));});
+test("restore with stale CAS after join preserves all history",async()=>{const s=fixture();await s.executor.execute(join(),"token");const before=JSON.stringify([...s.store]);await reject(s.executor.execute(restore({expectedRevision:1}),"token"),"CONFLICT");assert.equal(JSON.stringify([...s.store]),before);});
+test("restoration checkpoint can be restored again with fresh operation and revision",async()=>{const s=fixture();await s.executor.execute(join(),"token");const a=await s.executor.execute(restore(),"token");const b=await s.executor.execute(restore({operationId:"restore-2",expectedRevision:3,checkpointId:a.checkpointId}),"token");assert.equal(b.blockRevision,4);assert.deepEqual(s.store.get(key([...root,"wsBlocks","x"])).payload.content,[{text:"Alpha"},{text:"Beta"}]);});

@@ -3,6 +3,8 @@ import {validateStructuralOperation,planStructuralOperation} from "./structural-
 import {planFirestoreTemplateCreation} from "./firestore-template-plan.js";
 import {planFirestorePageMovement,planFirestoreBlockMovement} from "./firestore-movement-plan.js";
 import {planFirestoreComplexStructure} from "./firestore-complex-structure-plan.js";
+import {validateRestoreCheckpoint} from "./block-checkpoint.js";
+import {planFirestoreCheckpointRestore} from "./firestore-checkpoint-restore-plan.js";
 import {workspaceDocumentPath,decodePageRecord,decodeBlockRecord,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail,WorkspaceRepositoryError,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 import {validateScope} from "../domain/block-schema.js";
@@ -11,7 +13,7 @@ const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototy
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 const routes=Object.freeze({
   template:planFirestoreTemplateCreation,pageMove:planFirestorePageMovement,
-  blockMove:planFirestoreBlockMovement,complex:planFirestoreComplexStructure
+  blockMove:planFirestoreBlockMovement,complex:planFirestoreComplexStructure,restoreCheckpoint:planFirestoreCheckpointRestore
 });
 function canonicalRequest(request){
   if(!exact(request,["kind","scope","operation"])||!Object.hasOwn(routes,request.kind))fail("INVALID","Comando no disponible.");
@@ -20,6 +22,8 @@ function canonicalRequest(request){
   if(request.kind==="template"||request.kind==="pageMove"){
     validatePageTreeOperation(op);
     if(request.kind==="template"?(op.intent.kind!=="create"||op.intent.templateId==="free"):op.intent.kind!=="move")fail("INVALID","Comando de árbol incompatible.");
+  }else if(request.kind==="restoreCheckpoint"){
+    validateRestoreCheckpoint(op);
   }else{
     validateStructuralOperation(op);
     if(request.kind==="blockMove"?op.intent.kind!=="move":!["duplicate","split","join","convertSlash"].includes(op.intent.kind))fail("INVALID","Comando de bloque incompatible.");
@@ -64,6 +68,13 @@ async function observations(tx,actor,request,rootPath,reserve){
   if(kind==="template"){
     observation.blockExistence=[];
     for(const id of op.intent.blockIds)observation.blockExistence.push({id,exists:(await tx.get(path("wsBlocks",id)))!==null});
+  }
+  if(kind==="restoreCheckpoint"){
+    observation.block=await tx.get(path("wsBlocks",op.blockId));
+    observation.source=await tx.get(path("wsRevisions",op.checkpointId));
+    if(!observation.block||!observation.source)fail("NOT_FOUND","Bloque o versión no disponible.");
+    const id=reserve(op.blockId);
+    observation.reservation={id,exists:(await tx.get(path("wsRevisions",id)))!==null};
   }
   if(kind==="blockMove"||kind==="complex"){
     const blocks=await inventory(tx,[...rootPath,"wsBlocks"],{pageId:op.pageId});
@@ -119,7 +130,8 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
         const summary=freeze({status:"confirmed",synthetic:true,operationId:cmd.operation.operationId,kind:cmd.kind,
           pageId:plan.pageId,writeCount:plan.writes.length,noOp:plan.writes.length===0,
           ...(Object.hasOwn(plan,"treeRevision")?{treeRevision:plan.treeRevision}:{}),
-          ...(Object.hasOwn(plan,"structureRevision")?{structureRevision:plan.structureRevision}:{})});
+          ...(Object.hasOwn(plan,"structureRevision")?{structureRevision:plan.structureRevision}:{}),
+          ...(Object.hasOwn(plan,"blockRevision")?{blockId:plan.blockId,blockRevision:plan.blockRevision,checkpointId:plan.checkpointId}:{})});
         if(plan.writes.length){staged=true;await tx.stageWrites(plan.writes);}
         attempts.add(summary);
         return summary;

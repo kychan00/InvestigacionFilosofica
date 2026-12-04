@@ -62,3 +62,6 @@ Compilador puro de duplicate/split/join/convertSlash, CAS y comprobación de IDs
 
 ## 04B.2 — noveno corte
 Contrato común de ejecutor sintético con dispatch cerrado, identidad inyectada, lecturas propias antes de stage, reservas estables durante retry, validación de rutas/descriptores y ack conservador. 13 unitarios diferidos. No ejecutor remoto ni autorización real; restauración compleja, reconciliación durable y activación pendientes. Ver WORKSPACE_TRUSTED_EXECUTOR_V1.md.
+
+## 04B.2 — décimo corte
+Restauración de contenido histórico de bloque compatible por ejecutor sintético común, incluso checkpoint de split/join con ID opaco. CAS, fuente válida y par atómico con snapshot previo; sin cambios estructurales implícitos. 16 unitarios diferidos. Reconciliación durable, restauración estructural integral y activación pendientes.
