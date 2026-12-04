@@ -1,0 +1,11 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {allocateSparseRanks} from "../js/workspace/domain/sparse-ranks.js";
+const plan=(order,targetId,entries,maxWindow=16)=>allocateSparseRanks({order,targetId,previousRanks:new Map(entries),maxWindow});
+test("midpoint insertion changes only new item",()=>assert.deepEqual([...plan(["a","n","b"],"n",[["a",1024],["b",2048]])],[["n",1536]]));
+test("tail insertion uses stable gap",()=>assert.deepEqual([...plan(["a","n"],"n",[["a",1024]])],[["n",2048]]));
+test("positive integer rank before first",()=>assert.deepEqual([...plan(["n","a"],"n",[["a",1024]])],[["n",512]]));
+test("ties are handled with bounded local repair",()=>{const ranks=new Map([["a",10],["b",10],["c",1000]]);const changes=allocateSparseRanks({order:["a","n","b","c"],targetId:"n",previousRanks:ranks});for(const [id,rank] of changes)ranks.set(id,rank);assert.ok(ranks.get("a")<ranks.get("n")&&ranks.get("n")<ranks.get("b")&&ranks.get("b")<ranks.get("c"));assert.equal(ranks.get("c"),1000);});
+test("near safe integer limit never rounds or overflows",()=>{const m=Number.MAX_SAFE_INTEGER,ranks=new Map([["a",m-2],["b",m]]);const c=allocateSparseRanks({order:["a","n","b"],targetId:"n",previousRanks:ranks});assert.equal(c.get("n"),m-1);});
+test("bounded exhaustion returns null",()=>assert.equal(plan(["n","a","b","c"],"n",[["a",1],["b",2],["c",3]],2),null));
+test("refuses reversed unaffected rank sequence",()=>assert.throws(()=>plan(["a","n","b"],"n",[["a",10],["b",1]])));

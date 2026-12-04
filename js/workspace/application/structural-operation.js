@@ -1,3 +1,4 @@
+import {allocateSparseRanks} from "../domain/sparse-ranks.js";
 import {createBlockDocument} from "../domain/block-document.js";
 import {validBlockId,isKnownBlock} from "../domain/block-schema.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
@@ -31,7 +32,9 @@ export function planStructuralOperation({op,scope,records,structureRevision,hasI
   const i=op.intent;
   if(i.newId&&hasId(i.newId))fail("CONFLICT","Identidad de bloque ya utilizada.");
   const initial=records.map(({lastOperationId,updatedAt,...b})=>b);
-  const model=createBlockDocument({pageId:op.pageId,scope,initial});
+  // Use the local model for semantic validation and desired order, not its
+  // temporary ranks or counters. Actual revisions are checked above.
+  const model=createBlockDocument({pageId:op.pageId,scope,initial:initial.map(b=>({...b,revision:1}))});
   try{
     switch(i.kind){
       case "insert":model.insert({id:i.newId,type:i.type,beforeId:i.beforeId});break;
@@ -45,13 +48,25 @@ export function planStructuralOperation({op,scope,records,structureRevision,hasI
     }
   }catch{fail("INVALID","No se pudo aplicar la operación estructural.");}
   const before=new Map(initial.map(b=>[b.id,b])),changes=[];
+  const order=model.active().map(b=>b.id);
+  const oldOrder=initial.filter(b=>b.status==="active").sort((a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0)).map(b=>b.id);
+  const target=["insert","duplicate","split"].includes(i.kind)?i.newId:["move","restore"].includes(i.kind)?i.id:null;
+  let ranks=new Map();
+  if(target&&!equal(order,oldOrder)){
+    // A restored block can keep its prior rank if the stable order already fits.
+    const old=before.get(target);
+    const existingOrder=initial.filter(b=>b.status==="active"||b.id===target).sort((a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0)).map(b=>b.id);
+    if(!(i.kind==="restore"&&old&&equal(existingOrder,order))){
+      ranks=allocateSparseRanks({order,targetId:target,previousRanks:new Map(initial.map(b=>[b.id,b.rank])),maxWindow:MAX_STRUCTURAL_CHANGES});
+      if(ranks===null)fail("LIMIT","No hay espacio para ordenar dentro del límite; no se aplicaron cambios.");
+    }
+  }
   for(const b of model.snapshot()){
     const old=before.get(b.id)??null;
-    if(old&&equal(old,b))continue;
-    // A logical transaction increments each affected record exactly once,
-    // including restore plus rank changes inside the local model.
+    const candidate={...b,rank:ranks.get(b.id)??old?.rank??b.rank,revision:old?.revision??1};
+    if(old&&equal(old,candidate))continue;
     if(old&&old.revision>=Number.MAX_SAFE_INTEGER)fail("INVALID","Revisión agotada.");
-    changes.push(Object.freeze({before:old,after:Object.freeze({...b,revision:old?old.revision+1:1})}));
+    changes.push(Object.freeze({before:old,after:Object.freeze({...candidate,revision:old?old.revision+1:1})}));
   }
   if(changes.length>MAX_STRUCTURAL_CHANGES)fail("LIMIT","Operación demasiado amplia; no se aplicó ningún cambio.");
   if(structureRevision>=Number.MAX_SAFE_INTEGER)fail("INVALID","Revisión estructural agotada.");
