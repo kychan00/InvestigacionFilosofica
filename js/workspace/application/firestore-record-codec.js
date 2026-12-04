@@ -62,15 +62,22 @@ function canonicalBlock(b,scope){
   version(b.schemaVersion);physicalScope(scope);
   return createBlockDocument({pageId:b.pageId,scope,initial:[b]}).snapshot()[0];
 }
+const pageStructureKeys=["lastStructureOperationId","lastStructureBlockId"];
+function structureMetadata(data){
+  if(!pageStructureKeys.some(k=>Object.hasOwn(data,k)))return {};
+  if(!pageStructureKeys.every(k=>Object.hasOwn(data,k)))fail("INVALID","Identidad estructural incompleta.");
+  return {lastStructureOperationId:id(data.lastStructureOperationId),lastStructureBlockId:id(data.lastStructureBlockId)};
+}
 export function decodePageRecord(documentId,data){
   id(documentId);if(!plain(data))fail("INVALID","Página física inválida.");version(data.schemaVersion);
-  exact(data,[...pageFields,"schemaVersion","structureRevision","createdAt","updatedAt"]);
+  const markers=structureMetadata(data);
+  exact(data,[...pageFields,"schemaVersion","structureRevision","createdAt","updatedAt",...Object.keys(markers)]);
   const record=canonicalPage({id:documentId,...pick(data,pageFields)});
-  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,structureRevision:counter(data.structureRevision),...times(data)})});
+  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,structureRevision:counter(data.structureRevision),...markers,...times(data)})});
 }
 export function encodePageRecord(record,metadata){
-  const p=canonicalPage(record);exact(metadata,["schemaVersion","structureRevision","createdAt","updatedAt"]);version(metadata.schemaVersion);
-  return Object.freeze({...pick(p,pageFields),schemaVersion:1,structureRevision:counter(metadata.structureRevision),...times(metadata)});
+  const p=canonicalPage(record),markers=structureMetadata(metadata);exact(metadata,["schemaVersion","structureRevision","createdAt","updatedAt",...Object.keys(markers)]);version(metadata.schemaVersion);
+  return Object.freeze({...pick(p,pageFields),schemaVersion:1,structureRevision:counter(metadata.structureRevision),...markers,...times(metadata)});
 }
 // A complete tree is validated separately; a single decoded page is not proof
 // of hierarchy integrity or visibility. Partial reads must remain read-only.

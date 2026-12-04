@@ -41,3 +41,6 @@ Ver WORKSPACE_FIRESTORE_CODEC_V1.md: DTO físicos, rutas exactas, lectura de cic
 
 ## 04B.2 — rules candidatas iniciales
 Ver WORKSPACE_RULES_CANDIDATE_V1.md. Candidata aislada sin wildcard permisivo, rutas legacy explícitas, marcador protegido, lectura Workspace y guardado ordinario acotado con ancestros y getAfter. Activación y estructura denegadas. 16 escenarios de emulador escritos y diferidos; sin instalación/compilación/ejecución. No modificar reglas activas ni configuración. Próximo: cobertura legacy real y completar invariantes estructurales. G-S1 pendiente.
+
+## 04B.2 — tercer corte
+Protocolo mínimo de archivo/restauración de un bloque en página raíz y checkpoint nombrado en jerarquía activa. Triple documento vinculado, historial exacto append-only, marcadores de transporte en página. 13 casos emulador + 2 codec sin ejecutar. No activar producción ni extender a estructura compleja sin presupuesto. Ver WORKSPACE_RULES_CANDIDATE_V1.md.

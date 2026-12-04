@@ -1,6 +1,6 @@
 rules_version = '2';
 // CANDIDATE FOR LOCAL EMULATOR ONLY. Not referenced by firebase.json.
-// Deliberately incomplete: activation, structure, checkpoints and purge denied.
+// Deliberately incomplete: activation, creation, complex structure and purge denied.
 service cloud.firestore {
   match /databases/{database}/documents {
     function owner(uid) {
@@ -117,6 +117,158 @@ service cloud.firestore {
         && safeId(next.lastOperationId) && next.lastOperationId != old.lastOperationId
         && next.lastOperationKind == 'save'
         && payloadAllowed(old.type,next.payload,old.payload);
+    }
+    // Narrow structural protocol: one existing block, its root-level page,
+    // and a fresh checkpoint in the same atomic commit. No payload change.
+    function knownBlock(d) {
+      return d.schemaVersion == 1 && d.typeVersion == 1
+        && d.type in ['paragraph','heading','list','quoteText','todo','divider','pageRef','workRef','noteRef','citationRef']
+        && safeId(d.pageId) && counter(d.rank) && counter(d.revision)
+        && d.payload is map && d.createdAt is timestamp;
+    }
+    function canonicalSnapshot(b,bid) {
+      return {'id':bid,'pageId':b.pageId,'rank':b.rank,'status':b.status,
+        'revision':b.revision,'schemaVersion':b.schemaVersion,'type':b.type,
+        'typeVersion':b.typeVersion,'payload':b.payload};
+    }
+    function blockStatusDelta(old,next) {
+      let keys = ['pageId','rank','status','revision','schemaVersion','type','typeVersion','payload','lastOperationId','lastOperationKind','createdAt','updatedAt'];
+      return old.keys().hasAll(keys) && old.keys().hasOnly(keys)
+        && next.keys().hasAll(keys) && next.keys().hasOnly(keys)
+        && knownBlock(old) && counter(next.revision) && next.revision == old.revision + 1
+        && ((old.status == 'active' && next.status == 'trashed') || (old.status == 'trashed' && next.status == 'active'))
+        && next.diff(old).affectedKeys().hasOnly(['status','revision','lastOperationId','lastOperationKind','updatedAt'])
+        && next.lastOperationKind == 'structure' && safeId(next.lastOperationId)
+        && next.lastOperationId != old.lastOperationId
+        && next.updatedAt == request.time && next.updatedAt >= old.createdAt;
+    }
+    function pageStructureDelta(old,next,bid,op) {
+      let keys = ['title','parentPageId','rank','status','revision','templateId','kind','icon','favorite','outline','schemaVersion','structureRevision','createdAt','updatedAt'];
+      let markers = ['lastStructureOperationId','lastStructureBlockId'];
+      return old.keys().hasAll(keys) && old.keys().hasOnly(keys.concat(markers))
+        && next.keys().hasAll(keys.concat(markers)) && next.keys().hasOnly(keys.concat(markers))
+        && activePage(old) && old.parentPageId == null && old.createdAt is timestamp
+        && counter(old.structureRevision) && counter(next.structureRevision)
+        && next.structureRevision == old.structureRevision + 1
+        && next.diff(old).affectedKeys().hasOnly(['structureRevision','lastStructureOperationId','lastStructureBlockId','updatedAt'])
+        && safeId(bid) && safeId(op) && op != old.get('lastStructureOperationId',null)
+        && next.lastStructureOperationId == op && next.lastStructureBlockId == bid
+        && next.updatedAt == request.time && next.updatedAt >= old.createdAt;
+    }
+    function checkpointMatches(h,hid,b,bid,reason,targetRev) {
+      let keys = ['schemaVersion','targetType','targetId','pageId','baseRevision','targetRevision','reason','snapshot','createdAt','operationId'];
+      return h.keys().hasAll(keys)
+        && (reason == 'named' ? h.keys().hasOnly(keys.concat(['label'])) && h.keys().hasAll(['label'])
+          && h.label is string && h.label.size() <= 120 && h.label.matches('^[^[:space:]](.*[^[:space:]])? { return kind in ['wsPages','wsBlocks','wsRevisions']; }
+
+    match /users/{uid} {
+      // Keep legacy profile merge behavior. Account purge protocol not yet designed.
+      allow get: if owner(uid);
+      allow create,update: if owner(uid);
+      allow delete: if false;
+      match /{kind}/{entryId} {
+        allow read,write: if owner(uid) && kind in ['library','workBibliographies','savedAuthors','authorIdentityDecisions'];
+      }
+      match /projects/{pid} {
+        allow read: if owner(uid);
+        allow create: if owner(uid) && legacyProjectCreate(request.resource.data);
+        allow update: if owner(uid) && projectUpdate(resource.data,request.resource.data);
+        allow delete: if owner(uid) && !marked(resource.data) && notPurging(resource.data)
+          && resource.data.get('deleting',false) == true;
+        match /{kind}/{entryId} {
+          // Reads remain available for legacy cleanup/listeners after root removal.
+          allow read: if owner(uid) && legacyChild(kind);
+          allow create,update: if owner(uid) && legacyChild(kind) && legacyWritable(uid,pid);
+          allow delete: if owner(uid) && legacyChild(kind) && legacyDeletable(uid,pid);
+          allow read: if owner(uid) && workspaceCollection(kind)
+            && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
+          allow update: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
+            && ((ordinarySave(resource.data,request.resource.data)
+              && activeChain8(uid,'projects',pid,resource.data.pageId))
+              || (request.resource.data.get('lastOperationKind','') == 'structure'
+                && structuralBlock(uid,'projects',pid,entryId,resource.data,request.resource.data)));
+          allow update: if owner(uid) && kind == 'wsPages' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
+            && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
+            && structuralPage(uid,'projects',pid,entryId,resource.data,request.resource.data);
+          allow create: if owner(uid) && kind == 'wsRevisions' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
+            && safeId(request.resource.data.get('targetId',''))
+            && ((request.resource.data.get('reason','') == 'named'
+              && namedCheckpoint(uid,'projects',pid,entryId,request.resource.data))
+              || (request.resource.data.get('reason','') in ['archive','restore']
+                && destructiveCheckpoint(uid,'projects',pid,entryId,request.resource.data)));
+        }
+      }
+      match /workspace/personal {
+        allow get: if owner(uid);
+        allow create,update,delete: if false;
+        match /{kind}/{entryId} {
+          allow read: if owner(uid) && workspaceCollection(kind)
+            && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
+          allow update: if owner(uid) && kind == 'wsBlocks' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
+            && ((ordinarySave(resource.data,request.resource.data)
+              && activeChain8(uid,'workspace','personal',resource.data.pageId))
+              || (request.resource.data.get('lastOperationKind','') == 'structure'
+                && structuralBlock(uid,'workspace','personal',entryId,resource.data,request.resource.data)));
+          allow update: if owner(uid) && kind == 'wsPages' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
+            && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
+            && structuralPage(uid,'workspace','personal',entryId,resource.data,request.resource.data);
+          allow create: if owner(uid) && kind == 'wsRevisions' && safeId(entryId)
+            && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
+            && safeId(request.resource.data.get('targetId',''))
+            && ((request.resource.data.get('reason','') == 'named'
+              && namedCheckpoint(uid,'workspace','personal',entryId,request.resource.data))
+              || (request.resource.data.get('reason','') in ['archive','restore']
+                && destructiveCheckpoint(uid,'workspace','personal',entryId,request.resource.data)));
+        }
+      }
+      // Settings and future workspace collections remain denied.
+    }
+    match /{document=**} { allow read,write: if false; }
+  }
+}
+)
+          : h.keys().hasOnly(keys))
+        && safeId(hid) && safeId(bid) && knownBlock(b)
+        && h.schemaVersion == 1 && h.targetType == 'block' && h.targetId == bid
+        && h.pageId == b.pageId && h.baseRevision == b.revision
+        && counter(h.targetRevision) && h.targetRevision == targetRev && h.reason == reason
+        && h.operationId == hid && h.createdAt == request.time
+        && h.snapshot == canonicalSnapshot(b,bid);
+    }
+    function structuralBlock(uid,rc,rid,bid,old,next) {
+      let p = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(old.pageId);
+      let h = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsRevisions/$(next.lastOperationId);
+      return blockStatusDelta(old,next)
+        && pageStructureDelta(get(p).data,getAfter(p).data,bid,next.lastOperationId)
+        && !exists(h)
+        && checkpointMatches(getAfter(h).data,next.lastOperationId,old,bid,
+          old.status == 'active' ? 'archive' : 'restore',next.revision);
+    }
+    function structuralPage(uid,rc,rid,pid,old,next) {
+      let b = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(next.lastStructureBlockId);
+      let before = get(b).data;
+      let after = getAfter(b).data;
+      return pageStructureDelta(old,next,next.lastStructureBlockId,next.lastStructureOperationId)
+        && before.pageId == pid && blockStatusDelta(before,after)
+        && after.lastOperationId == next.lastStructureOperationId;
+    }
+    function namedCheckpoint(uid,rc,rid,hid,h) {
+      let b = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(h.targetId)).data;
+      return b.status == 'active' && checkpointMatches(h,hid,b,h.targetId,'named',b.revision)
+        && activeChain8(uid,rc,rid,b.pageId);
+    }
+    function destructiveCheckpoint(uid,rc,rid,hid,h) {
+      let b = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(h.targetId);
+      let before = get(b).data;
+      let after = getAfter(b).data;
+      // The paired block update in turn requires a fresh checkpoint and page bump.
+      return blockStatusDelta(before,after) && after.lastOperationId == hid
+        && checkpointMatches(h,hid,before,h.targetId,before.status == 'active' ? 'archive' : 'restore',after.revision);
     }
     function workspaceCollection(kind) { return kind in ['wsPages','wsBlocks','wsRevisions']; }
 
