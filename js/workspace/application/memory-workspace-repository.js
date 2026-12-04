@@ -65,7 +65,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const revision=s.structures.get(op.pageId),last=s.lastStructural.get(op.pageId);
       const records=[...s.blocks.values()].filter(b=>b.pageId===op.pageId);
       if(last?.operation.operationId===op.operationId){
-        if(equal(last.operation,op)&&last.revision===revision&&last.vector.length===records.length&&last.vector.every(v=>s.blocks.get(v.id)?.revision===v.revision)){
+        if(equalRepositoryPayload(last.operation,op)&&last.revision===revision&&last.vector.length===records.length&&last.vector.every(v=>s.blocks.get(v.id)?.revision===v.revision)){
           return Object.freeze({status:"confirmed",structureRevision:revision,blocks:last.blocks,replayed:true});
         }
         fail("CONFLICT","La operación estructural ya no puede repetirse.");
@@ -78,7 +78,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const snapshots=[];
       if(["archive","restore","split","join","convertSlash"].includes(op.intent.kind)){
         for(const {before,after} of changes){
-          if(!before||equal(before.payload,after.payload)&&before.status===after.status&&before.type===after.type)continue;
+          if(!before||equalRepositoryPayload(before.payload,after.payload)&&before.status===after.status&&before.type===after.type)continue;
           const checkpointId=JSON.stringify([op.operationId,before.id,after.revision]);
           if(s.checkpoints.has(checkpointId))fail("CONFLICT","Checkpoint ya existente.");
           snapshots.push(Object.freeze({id:checkpointId,blockId:before.id,pageId:op.pageId,baseRevision:before.revision,targetRevision:after.revision,reason:op.intent.kind,snapshot:Object.freeze({...before}),createdAt:timestamp}));
