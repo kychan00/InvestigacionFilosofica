@@ -54,6 +54,21 @@ try{
   await btn("Deshacer cambio").click();await editor.getByText("Ética y razón",{exact:true}).waitFor();
   await nav.getByRole("button",{name:"Mi mesa",exact:true}).click();assert.equal(await editor.count(),0);
   await nav.getByRole("button",{name:"Páginas",exact:true}).click();await editor.getByText("Ética y razón",{exact:true}).waitFor();
-  assert.equal(await editor.count(),1);assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  assert.equal(await editor.count(),1);
+  await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("list");
+  await btn("Insertar bloque").click();
+  await page.keyboard.insertText("Primero");await page.keyboard.press("Enter");await page.keyboard.insertText("Segundo");
+  await editor.locator("ul > li").filter({hasText:"Segundo"}).waitFor();
+  await btn("Aumentar sangría").click();
+  assert.equal(await editor.locator("ul ul li").textContent(),"Segundo");
+  await btn("Reducir sangría").click();assert.equal(await editor.locator("ul ul").count(),0);
+  await page.getByLabel("Tipo de lista",{exact:true}).selectOption("ordered");assert.equal(await editor.locator("ol > li").count(),2);
+  await btn("Deshacer cambio").click();assert.equal(await editor.locator("ul > li").count(),2);
+  await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("todo");await btn("Insertar bloque").click();await page.keyboard.insertText("Leer");
+  const task=editor.getByRole("checkbox",{name:"Completar tarea"});await task.check();assert.equal(await task.isChecked(),true);
+  await btn("Deshacer cambio").click();assert.equal(await task.isChecked(),false);
+  await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("heading");await btn("Insertar bloque").click();await page.keyboard.insertText("Capítulo");
+  await page.getByLabel("Nivel de encabezado",{exact:true}).selectOption("3");assert.equal(await editor.locator("h3").textContent(),"Capítulo");
+  await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await identity.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity and fallback"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

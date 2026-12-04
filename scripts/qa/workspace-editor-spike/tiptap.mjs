@@ -48,8 +48,8 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
           event.preventDefault();execute({kind:event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo"});return true;
         }
         const sel=view.state.selection,point=listPoint(sel);
-        if(point&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
-          const action=event.key==="Tab"?(event.shiftKey?"outdent":"indent"):event.key==="Enter"&&!event.shiftKey?"split":event.key==="Backspace"&&!event.shiftKey&&point.offset===0?"joinPrevious":null;
+        if(point&&!event.ctrlKey&&!event.metaKey){
+          const action=event.altKey&&!event.shiftKey&&event.key==="ArrowRight"?"indent":event.altKey&&!event.shiftKey&&event.key==="ArrowLeft"?"outdent":!event.altKey&&event.key==="Enter"&&!event.shiftKey?"split":!event.altKey&&event.key==="Backspace"&&!event.shiftKey&&point.offset===0&&point.path.at(-1)>0?"joinPrevious":null;
           if(action){event.preventDefault();execute({kind:"listEdit",id:point.id,path:point.path,offset:point.offset,action});return true;}
         }
         if(event.key==="Enter"&&event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&sel.$from.sameParent(sel.$to)&&sel.$from.parent.isTextblock){
@@ -91,7 +91,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     catch{/* Invalid engine position: retain default selection without altering content. */}
   }
   function listPoint(s=editor.state.selection){
-    if(!s.empty||s.$from.parent.type.name!=="itemText"||s.$from.node(1).type.name!=="list")return null;
+    if(!s.empty||s.$from.depth<3||s.$from.parent.type.name!=="itemText"||s.$from.node(1).type.name!=="list")return null;
     const p=s.$from,path=[];
     for(let depth=1;depth<p.depth;depth+=2)path.push(p.index(depth));
     return {id:p.node(1).attrs.blockId,path,offset:p.parentOffset};

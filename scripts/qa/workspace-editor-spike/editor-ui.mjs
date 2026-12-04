@@ -62,7 +62,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   life.listen(listKind,"change",()=>{run({kind:"listKind",id:context().id,value:listKind.value});refresh();});
   life.listen(headingLevel,"change",()=>{run({kind:"headingLevel",id:context().id,value:Number(headingLevel.value)});refresh();});
   const listButtons=[["Dividir elemento","split"],["Aumentar sangría","indent"],["Reducir sangría","outdent"],["Unir con anterior","joinPrevious"]].map(([label,action])=>button(label,()=>{const p=mounted?.listPoint();if(p)run({kind:"listEdit",...p,action});}));
-  const listTools=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[listKind,...listButtons.map(b=>b.element)]});
+  const listTools=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[listKind,...listButtons.map(b=>b.element),E("small",{text:"Enter divide · Alt+→ aumenta sangría · Alt+← reduce sangría · Tab cambia de control."})]});
   const headingTools=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[headingLevel]});
   const archived=E("select",{className:"if-ui-input",attrs:{"aria-label":"Bloque archivado"}});
   const restore=button("Restaurar bloque",()=>{if(archived.value)run({kind:"restore",id:archived.value});});
