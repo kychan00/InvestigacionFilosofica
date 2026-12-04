@@ -56,3 +56,6 @@ Compilador atómico de plantillas con inventario completo y CAS, codec físico, 
 
 ## 04B.2 — séptimo corte
 Planificador puro para movimientos de subárboles y orden de bloques dentro de página con CAS e inventarios completos, validación de orden final y cambios mínimos, rebalanceo acotado. Ver WORKSPACE_MOVEMENT_TRANSACTION_V1.md. 13 unitarios diferidos; no cambios a rules ni ejecución real. Protocolo confiable compartido pendiente de aprobación.
+
+## 04B.2 — octavo corte
+Compilador puro de duplicate/split/join/convertSlash, CAS y comprobación de IDs nuevos, snapshots destructivos exactos con reservas de checkpoint distintas, escrituras mínimas en transacción única. 15 unitarios diferidos. Restauración de checkpoints complejos requiere ruta confiable; no ampliar rules cliente. Ver WORKSPACE_COMPLEX_STRUCTURE_TRANSACTION_V1.md.
