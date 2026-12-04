@@ -1,5 +1,6 @@
 import {workspaceDocumentPath,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
+import {workspaceLifecyclePath} from "./workspace-lifecycle-plan.js";
 
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
@@ -20,8 +21,9 @@ export function validateWorkspaceActivation({actor,request}){
 // descendants. The complete descendant inventory is an explicit gate.
 export function planWorkspaceActivation({actor,request,observation}){
  const path=validateWorkspaceActivation({actor,request}),{scope,operationId}=request;
- if(!exact(observation,["account","root","inventory"]))fail("INVALID","Observación de activación incompatible.");
+ if(!exact(observation,["account","root","inventory","lifecycle"]))fail("INVALID","Observación de activación incompatible.");
  if(!available(observation.account))fail("NOT_FOUND","Cuenta no disponible.");
+ if(observation.lifecycle!==null)fail("CONFLICT","Identidad de ámbito reservada por eliminación.");
  const personal=scope.scopeKind==="personal",root=observation.root;
  const marked=root!==null&&plain(root)&&(personal||markerFields.some(k=>Object.hasOwn(root,k)));
  if(root!==null&&!available(root))fail("NOT_FOUND","Ámbito no disponible.");
@@ -63,11 +65,11 @@ export function createSyntheticWorkspaceActivator({synthetic,authorize,runTransa
   try{
    const result=await runTransaction(async tx=>{
     if(!tx||typeof tx.get!=="function"||typeof tx.inspectDescendants!=="function"||typeof tx.stageWrites!=="function")fail("INVALID","Puerto de activación incompleto.");
-    const account=await tx.get(["users",actor.uid]),root=await tx.get(path);
+    const account=await tx.get(["users",actor.uid]),root=await tx.get(path),lifecycle=await tx.get(workspaceLifecyclePath(actor.uid,cmd.scope));
     // The synthetic port reports the complete scan; a production port
     // needs a separate proven fence against concurrent writers/orphans.
     const inventory=await tx.inspectDescendants(path);
-    const plan=planWorkspaceActivation({actor,request:cmd,observation:{account,root,inventory}});
+    const plan=planWorkspaceActivation({actor,request:cmd,observation:{account,root,inventory,lifecycle}});
     if(plan.writes.length){staged=true;await tx.stageWrites(plan.writes);}
     const summary=freeze({synthetic:true,status:plan.status==="prepared"?"activated":plan.status,operationId:cmd.operationId,scope:{...cmd.scope},treeRevision:plan.treeRevision});
     attempts.add(summary);return summary;

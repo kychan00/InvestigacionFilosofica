@@ -71,3 +71,6 @@ Recibo atómico de operación y reconciliación sintética read-only, huella de 
 
 ## 04B.2 — duodécimo corte
 Activación mínima sintética de proyecto existente/espacio personal con recibo en raíz, inventario explícito, preservación legacy y protección de nuevos marcadores en candidata. Corrección: rules vigentes aún recursivas; wsOperations denegada solo por candidata. 15 unitarios + 1 escenario emulador diferidos. Purga, tombstones/epoch y fence remoto pendientes. Ver WORKSPACE_ACTIVATION_V1.md.
+
+## 04B.2 — décimo tercer corte
+Planificadores de archivo/restauración y purga por ámbito: lock/job, lotes acotados, inventario y raíz al final, fence de recreación y wsOperations. 15 unitarios + 1 escenario emulador diferidos. Worker, cuenta global, epoch/retención y validación de reglas pendientes. Ver WORKSPACE_LIFECYCLE_V1.md.

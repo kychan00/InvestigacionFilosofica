@@ -4,7 +4,7 @@ import {planWorkspaceActivation,createSyntheticWorkspaceActivator} from "../js/w
 const actor={uid:"A",emailVerified:true},scope={scopeKind:"project",projectId:"p"},t={seconds:1,nanoseconds:0};
 const inv={complete:true,nonemptyCollections:["notes","works","noteLinks"],hasNestedDescendants:false};
 const legacy={title:"Investigación",researchQuestion:"Pregunta",status:"active",description:"Texto",updatedAt:t};
-const setup=()=>({actor,request:{scope,operationId:"activate-1"},observation:{account:{displayName:"A"},root:{...legacy},inventory:{...inv,nonemptyCollections:[...inv.nonemptyCollections]}}});
+const setup=()=>({actor,request:{scope,operationId:"activate-1"},observation:{account:{displayName:"A"},root:{...legacy},lifecycle:null,inventory:{...inv,nonemptyCollections:[...inv.nonemptyCollections]}}});
 const err=(fn,code)=>assert.throws(fn,e=>e.code===code);
 test("activation of existing project only patches workspace metadata",()=>{const s=setup(),p=planWorkspaceActivation(s);assert.equal(p.status,"prepared");assert.deepEqual(p.writes,[{method:"update",path:["users","A","projects","p"],fields:{workspaceVersion:1,treeRevision:1,workspaceActivationId:"activate-1"},serverTimestampFields:["updatedAt","workspaceActivatedAt"]}]);assert.equal(p.authorized,false);assert.deepEqual(s.observation.root,legacy);});
 test("personal activation creates empty personal root, not project",()=>{const s=setup();s.request.scope={scopeKind:"personal"};s.observation.root=null;s.observation.inventory.nonemptyCollections=[];const p=planWorkspaceActivation(s);assert.deepEqual(p.writes[0].path,["users","A","workspace","personal"]);assert.equal(p.writes[0].method,"create");assert.deepEqual(p.writes[0].fields,{schemaVersion:1,status:"active",treeRevision:1,workspaceActivationId:"activate-1"});});
@@ -27,6 +27,8 @@ function fixture({lose=false,deny=false}={}){
  }});
  return {store,events,activator:make(lose),make};
 }
-test("synthetic activation preserves project fields and reads before stage",async()=>{const s=fixture(),a=await s.activator.activate(setup().request,"token");assert.equal(a.status,"activated");const root=s.store.get(JSON.stringify(["users","A","projects","p"]));assert.equal(root.researchQuestion,legacy.researchQuestion);assert.equal(root.workspaceVersion,1);assert.deepEqual(s.events,["get","get","scan","stage"]);});
+test("synthetic activation preserves project fields and reads before stage",async()=>{const s=fixture(),a=await s.activator.activate(setup().request,"token");assert.equal(a.status,"activated");const root=s.store.get(JSON.stringify(["users","A","projects","p"]));assert.equal(root.researchQuestion,legacy.researchQuestion);assert.equal(root.workspaceVersion,1);assert.deepEqual(s.events,["get","get","get","scan","stage"]);});
 test("lost activation acknowledgement is reconciled by same operation without writes",async()=>{const s=fixture({lose:true});await assert.rejects(s.activator.activate(setup().request,"token"),e=>e.code==="ACK_UNKNOWN");const a=await s.make().activate(setup().request,"token");assert.equal(a.status,"replayed");assert.equal(s.events.filter(x=>x==="stage").length,1);});
 test("unauthorized activation does not inspect descendants or write",async()=>{const s=fixture({deny:true});await assert.rejects(s.activator.activate(setup().request,"token"),e=>e.code==="UNAUTHENTICATED");assert.deepEqual(s.events,[]);});
+
+test("completed or ongoing lifecycle fence blocks activation even if root is absent",()=>{const s=setup();s.request.scope={scopeKind:"personal"};s.observation.root=null;s.observation.inventory.nonemptyCollections=[];for(const state of ["purging","completed"]){s.observation.lifecycle={state};err(()=>planWorkspaceActivation(s),"CONFLICT");}});

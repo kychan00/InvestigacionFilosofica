@@ -14,15 +14,19 @@ service cloud.firestore {
     function counter(n) {
       return n is int && n >= 1 && n <= 9007199254740991;
     }
-    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt']); }
+    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','purgeOperationId']); }
     function notPurging(d) { return d.get('purging', false) == false && d.get('status', '') != 'purging'; }
     function notDeleting(d) { return d.get('deleting', false) == false; }
+    function noProjectLifecycle(uid,pid) {
+      let key = 'project-' + pid;
+      return !exists(/databases/$(database)/documents/users/$(uid)/workspaceLifecycle/$(key));
+    }
     function legacyProjectCreate(d) {
       return !marked(d) && !d.keys().hasAny(['purging']) && notDeleting(d);
     }
     function projectUpdate(old, next) {
       return notPurging(old) && notPurging(next)
-        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','purging'])
+        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','purgeOperationId','purging'])
         && (marked(old) ? notDeleting(next) :
           (old.get('deleting', false) == true
             ? next.get('deleting', false) == true && next.diff(old).affectedKeys().hasOnly(['deleting','updatedAt'])
@@ -312,7 +316,7 @@ service cloud.firestore {
       }
       match /projects/{pid} {
         allow read: if owner(uid);
-        allow create: if owner(uid) && legacyProjectCreate(request.resource.data);
+        allow create: if owner(uid) && legacyProjectCreate(request.resource.data) && noProjectLifecycle(uid,pid);
         allow update: if owner(uid) && (projectUpdate(resource.data,request.resource.data)
           || (request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
             && rootPageCreation(uid,'projects',pid,resource.data,request.resource.data,false)));

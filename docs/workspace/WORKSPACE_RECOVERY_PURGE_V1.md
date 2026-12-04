@@ -33,3 +33,6 @@ Flujo propuesto:
 
 ## Gates y casos adversos
 Requerir aprobación de ADR, revisión de IAM mínimo y facturación, ejecución en emulador/proyecto de prueba, pruebas con dos cuentas, path traversal, token obsoleto, repetición, timeout, job duplicado, cliente legado, bloqueo concurrente, raíz inexistente, documentos huérfanos, corte de red, fallo tras borrar Firestore antes de Auth, verificación de logs y rollback. No usar datos reales. La beta persistente queda bloqueada hasta que recuperación y purga estén verificadas o se apruebe explícitamente la alternativa limitada de recuperación (no omitir eliminación integral).
+
+## Preparación 04B.2 — ciclo de vida de ámbito
+Ver WORKSPACE_LIFECYCLE_V1.md. Planificadores de estado, lock/job externo, batches <=50 y comprobación de vacío antes de raíz; wsOperations incluido. Tombstone provisional, cuenta global y política de retención pendientes. Sin worker ni ejecución.

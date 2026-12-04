@@ -119,4 +119,12 @@ test("activation identity and timestamp cannot be inserted or rewritten by legac
  await assertFails(updateDoc(at(owner),{workspaceActivatedAt:deleteField()}));
  await assertSucceeds(updateDoc(at(owner),{title:"Edited"}));
 });
+test("lifecycle fence prevents client recreation of purged project and job writes",async()=>{
+ await env.clearFirestore();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users","alice","workspaceLifecycle","project-p"),{state:"completed"}));
+ await assertFails(setDoc(at(owner),{title:"Recreated",status:"active"}));
+ await assertFails(getDoc(doc(owner,"users","alice","workspaceLifecycle","project-p")));
+ await assertFails(deleteDoc(doc(owner,"users","alice","workspaceLifecycle","project-p")));
+ await assertFails(setDoc(at(owner),{title:"Recreated",status:"active",purgeOperationId:"fake"}));
+});
 test.after(async()=>env.cleanup());
