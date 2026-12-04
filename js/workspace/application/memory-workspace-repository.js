@@ -1,3 +1,4 @@
+import {planPageTreeOperation,validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateNamedCheckpoint,validateRestoreCheckpoint,checkpointSnapshot,planCheckpointRestore} from "./block-checkpoint.js";
 import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
 import {createPageTree} from "../domain/page-tree.js";
@@ -22,7 +23,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const model=createBlockDocument({pageId:p.id,scope,initial:[...blocks.values()].filter(b=>b.pageId===p.id)});
       for(const b of model.snapshot())blocks.set(b.id,Object.freeze({...b,lastOperationId:null,updatedAt:null}));
     }
-    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map(),lastRestore:new Map()});
+    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map(),lastRestore:new Map(),treeRevision:1,lastTree:null});
   }
   const sessions=new Set();
   let offline=false,loseNextAck=false;
@@ -37,6 +38,31 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(!s||["deleting","purging"].includes(s.status))fail("NOT_FOUND","Ámbito no disponible.");
       if(write&&(s.status!=="active"||s.workspaceVersion!==1))fail("READ_ONLY","Ámbito no habilitado para escritura.");
       return s;
+    }
+    function readTree(){
+      const s=root();
+      return Object.freeze({treeRevision:s.treeRevision,pages:s.pages.snapshot(),synthetic:true});
+    }
+    function mutateTree(op){
+      const s=root(true);validatePageTreeOperation(op);
+      const last=s.lastTree;
+      if(last?.operation.operationId===op.operationId){
+        if(equalRepositoryPayload(last.operation,op)&&last.treeRevision===s.treeRevision&&last.blocks.every(b=>s.blocks.get(b.id)?.revision===b.revision))
+          return Object.freeze({status:"confirmed",treeRevision:s.treeRevision,pages:last.pages,blocks:last.blocks,replayed:true});
+        fail("CONFLICT","La operación de páginas ya no puede repetirse.");
+      }
+      const plan=planPageTreeOperation({op,scope:s.scope,pages:s.pages,treeRevision:s.treeRevision,hasBlockId:id=>s.blocks.has(id)});
+      if(!plan.changed.length)return Object.freeze({status:"confirmed",treeRevision:s.treeRevision,pages:Object.freeze([]),blocks:Object.freeze([]),replayed:false});
+      const timestamp=clock();if(!Number.isSafeInteger(timestamp)||timestamp<0)fail("INVALID","Reloj sintético inválido.");
+      const blocks=Object.freeze(plan.blocks.map(b=>Object.freeze({...b,lastOperationId:op.operationId,updatedAt:timestamp})));
+      const entry={operation:JSON.parse(JSON.stringify(op)),treeRevision:s.treeRevision+1,pages:plan.changed,blocks};
+      // Commit metadata and initial template blocks as one synthetic transaction.
+      s.pages=plan.pages;s.treeRevision=entry.treeRevision;
+      if(op.intent.kind==="create")s.structures.set(op.intent.id,1);
+      for(const b of blocks)s.blocks.set(b.id,b);
+      s.lastTree=entry;
+      if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Operación de páginas no confirmada; reintente la misma operación.");}
+      return Object.freeze({status:"confirmed",treeRevision:s.treeRevision,pages:entry.pages,blocks,replayed:false});
     }
     function readPage(pageId){
       const s=root(),page=s.pages.get(pageId);
@@ -142,7 +168,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const s=root();if(!s.pages.get(pageId))fail("NOT_FOUND","Página no disponible.");
       return Object.freeze([...s.checkpoints.values()].filter(c=>c.pageId===pageId));
     }
-    return Object.freeze({readPage,saveBlock,mutateStructure,createCheckpoint,restoreCheckpoint,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
+    return Object.freeze({readTree,mutateTree,readPage,saveBlock,mutateStructure,createCheckpoint,restoreCheckpoint,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({
