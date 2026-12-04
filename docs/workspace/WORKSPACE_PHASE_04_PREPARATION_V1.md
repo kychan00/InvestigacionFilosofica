@@ -33,3 +33,6 @@ Ajuste de encapsulación: la vista recibe una fachada de controlador sin close/d
 
 ## 04A.4 — primer corte: respaldo JSON versionado
 Captura sintética completa de páginas/bloques/checkpoints de ámbito, pendientes e incertidumbre separados. Codec validado y límites, preservación de versiones desconocidas para lectura, referencias tipadas y citas capturadas. Ver WORKSPACE_BACKUP_V1.md. No importación todavía ni backup de legacy, sin UI ni red. 16 casos diferidos; no ejecución.
+
+## 04A.4 — segundo corte: importación aislada
+Dry-run y commit sintético de ámbito nuevo, remapeo de identidades y referencias con catálogo explícito, historial preservado, recuperación pendiente separada. Bloquea destino existente, referencias no verificadas y versiones desconocidas. Ver WORKSPACE_BACKUP_V1.md. 13 unitarios diferidos; sin ejecutar. Pendiente Markdown y recuperación manual de borradores; no Firebase.

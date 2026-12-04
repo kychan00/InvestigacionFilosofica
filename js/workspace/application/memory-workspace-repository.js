@@ -1,3 +1,4 @@
+import {planWorkspaceImport} from "./workspace-import.js";
 import {planPageTreeOperation,validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateNamedCheckpoint,validateRestoreCheckpoint,checkpointSnapshot,planCheckpointRestore} from "./block-checkpoint.js";
 import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
@@ -25,7 +26,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
     }
     stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map(),lastRestore:new Map(),treeRevision:1,lastTree:null});
   }
-  const sessions=new Set();
+  const sessions=new Set(),importPlans=new WeakMap();
   let offline=false,loseNextAck=false;
   function connect(actor,scope){
     if(!actor||actor.emailVerified!==true||!validBlockId(actor.uid))fail("UNAUTHENTICATED","Sesión sintética no verificada.");
@@ -179,6 +180,29 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({
+    prepareImport({actor,targetScope,text,allocateId,mappings,targetCatalog}){
+      if(!actor||actor.emailVerified!==true||!validBlockId(actor.uid))fail("UNAUTHENTICATED","Sesión sintética no verificada.");
+      const key=repositoryScopeKey(actor.uid,targetScope);
+      if(stores.has(key))fail("CONFLICT","El ámbito de destino ya existe.");
+      const plan=planWorkspaceImport({text,targetScope,allocateId,mappings,targetCatalog});
+      if(plan.report.ready)importPlans.set(plan,key);
+      return plan;
+    },
+    commitImport(plan){
+      const key=importPlans.get(plan);
+      if(!key||!plan.report.ready)fail("INVALID","Plan de importación no autorizado por este repositorio.");
+      if(stores.has(key))fail("CONFLICT","El ámbito de destino ya existe.");
+      const scope=plan.report.targetScope,c=plan.confirmed;
+      const pages=createPageTree(c.pages),blocks=new Map(),structures=new Map();
+      for(const d of c.documents){
+        const model=createBlockDocument({pageId:d.pageId,scope,initial:d.blocks});
+        structures.set(d.pageId,d.structureRevision);
+        for(const b of model.snapshot())blocks.set(b.id,Object.freeze({...b,lastOperationId:null,updatedAt:null}));
+      }
+      const entry={scope,pages,blocks,status:"active",workspaceVersion:1,structures,lastStructural:new Map(),checkpoints:new Map(c.checkpoints.map(h=>[h.id,h])),lastRestore:new Map(),treeRevision:c.treeRevision,lastTree:null};
+      stores.set(key,entry);importPlans.delete(plan);
+      return Object.freeze({status:"confirmed",synthetic:true,scope,report:plan.report,recovery:plan.recovery});
+    },
     setOffline(value){offline=value===true;},
     loseNextAcknowledgement(){loseNextAck=true;},
     setRootStatus(uid,scope,status){const s=stores.get(repositoryScopeKey(uid,scope));if(!s||!states.has(status))fail("INVALID","Fixture inválido.");s.status=status;},
