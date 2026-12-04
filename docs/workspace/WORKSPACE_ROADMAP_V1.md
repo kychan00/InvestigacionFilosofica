@@ -75,3 +75,6 @@ Adaptador nativo provisional y evaluación documental; escritura local, historia
 
 ## 03B — implementación local y preparación de cierre
 Tiptap elegido por mantenedor; shell experimental, alternativa nativa, transacciones, historial, referencias, consultas, listas, clipboard y recuperación locales. Auditorías estáticas y runners de G3 preparados; ver WORKSPACE_EDITOR_SPIKE_V1.md, WORKSPACE_G3_CLOSEOUT_V1.md y WORKSPACE_G3_DEPENDENCIES_V1.md. Validación acumulada diferida, lock pendiente, ADR 004/018 y G3 no aprobados. No iniciar persistencia real ni declarar cierre técnico.
+
+## Preparación aislada 04A.1
+Contrato de repositorio y adaptador sintético de CAS por bloque; ver WORKSPACE_PHASE_04_PREPARATION_V1.md. No se abre fase de escritura real, G3/ADR y seguridad pendientes. Pruebas diferidas.
