@@ -20,7 +20,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 // Canonical history owns all undo/redo; native structural mutations are rejected.
 export function mountEditable(element,{model,allocateId,references,onOpenReference,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
-  let syncing=false,destroyed=false,compositionTimer=null,viewFailed=false,forcePlainPaste=false;
+  let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
   const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
     return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
@@ -89,12 +89,14 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
           }catch(error){notify(error.message+" El documento no se modificó; el portapapeles permanece disponible.");}
           return true;
         },
-        compositionstart(){try{controller.startComposition();}catch(error){notify(error.message);}return false;},
-        compositionend(){
-          clearTimeout(compositionTimer);
-          // Let ProseMirror flush the final composition DOM transaction first.
-          compositionTimer=setTimeout(()=>{if(destroyed)return;try{controller.finishComposition();notify("Composición aplicada.");}catch(error){notify(error.message);}},0);
+        compositionstart(){
+          clearTimeout(compositionTimer);compositionGeneration++;compositionEnded=false;
+          try{controller.startComposition();notify("Componiendo texto…");}catch(error){notify(error.message);}
           return false;
+        },
+        compositionend(){
+          compositionEnded=true;const generation=++compositionGeneration;
+          clearTimeout(compositionTimer);scheduleCompositionFinish(generation);return false;
         }
       }
     },
@@ -104,6 +106,18 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       catch(error){viewFailed=true;notify(error.message);}
     }
   });
+  function scheduleCompositionFinish(generation,attempt=0){
+    compositionTimer=setTimeout(()=>{
+      if(destroyed||generation!==compositionGeneration||!compositionEnded||!controller.composing)return;
+      if(editor.view.composing){
+        if(attempt<40)scheduleCompositionFinish(generation,attempt+1);
+        else notify("El navegador todavía está componiendo. Termine la escritura y pulse Finalizar composición.");
+        return;
+      }
+      try{controller.finishComposition(editor.getJSON());compositionEnded=false;notify("Composición aplicada.");}
+      catch(error){viewFailed=true;notify(error.message);}
+    },attempt?25:0);
+  }
   function writeClipboard(view,event,cut){
     const sel=view.state.selection;
     if(sel.empty)return false;
@@ -195,6 +209,8 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
   return {editor,controller,execute,selection,listPoint,setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+    get compositionCanFinish(){return compositionEnded&&controller.composing;},
+    finishComposition(){if(!compositionEnded||!controller.composing)return false;clearTimeout(compositionTimer);scheduleCompositionFinish(++compositionGeneration);return true;},
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.resyncCanonical(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}

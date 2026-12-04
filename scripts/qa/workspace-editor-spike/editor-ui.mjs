@@ -23,7 +23,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     return richBlockContext(model,{anchorId:s?.anchor?.id,headId:s?.head?.id});
   }
   function report(message){feedback.textContent=message;refresh();}
-  function run(intent){if(!mounted||mounted.blocked)return false;const ok=mounted.execute(intent);if(ok&&["insert","duplicate","restore","convertSlash","reference"].includes(intent.kind))mounted.editor.view.focus();refresh();return ok;}
+  function run(intent){if(!mounted||mounted.blocked)return false;const ok=mounted.execute(intent);if(ok&&["insert","duplicate","restore","convertSlash","reference","listEdit"].includes(intent.kind))mounted.editor.view.focus();refresh();return ok;}
   function mark(type,attrs){
     if(!mounted||mounted.blocked)return;
     try{
@@ -90,9 +90,11 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     if(mounted.discardRejected()){confirmation=false;refresh();}
   },{variant:"danger"});
   const resync=button("Volver a sincronizar vista",()=>{mounted?.resync();refresh();});
+  const finishComposition=button("Finalizar composición",()=>mounted?.finishComposition());
+  const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
@@ -115,6 +117,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     else {rejected.value="";confirmation=false;}
     discard.update({label:confirmation?"Confirmar descarte del borrador":"Descartar borrador rechazado",disabled:mounted.controller.composing});
     syncSlot.hidden=!blocked||mounted.controller.pending||mounted.controller.composing;
+    compositionSlot.hidden=!mounted.compositionCanFinish;
     const items=model.snapshot().filter(b=>b.status==="trashed"),previous=archived.value;
     if(items.map(b=>b.id).join("|")!==Array.from(archived.options,o=>o.value).join("|")){
       archived.replaceChildren(...items.map(b=>E("option",{text:b.type+" · "+b.id,attrs:{value:b.id}})));

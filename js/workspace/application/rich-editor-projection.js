@@ -45,7 +45,11 @@ function decodeItems(nodes,depth=1){
 }
 export function projectRichBlock(block,scope){
   if(!isKnownBlock(block)||!validBlockId(block.id)||block.status!=="active")fail("Bloque no editable en el spike.");
-  const p=validatePayload(block.type,block.typeVersion,block.payload,scope),attrs={blockId:block.id};
+  return encodeCanonicalBlock(block,validatePayload(block.type,block.typeVersion,block.payload,scope));
+}
+// Internal fast path only for immutable records returned by canonical model.
+function encodeCanonicalBlock(block,p){
+  const attrs={blockId:block.id};
   if(block.type==="paragraph")attrs.semanticRole=p.semanticRole??null;
   if(block.type==="heading")attrs.level=p.level;
   if(block.type==="quoteText")attrs.attribution=p.attribution??null;
@@ -55,7 +59,7 @@ export function projectRichBlock(block,scope){
 }
 export function projectRichDocument(model){
   if(model.readOnly)fail("Versión desconocida; conservar documento de solo lectura.");
-  return {type:"doc",content:model.active().map(b=>projectRichBlock(b,model.scope))};
+  return {type:"doc",content:model.active().map(b=>encodeCanonicalBlock(b,b.payload))};
 }
 // Spike only: same IDs, order and types. Never infer deletions, new IDs or conversions.
 // Return proposals, not mutations. Atomic evidence comes only from canonical records.
@@ -66,9 +70,13 @@ function readRichDocument(json,model){
   return nodes.map((node,i)=>{
     const b=original[i];shape(node,["type","attrs"],["content"]);
     if(node.type!==b.type||node.attrs?.blockId!==b.id)fail("Identidad, orden o tipo modificado.");
-    const expected=projectRichBlock(b,model.scope);
+    const expected=encodeCanonicalBlock(b,b.payload);
     shape(node.attrs,Object.keys(expected.attrs));
     if(b.type==="paragraph"&&node.attrs.semanticRole!==expected.attrs.semanticRole||b.type==="quoteText"&&node.attrs.attribution!==expected.attrs.attribution)fail("Los metadatos académicos requieren un comando explícito.");
+    // Exact node match (including omitted empty content) is already canonical.
+    // Never use raw candidate payloads as trusted records.
+    const sameEmpty=Array.isArray(contentOf(node))&&contentOf(node).length===0&&Array.isArray(expected.content)&&expected.content.length===0&&equal(node.attrs,expected.attrs);
+    if(equal(node,expected)||sameEmpty)return Object.freeze({id:b.id,revision:b.revision,payload:b.payload});
     let payload;
     if(atomic.has(b.type)||b.type==="divider"){
       if(!Array.isArray(contentOf(node))||contentOf(node).length)fail("Nodo atómico alterado.");
@@ -85,7 +93,7 @@ function readRichDocument(json,model){
       }
       payload=validatePayload(b.type,1,payload,model.scope);
       // Preserve exact canonical segmentation, optional empty arrays and mark order when unchanged.
-      if(equal(projectRichBlock({...b,payload},model.scope),expected))payload=b.payload;
+      if(equal(encodeCanonicalBlock(b,payload),expected))payload=b.payload;
     }
     return Object.freeze({id:b.id,revision:b.revision,payload});
   });

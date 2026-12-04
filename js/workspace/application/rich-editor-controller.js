@@ -27,9 +27,10 @@ export function createRichEditorController({model,allocateId,references}){
       return commit(json);
     }catch(error){reject(json,error);throw error;}
   }
-  function startComposition(){clean();composition={json:null};}
-  function finishComposition(){
-    const candidate=composition?.json;composition=null;
+  function startComposition(){if(composition)return false;clean();composition={json:null};return true;}
+  function finishComposition(finalJson){
+    if(!composition)return 0;
+    const candidate=finalJson??composition.json;composition=null;
     if(rejected)throw new Error("Composición rechazada; recupere el borrador antes de continuar.");
     if(!candidate)return 0;
     return accept(candidate);

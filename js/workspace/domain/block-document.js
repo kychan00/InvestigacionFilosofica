@@ -89,6 +89,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     for(let i=0;i<current.length;i++){
       const b=current[i],p=proposals[i];
       if(!p||p.id!==b.id||p.revision!==b.revision)throw new Error("Revisión o identidad obsoleta.");
+      if(p.payload===b.payload)continue; // frozen canonical identity, after revision check
       const payload=validatePayload(b.type,b.typeVersion,p.payload,owner);
       if(JSON.stringify(payload)===JSON.stringify(b.payload))continue;
       if(atomicType(b.type)||b.type==="divider")throw new Error("No se modifica evidencia atómica desde el editor.");
