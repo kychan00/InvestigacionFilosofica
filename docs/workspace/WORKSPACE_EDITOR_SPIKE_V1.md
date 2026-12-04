@@ -66,3 +66,5 @@ Preparación de cierre: WORKSPACE_G3_CLOSEOUT_V1.md registra evidencia y orden d
 
 ## Decimotercer corte — auditoría estática II
 Ruta rápida de proyección para registros canónicos inmutables: evita revalidar payloads que ya pertenecen al modelo; mantiene chequeo de vector y forma de nodo, y el dominio vuelve a validar todo payload modificado. No se modifica el contrato público de projectRichBlock. La composición no reinicia candidato al recibir start duplicado, invalida timer anterior por generación, espera view.composing=false con polling acotado, usa JSON final del motor y conserva rechazo ante stale. Si el navegador no termina, ofrece reintento explícito; no fuerza commit. Tres unitarios nuevos, no ejecutados. Rendimiento e IME real sin evidencia todavía.
+
+Benchmark manual preparado para 150 bloques mixtos: fixture canónico, ruta /performance y runner Chromium/WebKit con 40 entradas y undo, latencia beforeinput→rAF, identidad de nodos ajenos, errores y solicitudes externas. Un unitario adicional, cuatro en este corte. Umbrales 50 ms p95/150 ms máximo provisionales. No ejecutado, no resultados. Ver G3 closeout.

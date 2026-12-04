@@ -5,7 +5,8 @@
   "scripts": {
     "measure": "node measure.mjs",
     "lab": "node lab-server.mjs",
-    "smoke": "node browser-smoke.mjs"
+    "smoke": "node browser-smoke.mjs",
+    "performance": "node performance.mjs"
   },
   "dependencies": {
     "@tiptap/core": "3.33.1",

@@ -2,9 +2,10 @@ import {createBlockDocument} from "../../../js/workspace/domain/block-document.j
 import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
 import {createLocalReferenceCatalog} from "../../../js/workspace/application/local-reference-catalog.js";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
-import {populateFixture} from "./fixture.mjs";
+import {populateFixture,populatePerformanceFixture} from "./fixture.mjs";
 const scope={scopeKind:"project",projectId:"spike-project"};
-const model=populateFixture(createBlockDocument({pageId:"spike-page",scope}));
+const populate=document.documentElement.dataset.performance==="true"?populatePerformanceFixture:populateFixture;
+const model=populate(createBlockDocument({pageId:"spike-page",scope}));
 const pages=createPageTree();pages.create({id:"spike-page",title:"Documento sintético"});pages.create({id:"another-page",title:"Página vinculada"});
 const fixture={synthetic:true,sources:[{id:"fake-work",scopeKind:"library",title:"Obra ficticia",text:"Fuente de laboratorio"}],notes:[{id:"fake-note",projectId:scope.projectId,title:"Nota ficticia",text:"Nota de laboratorio",revision:2,citations:[{id:"fake-citation",synthetic:true,literal:"Cita ficticia inmutable.",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"fake-work"},edition:{title:"Edición ficticia"},locator:{kind:"page",value:"7"}}]}]};
 const references=createLocalReferenceCatalog({scope,pages,fixture,pageId:model.pageId});

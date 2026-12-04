@@ -14,3 +14,16 @@ export function populateFixture(model){
  for(const [id,type,payload] of inserts)model.insert({id,type,payload});
  return model;
 }
+
+// Mixed canonical fixture, no real authors or source material.
+export function populatePerformanceFixture(model){
+  populateFixture(model);
+  for(let i=11;i<=150;i++){
+    const text="Bloque sintético "+i+" · "+("Texto de prueba para medir la continuidad de escritura. ").repeat(4);
+    if(i%10===0)model.insert({id:"perf-"+i,type:"heading",payload:{level:2,content:[{text}]}});
+    else if(i%11===0)model.insert({id:"perf-"+i,type:"todo",payload:{checked:false,content:[{text}]}});
+    else if(i%7===0)model.insert({id:"perf-"+i,type:"list",payload:{kind:"bullet",items:[{content:[{text}]},{content:[{text:"Segundo elemento sintético"}]}]}});
+    else model.insert({id:"perf-"+i,payload:{content:[{text,marks:i%3===0?[{type:"italic"}]:[]}] }});
+  }
+  return model;
+}

@@ -26,3 +26,6 @@ Estado: implementación local en auditoría estática. El mantenedor seleccionó
 - Borradores y preferencias solo en memoria; sin recuperación tras recarga.
 - Medición integrada suma gzip independiente del JS y CSS, incluyendo CSS no minificado: criterio conservador, no predice caché ni tiempo de red.
 - No confundir finalización de implementación con aprobación técnica. No activar persistencia, rutas públicas ni beta con este documento.
+
+### Benchmark preparado (no ejecutado)
+Ruta loopback /performance con 150 bloques sintéticos mixtos. WORKSPACE_BROWSER=chromium npm run performance y equivalente webkit (Playwright externo autorizado). Registra mount wall-clock, 40 latencias beforeinput→requestAnimationFrame, p50/p95/máximo, sistema y navegador, identidad de raíz y extremos sin edición, undo de 40 operaciones y ausencia de red externa. Umbrales provisionales de revisión: p95 <=50 ms y máximo <=150 ms; no constituyen evidencia ni certificación de dispositivo. Reportes .output/performance-{engine}.json. Debe repetirse con hardware representativo y añadir IME/portapapeles físicos. La medición de latencia no incluye coste anterior al evento ni garantiza presentación efectiva de frame.
