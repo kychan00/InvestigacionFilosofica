@@ -36,3 +36,6 @@ Captura sintética completa de páginas/bloques/checkpoints de ámbito, pendient
 
 ## 04A.4 — segundo corte: importación aislada
 Dry-run y commit sintético de ámbito nuevo, remapeo de identidades y referencias con catálogo explícito, historial preservado, recuperación pendiente separada. Bloquea destino existente, referencias no verificadas y versiones desconocidas. Ver WORKSPACE_BACKUP_V1.md. 13 unitarios diferidos; sin ejecutar. Pendiente Markdown y recuperación manual de borradores; no Firebase.
+
+## 04A.4 — tercer corte: Markdown
+Exportador documental puro de páginas confirmadas, índice jerárquico, citas con edición/localizador, enlaces internos, formato portable y reporte de exclusiones. Archivo de borradores separado opt-in. No restaurable; ver WORKSPACE_BACKUP_V1.md. 14 casos añadidos, no ejecutados. Pendiente revisión/aplicación manual de borradores y descarga UI.
