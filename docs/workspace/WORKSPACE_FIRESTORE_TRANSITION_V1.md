@@ -68,3 +68,6 @@ Restauración de contenido histórico de bloque compatible por ejecutor sintéti
 
 ## 04B.2 — undécimo corte
 Recibo atómico de operación y reconciliación sintética read-only, huella de comando/actor/ámbito, replay explícito y ausencia incierta. Colección wsOperations propuesta, denegada al cliente. 12 unitarios diferidos; activación, retención/purga y puerto real pendientes. Ver WORKSPACE_OPERATION_RECEIPTS_V1.md.
+
+## 04B.2 — duodécimo corte
+Activación mínima sintética de proyecto existente/espacio personal con recibo en raíz, inventario explícito, preservación legacy y protección de nuevos marcadores en candidata. Corrección: rules vigentes aún recursivas; wsOperations denegada solo por candidata. 15 unitarios + 1 escenario emulador diferidos. Purga, tombstones/epoch y fence remoto pendientes. Ver WORKSPACE_ACTIVATION_V1.md.

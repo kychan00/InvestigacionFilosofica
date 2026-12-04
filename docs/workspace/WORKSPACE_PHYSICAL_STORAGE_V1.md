@@ -38,3 +38,6 @@ Decisión de arquitectura propuesta: Firestore directo con reglas exactas para e
 
 ## Refinamiento del editor
 El límite de 100 bloques por consulta es paginación, no límite del documento editable. La instancia de editor no se habilita hasta cargar todos los bloques activos de página (hasta tope operativo de 500). Fallo o exceso: modo solo lectura con recuperación/exportación, no guardar proyección parcial. Split/merge/reordenamiento usa operación estructural atómica y revisión de contenedor; no inferir borrados de elementos ausentes por paginación. Ver [EDITOR_CONTRACT](WORKSPACE_EDITOR_CONTRACT_V1.md).
+
+## Refinamiento 04B.2 — activación
+Ver WORKSPACE_ACTIVATION_V1.md. Marcadores workspaceActivationId/workspaceActivatedAt, alta personal o update mínimo de proyecto activo existente, raíz inicialmente vacía, inventario de descendientes y fence obligatorios. wsOperations reservado para recibos del futuro ejecutor, incluido en purga. No activar bajo reglas recursivas vigentes. No se implementa puerto remoto ni tombstone/epoch todavía.

@@ -14,7 +14,7 @@ service cloud.firestore {
     function counter(n) {
       return n is int && n >= 1 && n <= 9007199254740991;
     }
-    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId']); }
+    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt']); }
     function notPurging(d) { return d.get('purging', false) == false && d.get('status', '') != 'purging'; }
     function notDeleting(d) { return d.get('deleting', false) == false; }
     function legacyProjectCreate(d) {
@@ -22,7 +22,7 @@ service cloud.firestore {
     }
     function projectUpdate(old, next) {
       return notPurging(old) && notPurging(next)
-        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','purging'])
+        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','purging'])
         && (marked(old) ? notDeleting(next) :
           (old.get('deleting', false) == true
             ? next.get('deleting', false) == true && next.diff(old).affectedKeys().hasOnly(['deleting','updatedAt'])

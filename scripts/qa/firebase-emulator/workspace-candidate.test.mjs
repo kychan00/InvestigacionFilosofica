@@ -110,4 +110,13 @@ test("personal scope supports same narrow save without permitting root writes",a
  await seed({path:personal});const ref=doc(owner,...personal,"wsBlocks","b");
  await assertSucceeds(getDoc(ref));await assertSucceeds(updateDoc(ref,save()));await assertFails(getDoc(doc(outsider,...personal,"wsBlocks","b")));await assertFails(updateDoc(doc(owner,...personal),{status:"archived"}));
 });
+test("activation identity and timestamp cannot be inserted or rewritten by legacy client",async()=>{
+ await env.clearFirestore();await assertSucceeds(setDoc(at(owner),{title:"Legacy",status:"active"}));
+ await assertFails(updateDoc(at(owner),{workspaceActivationId:"fake"}));
+ await assertFails(updateDoc(at(owner),{workspaceActivatedAt:serverTimestamp()}));
+ await seed({root:{workspaceActivationId:"activate-1",workspaceActivatedAt:ts}});
+ await assertFails(updateDoc(at(owner),{workspaceActivationId:"other"}));
+ await assertFails(updateDoc(at(owner),{workspaceActivatedAt:deleteField()}));
+ await assertSucceeds(updateDoc(at(owner),{title:"Edited"}));
+});
 test.after(async()=>env.cleanup());
