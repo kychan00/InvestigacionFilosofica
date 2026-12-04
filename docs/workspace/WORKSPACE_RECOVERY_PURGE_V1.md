@@ -39,3 +39,6 @@ Ver WORKSPACE_LIFECYCLE_V1.md. Planificadores de estado, lock/job externo, batch
 
 ## Fence de cuenta 04B.2
 Ver WORKSPACE_ACCOUNT_FENCE_V1.md. Plan de inicio y lock global externo, no eliminación real. Se deberá reconciliar trabajos de ámbito bajo el futuro worker de cuenta y retener fence mínimo hasta resolver revocación/epoch/retención. Bloqueo de escrituras candidato, lecturas conservan política previa.
+
+## Worker sintético de cuenta
+Ver WORKSPACE_ACCOUNT_PURGE_V1.md. Eliminación planificada por hojas, perfil al final, fence externo y fases purging/dataRemoved/completed. Auth, revocación y limpieza externa requieren evidencia separada, no se ejecutan. No prometer eliminación integral hasta validar proveedores, inventario y retención.

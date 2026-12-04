@@ -24,7 +24,7 @@ export function planAccountPurgeStart({actor,request,now,observation}){
  if(!exact(observation,["account","fence"]))fail("INVALID","Observación de cuenta incompleta.");
  const path=accountFencePath(actor.uid),f=observation.fence;
  if(f!==null){
-  if(!exact(f,["schemaVersion","operationId","state","createdAt","updatedAt"])||f.schemaVersion!==1||f.operationId!==request.operationId||!["purging","completed"].includes(f.state))fail("CONFLICT","Eliminación de cuenta ya registrada.");
+  if(!exact(f,["schemaVersion","operationId","state","createdAt","updatedAt"])||f.schemaVersion!==1||f.operationId!==request.operationId||!["purging","dataRemoved","completed"].includes(f.state))fail("CONFLICT","Eliminación de cuenta ya registrada.");
   return freeze({protocol:"account-purge-start-v1",authorized:false,state:f.state,writes:[]});
  }
  if(!observation.account||typeof observation.account!=="object"||Array.isArray(observation.account)||observation.account.deleting===true||observation.account.purging===true)fail("NOT_FOUND","Cuenta no disponible.");

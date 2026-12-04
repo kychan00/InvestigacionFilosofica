@@ -77,3 +77,6 @@ Planificadores de archivo/restauración y purga por ámbito: lock/job, lotes aco
 
 ## 04B.2 — décimo cuarto corte
 Fence global externo de cuenta en candidata y puertos sintéticos; plan puro de inicio de purga, presupuesto sin caché, profundidad named 7/restore 5, preservación de gates legacy. 13 unitarios y 4 escenarios emulador diferidos. Ver WORKSPACE_ACCOUNT_FENCE_V1.md. Sin worker real ni reglas activas modificadas.
+
+## 04B.2 — décimo quinto corte
+Planificador/worker sintético de purga integral por hojas <=50, perfil al final, fase dataRemoved y evidencia externa separada antes de completed. Fence retenido, reanudación tras ack incierto. 18 unitarios diferidos. No SDK ni eliminación real. Ver WORKSPACE_ACCOUNT_PURGE_V1.md. Epoch/retención, inventario exhaustivo y orquestador real pendientes.
