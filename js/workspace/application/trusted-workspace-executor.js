@@ -1,0 +1,138 @@
+import {validatePageTreeOperation} from "./page-tree-operation.js";
+import {validateStructuralOperation,planStructuralOperation} from "./structural-operation.js";
+import {planFirestoreTemplateCreation} from "./firestore-template-plan.js";
+import {planFirestorePageMovement,planFirestoreBlockMovement} from "./firestore-movement-plan.js";
+import {planFirestoreComplexStructure} from "./firestore-complex-structure-plan.js";
+import {workspaceDocumentPath,decodePageRecord,decodeBlockRecord,decodeWorkspaceRoot} from "./firestore-record-codec.js";
+import {repositoryFail as fail,WorkspaceRepositoryError,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
+import {validateScope} from "../domain/block-schema.js";
+
+const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
+const routes=Object.freeze({
+  template:planFirestoreTemplateCreation,pageMove:planFirestorePageMovement,
+  blockMove:planFirestoreBlockMovement,complex:planFirestoreComplexStructure
+});
+function canonicalRequest(request){
+  if(!exact(request,["kind","scope","operation"])||!Object.hasOwn(routes,request.kind))fail("INVALID","Comando no disponible.");
+  validateScope(request.scope);
+  const op=request.operation;
+  if(request.kind==="template"||request.kind==="pageMove"){
+    validatePageTreeOperation(op);
+    if(request.kind==="template"?(op.intent.kind!=="create"||op.intent.templateId==="free"):op.intent.kind!=="move")fail("INVALID","Comando de árbol incompatible.");
+  }else{
+    validateStructuralOperation(op);
+    if(request.kind==="blockMove"?op.intent.kind!=="move":!["duplicate","split","join","convertSlash"].includes(op.intent.kind))fail("INVALID","Comando de bloque incompatible.");
+  }
+  return freeze(JSON.parse(JSON.stringify(request)));
+}
+function assertPlan(plan,actor,request,rootPath){
+  if(plan.authorized!==false||plan.clientRulesSupported!==false||plan.requiresSingleTransaction!==true||
+    plan.operationId!==request.operation.operationId||!equal(plan.scope,request.scope)||!Array.isArray(plan.writes)||plan.writes.length>19)
+    fail("INVALID","Plan transaccional incompatible.");
+  const paths=new Set();
+  for(const w of plan.writes){
+    if(!exact(w,["method","path","fields","serverTimestampFields"])||!["create","update"].includes(w.method)||!Array.isArray(w.path)||
+       !w.fields||typeof w.fields!=="object"||Array.isArray(w.fields)||!Array.isArray(w.serverTimestampFields))
+      fail("INVALID","Descriptor de escritura incompatible.");
+    const isRoot=equal(w.path,rootPath);
+    const collection=w.path.at(-2),id=w.path.at(-1);
+    if(isRoot){
+      if(w.method!=="update"||!exact(w.fields,["treeRevision","lastTreeOperationId","lastTreePageId"]))fail("INVALID","Escritura de raíz incompatible.");
+    }else if(!equal(w.path,workspaceDocumentPath(actor.uid,request.scope,collection,id)))fail("INVALID","Ruta ajena al ámbito.");
+    const expectedTimes=isRoot||w.method==="update"?["updatedAt"]:collection==="wsRevisions"?["createdAt"]:["createdAt","updatedAt"];
+    if(!equal(w.serverTimestampFields,expectedTimes)||expectedTimes.some(k=>Object.hasOwn(w.fields,k))||
+       (!isRoot&&collection==="wsRevisions"&&w.method!=="create"))fail("INVALID","Metadatos de escritura incompatibles.");
+    const key=JSON.stringify(w.path);
+    if(paths.has(key))fail("INVALID","Escritura duplicada.");
+    paths.add(key);
+  }
+}
+async function inventory(tx,path,filter){
+  const data=await tx.list(path,{limit:501,...filter});
+  if(!exact(data,["complete","records"])||data.complete!==true||!Array.isArray(data.records)||data.records.length>500)fail("LIMIT","Inventario transaccional incompleto o demasiado amplio.");
+  return data.records;
+}
+async function observations(tx,actor,request,rootPath,reserve){
+  const {scope,operation:op,kind}=request;
+  const path=(collection,id)=>workspaceDocumentPath(actor.uid,scope,collection,id);
+  const root=await tx.get(rootPath);
+  if(!root)fail("NOT_FOUND","Ámbito no disponible.");
+  if(!decodeWorkspaceRoot(scope,root).writable)fail("READ_ONLY","Ámbito no editable.");
+  const pages=await inventory(tx,[...rootPath,"wsPages"],{});
+  const observation={root,pages,complete:true};
+  if(kind==="template"){
+    observation.blockExistence=[];
+    for(const id of op.intent.blockIds)observation.blockExistence.push({id,exists:(await tx.get(path("wsBlocks",id)))!==null});
+  }
+  if(kind==="blockMove"||kind==="complex"){
+    const blocks=await inventory(tx,[...rootPath,"wsBlocks"],{pageId:op.pageId});
+    Object.assign(observation,{blocks,completeBlocks:true});
+    if(kind==="complex"){
+      const newId=op.intent.newId;
+      observation.newBlock=newId?{id:newId,exists:(await tx.get(path("wsBlocks",newId)))!==null}:null;
+      if(observation.newBlock?.exists)fail("CONFLICT","Identidad de bloque ya utilizada.");
+      const page=pages.find(p=>p.id===op.pageId);
+      if(!page)fail("NOT_FOUND","Página no disponible.");
+      const meta=decodePageRecord(page.id,page.data).metadata;
+      const records=blocks.map(b=>decodeBlockRecord(b.id,b.data,scope).record);
+      const changes=planStructuralOperation({op,scope,records,structureRevision:meta.structureRevision,hasId:id=>id!==newId||observation.newBlock?.exists!==false});
+      observation.checkpointExistence=[];
+      for(const {before,after} of changes){
+        if(!before||equal(before.payload,after.payload)&&before.type===after.type&&before.status===after.status)continue;
+        const id=reserve(before.id);
+        observation.checkpointExistence.push({blockId:before.id,id,exists:(await tx.get(path("wsRevisions",id)))!==null});
+      }
+    }
+  }
+  return observation;
+}
+// Local-only executor contract. No remote implementation. The port must
+// implement an atomic transaction, repeat callbacks safely, and return the
+// exact callback value only after confirmation. It is a trusted dependency,
+// not a client-supplied object or a security boundary by itself.
+export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,runTransaction,allocateCheckpointId}={}){
+  if(synthetic!==true||typeof authorize!=="function"||typeof runTransaction!=="function"||typeof allocateCheckpointId!=="function")fail("INVALID","Puerto sintético explícito requerido.");
+  async function execute(request,credential){
+    const cmd=canonicalRequest(request);
+    const identity=await authorize(credential,cmd.scope);
+    if(!identity||identity.emailVerified!==true||identity.allowed!==true)fail("UNAUTHENTICATED","Acceso al ámbito no autorizado.");
+    const actor=Object.freeze({uid:identity.uid,emailVerified:true});
+    const rootPath=workspaceDocumentPath(actor.uid,cmd.scope,"wsPages",cmd.operation.operationId).slice(0,-2);
+    const ids=new Map(),attempts=new Set();
+    let staged=false;
+    const reserve=blockId=>{
+      if(!ids.has(blockId)){
+        const id=allocateCheckpointId({operationId:cmd.operation.operationId,blockId});
+        workspaceDocumentPath(actor.uid,cmd.scope,"wsRevisions",id);
+        if([...ids.values()].includes(id))fail("INVALID","Reserva histórica duplicada.");
+        ids.set(blockId,id);
+      }
+      return ids.get(blockId);
+    };
+    try{
+      const confirmed=await runTransaction(async tx=>{
+        if(!tx||typeof tx.get!=="function"||typeof tx.list!=="function"||typeof tx.stageWrites!=="function")fail("INVALID","Puerto transaccional incompleto.");
+        const observation=await observations(tx,actor,cmd,rootPath,reserve);
+        const plan=routes[cmd.kind]({actor,scope:cmd.scope,operation:cmd.operation,observation});
+        assertPlan(plan,actor,cmd,rootPath);
+        const summary=freeze({status:"confirmed",synthetic:true,operationId:cmd.operation.operationId,kind:cmd.kind,
+          pageId:plan.pageId,writeCount:plan.writes.length,noOp:plan.writes.length===0,
+          ...(Object.hasOwn(plan,"treeRevision")?{treeRevision:plan.treeRevision}:{}),
+          ...(Object.hasOwn(plan,"structureRevision")?{structureRevision:plan.structureRevision}:{})});
+        if(plan.writes.length){staged=true;await tx.stageWrites(plan.writes);}
+        attempts.add(summary);
+        return summary;
+      });
+      if(!attempts.has(confirmed))fail("ACK_UNKNOWN","Confirmación transaccional no verificable.");
+      return confirmed;
+    }catch(error){
+      // Even a domain conflict after a staged attempt is ambiguous from
+      // this outer boundary; no automatic replay or retry with new IDs.
+      if(staged)fail("ACK_UNKNOWN","Resultado no confirmado; requiere revisión.");
+      if(error instanceof WorkspaceRepositoryError)throw error;
+      fail("INVALID","No se pudo preparar la transacción.");
+    }
+  }
+  return Object.freeze({execute});
+}

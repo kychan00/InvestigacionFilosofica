@@ -59,3 +59,6 @@ Planificador puro para movimientos de subárboles y orden de bloques dentro de p
 
 ## 04B.2 — octavo corte
 Compilador puro de duplicate/split/join/convertSlash, CAS y comprobación de IDs nuevos, snapshots destructivos exactos con reservas de checkpoint distintas, escrituras mínimas en transacción única. 15 unitarios diferidos. Restauración de checkpoints complejos requiere ruta confiable; no ampliar rules cliente. Ver WORKSPACE_COMPLEX_STRUCTURE_TRANSACTION_V1.md.
+
+## 04B.2 — noveno corte
+Contrato común de ejecutor sintético con dispatch cerrado, identidad inyectada, lecturas propias antes de stage, reservas estables durante retry, validación de rutas/descriptores y ack conservador. 13 unitarios diferidos. No ejecutor remoto ni autorización real; restauración compleja, reconciliación durable y activación pendientes. Ver WORKSPACE_TRUSTED_EXECUTOR_V1.md.
