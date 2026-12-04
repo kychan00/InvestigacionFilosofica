@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {assessFirestoreRuleBudget,remainingRuleOperations} from "../js/workspace/application/firestore-operation-budget.js";
+const op=(kind,get,exists=0,getAfter=0)=>({kind,get,exists,getAfter});
+test("one operation accepts exactly ten access calls but never certifies authorization",()=>{const b=assessFirestoreRuleBudget({operations:[op("block",8,1,1)],atomic:false});assert.equal(b.total,10);assert.equal(b.withinDocumentedLimits,true);assert.equal(b.authorized,false);assert.equal(b.measured,false);});
+test("individual operation over ten fails even within atomic total",()=>assert.equal(assessFirestoreRuleBudget({operations:[op("block",11),op("root",1)]}).withinDocumentedLimits,false));
+test("atomic total accepts exactly twenty calls",()=>assert.equal(assessFirestoreRuleBudget({operations:[op("block",10),op("checkpoint",10)]}).withinDocumentedLimits,true));
+test("atomic total over twenty fails even with individually valid rows",()=>assert.equal(assessFirestoreRuleBudget({operations:[op("block",8),op("checkpoint",8),op("root",5)]}).withinDocumentedLimits,false));
+test("does not infer caching from repeated reads",()=>{const b=assessFirestoreRuleBudget({operations:Array.from({length:16},()=>op("block",2))});assert.equal(b.total,32);assert.equal(b.withinDocumentedLimits,false);});
+test("get exists and getAfter all consume modeled budget",()=>assert.equal(assessFirestoreRuleBudget({operations:[op("block",2,3,4)]}).total,9));
+test("unknown counts and invalid values rejected rather than assumed zero",()=>{for(const bad of [{kind:"block",get:1},{kind:"block",get:-1,exists:0,getAfter:0},op("block",1.5),op("block",Infinity)])assert.throws(()=>assessFirestoreRuleBudget({operations:[bad]}));});
+test("single request cannot disguise multiple operations",()=>assert.throws(()=>assessFirestoreRuleBudget({operations:[op("a",1),op("b",1)],atomic:false})));
+test("reserve container and checkpoint overhead before planning block capacity",()=>assert.equal(remainingRuleOperations({fixedOperations:[op("container",2),op("checkpoint",2)],callsPerOperation:2}),8));
+test("zero capacity if reservation exceeds limit or one additional row exceeds limit",()=>{assert.equal(remainingRuleOperations({fixedOperations:[op("root",11)],callsPerOperation:1}),0);assert.equal(remainingRuleOperations({fixedOperations:[],callsPerOperation:11}),0);});
+test("respect smaller requested product cap",()=>assert.equal(remainingRuleOperations({fixedOperations:[],callsPerOperation:1,requestedMax:4}),4));
+test("budget plans immutable",()=>{const b=assessFirestoreRuleBudget({operations:[op("block",1)]});assert.ok(Object.isFrozen(b));assert.ok(Object.isFrozen(b.operations[0]));});

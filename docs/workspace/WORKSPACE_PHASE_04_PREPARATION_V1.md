@@ -42,3 +42,6 @@ Exportador documental puro de páginas confirmadas, índice jerárquico, citas c
 
 ## 04A.4 — cuarto corte: recuperación manual
 Comparación de evidencia de respaldo original/importado con bloque actual, token local de revisión, staging explícito en reviewed sin autosave, aplicación posterior CAS con ID nuevo, descarte explícito antes del envío. 15 casos nuevos diferidos. Alcance sintético de 04A implementado; no cierre técnico, no G3/G4/G-S1 aprobados. Pendientes validación acumulada, descarga UI, legacy, referencias no vinculadas, retención y recuperación durable opcional. Ver WORKSPACE_BACKUP_V1.md.
+
+## 04B.0 — transición propuesta, sin habilitación
+Contraste dirigido con main 35a61d1: permiso recursivo owner todavía vigente, deleteProject legado marca deleting antes del barrido. Matriz de divergencias de contrato físico y ruta de validación; cálculo puro de presupuesto de rules sin caché supuesta. Ver WORKSPACE_FIRESTORE_TRANSITION_V1.md. 12 casos nuevos diferidos. No cambios a reglas/configuración/runtime ni conexión remota; G3/ADR y G-S1 pendientes.
