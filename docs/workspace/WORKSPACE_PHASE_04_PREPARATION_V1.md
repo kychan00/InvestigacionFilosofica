@@ -45,3 +45,6 @@ Comparación de evidencia de respaldo original/importado con bloque actual, toke
 
 ## 04B.0 — transición propuesta, sin habilitación
 Contraste dirigido con main 35a61d1: permiso recursivo owner todavía vigente, deleteProject legado marca deleting antes del barrido. Matriz de divergencias de contrato físico y ruta de validación; cálculo puro de presupuesto de rules sin caché supuesta. Ver WORKSPACE_FIRESTORE_TRANSITION_V1.md. 12 casos nuevos diferidos. No cambios a reglas/configuración/runtime ni conexión remota; G3/ADR y G-S1 pendientes.
+
+## 04B.1 — codec físico aislado
+Rutas exactas y DTO versionados para páginas, bloques, checkpoints y proyección de raíz. Metadatos separados, timestamps normalizados, clase de replay y versiones desconocidas conservadas solo lectura. Ver WORKSPACE_FIRESTORE_CODEC_V1.md. 15 casos diferidos; no SDK, rules, índices, instalación ni ejecución.
