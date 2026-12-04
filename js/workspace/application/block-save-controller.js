@@ -140,7 +140,7 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
   }
   function pendingSnapshot(){
     current();
-    return Object.freeze({schemaVersion:1,pageId,scope:owner,blocks:Object.freeze([...entries.values()].filter(pending).map(e=>Object.freeze({blockId:e.base.id,baseRevision:e.base.revision,confirmed:e.base.payload,draft:e.draft,operation:cloneOp(e.sent),state:e.state})))});
+    return Object.freeze({schemaVersion:1,pageId,scope:owner,blocks:Object.freeze([...entries.values()].filter(pending).map(e=>Object.freeze({blockId:e.base.id,baseRevision:e.base.revision,type:e.base.type,typeVersion:e.base.typeVersion,confirmed:e.base.payload,draft:e.draft,operation:cloneOp(e.sent),state:e.state})))});
   }
   function close({discardPending=false}={}){
     if(closed)return true;

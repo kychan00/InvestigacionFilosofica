@@ -39,6 +39,13 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(write&&(s.status!=="active"||s.workspaceVersion!==1))fail("READ_ONLY","Ámbito no habilitado para escritura.");
       return s;
     }
+    function readBackup(){
+      const s=root(),pages=s.pages.snapshot();
+      const canonical=({lastOperationId,updatedAt,...block})=>Object.freeze(block);
+      return Object.freeze({treeRevision:s.treeRevision,pages,documents:Object.freeze(pages.map(p=>Object.freeze({
+        pageId:p.id,structureRevision:s.structures.get(p.id),blocks:Object.freeze([...s.blocks.values()].filter(b=>b.pageId===p.id).sort((a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0)).map(canonical))
+      }))),checkpoints:Object.freeze([...s.checkpoints.values()])});
+    }
     function readTree(){
       const s=root();
       return Object.freeze({treeRevision:s.treeRevision,pages:s.pages.snapshot(),synthetic:true});
@@ -168,7 +175,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const s=root();if(!s.pages.get(pageId))fail("NOT_FOUND","Página no disponible.");
       return Object.freeze([...s.checkpoints.values()].filter(c=>c.pageId===pageId));
     }
-    return Object.freeze({readTree,mutateTree,readPage,saveBlock,mutateStructure,createCheckpoint,restoreCheckpoint,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
+    return Object.freeze({readBackup,readTree,mutateTree,readPage,saveBlock,mutateStructure,createCheckpoint,restoreCheckpoint,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({

@@ -1,3 +1,4 @@
+import {encodeWorkspaceBackup} from "./workspace-backup.js";
 import {createBlockSaveController} from "./block-save-controller.js";
 import {validateScope,validBlockId} from "../domain/block-schema.js";
 import {validateStructuralOperation} from "./structural-operation.js";
@@ -119,11 +120,20 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
   function pendingSnapshots(){
     current();return Object.freeze([...editors.values()].map(c=>c.pendingSnapshot()).filter(s=>s.blocks.length));
   }
+  function exportBackup(){
+    current();if(busy)fail("BUSY","Espere a que termine la operación en curso.");
+    if(typeof session.readBackup!=="function")fail("READ_ONLY","Captura integral no disponible.");
+    // Synchronous snapshot only in the synthetic adapter; never assume an async
+    // remote traversal is a consistent snapshot. Preserve sent/uncertain separately.
+    const confirmed=session.readBackup();
+    if(!confirmed||typeof confirmed.then==="function")fail("READ_ONLY","Se requiere captura consistente del ámbito.");
+    return encodeWorkspaceBackup({scope:owner,confirmed,pending:pendingSnapshots(),uncertain:uncertain?{method:uncertain.method,operation:uncertain.op}:null});
+  }
   function close(){
     if(closed)return true;
     if(busy||uncertain||[...editors.values()].some(c=>{const s=c.status();return s.pending||s.saving;}))return false;
     for(const c of editors.values())c.close();
     editors.clear();closed=true;session.close();return true;
   }
-  return Object.freeze({openPage,closePage,mutate,retryUncertain,inspectUncertain,acknowledgeReview,pendingSnapshots,status,close});
+  return Object.freeze({openPage,closePage,mutate,retryUncertain,inspectUncertain,acknowledgeReview,pendingSnapshots,exportBackup,status,close});
 }
