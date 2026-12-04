@@ -5,6 +5,9 @@ on:
       - feature/research-workspace-v1
     paths:
       - '.github/workflows/workspace-validation.yml'
+      - 'scripts/qa/firebase-emulator/**'
+      - 'tests/workspace-*.test.mjs'
+      - 'js/workspace/**'
   workflow_dispatch:
 permissions:
   contents: read
