@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readClipboard} from "../js/workspace/application/clipboard-policy.js";
+import {readClipboard,clipboardReferenceText} from "../js/workspace/application/clipboard-policy.js";
 // Fake inert nodes exercise the traversal; browser parsing/network requires the separate smoke.
 const text=nodeValue=>({nodeType:3,nodeValue});
 const tag=(tagName,childNodes=[],href=null)=>({nodeType:1,tagName,childNodes,getAttribute:k=>k==="href"?href:null});
@@ -16,3 +16,5 @@ test("block boundaries and breaks become literal newlines",()=>{const p=run([tag
 test("HTML only not interpreted as verified text",()=>{assert.equal(run([tag("B",[text("A")])],"").mode,"none");});
 test("force plain skips parser",()=>{assert.equal(readClipboard({plain:"A",html:"<b>A</b>",forcePlain:true},null).mode,"plain");});
 test("oversize clipboard never truncates",()=>{assert.throws(()=>readClipboard({plain:"x".repeat(300000)},null));assert.throws(()=>readClipboard({plain:"漢".repeat(12000)},null));});
+test("citation copy preserves evidence and locator but not IDs",()=>{const b={status:"active",type:"citationRef",id:"internal-id",payload:{literal:"Cita ficticia",sourceRef:{id:"private-source"},edition:{title:"Edición ficticia",author:"Autor ficticio"},locator:{kind:"page",value:"7"}}};const t=clipboardReferenceText(b);assert.equal(t,"Cita ficticia\nAutor ficticio · Edición ficticia · page: 7");assert.ok(!t.includes("private-source")&&!t.includes("internal-id"));});
+test("ordinary reference copy exposes title only and missing target is explicit",()=>{const b={status:"active",type:"workRef",payload:{ref:{id:"private"}}};assert.equal(clipboardReferenceText(b,{available:true,title:"Obra"}),"Obra");assert.equal(clipboardReferenceText(b,{available:false}),"Referencia no disponible");});

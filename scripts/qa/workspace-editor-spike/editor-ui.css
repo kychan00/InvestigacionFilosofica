@@ -18,3 +18,5 @@
 .if-ws-rich-editor .if-ws-rich-todo{display:flex;align-items:baseline;gap:.65rem;min-inline-size:0;}
 .if-ws-rich-editor .if-ws-rich-todo input{flex:none;inline-size:1.25rem;block-size:1.25rem;accent-color:var(--if-ui-accent);}
 .if-ws-rich-editor .if-ws-rich-todo-text{flex:1;min-inline-size:0;}
+
+.if-ws-rich-editor .if-ws-rich-paste-option {display:inline-flex;align-items:center;gap:.4rem;min-block-size:44px;font-size:.85rem;color:var(--if-ui-muted);}

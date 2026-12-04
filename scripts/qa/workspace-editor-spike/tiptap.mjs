@@ -4,7 +4,7 @@ import {rememberRichView,restoreRichView} from "../../../js/workspace/applicatio
 import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
 import {createRichReferenceNodeView} from "./reference-node-view.mjs";
 import {createRichTodoNodeView} from "./todo-node-view.mjs";
-import {readClipboard} from "../../../js/workspace/application/clipboard-policy.js";
+import {readClipboard,clipboardReferenceText} from "../../../js/workspace/application/clipboard-policy.js";
 import {Fragment,Slice} from "@tiptap/pm/model";
 import {nodes,marks} from "./schema.mjs";
 const attributes=spec=>Object.fromEntries(Object.entries(spec.attrs??{}).map(([k,v])=>[k,{default:v.default,rendered:false}]));
@@ -20,7 +20,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 // Canonical history owns all undo/redo; native structural mutations are rejected.
 export function mountEditable(element,{model,allocateId,references,onOpenReference,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
-  let syncing=false,destroyed=false,compositionTimer=null,viewFailed=false;
+  let syncing=false,destroyed=false,compositionTimer=null,viewFailed=false,forcePlainPaste=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
   const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
     return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
@@ -66,6 +66,8 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
         return false;
       },
       handleDOMEvents:{
+        copy(view,event){return writeClipboard(view,event,false);},
+        cut(view,event){return writeClipboard(view,event,true);},
         paste(view,event){
           event.preventDefault();
           if(controller.pending||viewFailed||controller.composing){notify("Resuelva la edición pendiente antes de pegar.");return true;}
@@ -75,7 +77,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
           }
           try{
             const data=event.clipboardData;
-            const imported=readClipboard({plain:data?.getData("text/plain")??"",html:data?.getData("text/html")??"",forcePlain:event.shiftKey===true},element.ownerDocument);
+            const imported=readClipboard({plain:data?.getData("text/plain")??"",html:data?.getData("text/html")??"",forcePlain:forcePlainPaste},element.ownerDocument);
             if(!imported.segments.length){notify(imported.reason);return true;}
             const {schema}=view.state;
             const fragment=Fragment.fromArray(imported.segments.map(s=>schema.text(s.text,(s.marks??[]).map(m=>schema.mark(m.type,m.type==="link"?{href:m.href}:undefined)))));
@@ -102,6 +104,30 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       catch(error){notify(error.message);}
     }
   });
+  function writeClipboard(view,event,cut){
+    const sel=view.state.selection;
+    if(sel.empty)return false;
+    event.preventDefault();
+    if(cut&&(controller.pending||controller.composing||viewFailed||!(sel instanceof TextSelection)||!sel.$from.sameParent(sel.$to)||!sel.$from.parent.isTextblock)){
+      notify("Cortar solo está disponible dentro de un bloque editable. Use copiar y archive referencias explícitamente.");return true;
+    }
+    try{
+      const fragment=sel.content().content;
+      const text=fragment.textBetween(0,fragment.size,"\n",node=>{
+        const b=model.get(node.attrs.blockId);
+        return clipboardReferenceText(b,b&&references?.describe(b));
+      });
+      if(!event.clipboardData)throw new Error("El navegador no permite escribir al portapapeles.");
+      event.clipboardData.clearData();
+      event.clipboardData.setData("text/plain",text);
+      if(cut){
+        const tr=view.state.tr.deleteSelection();
+        controller.prepare(tr.doc.toJSON());view.dispatch(tr);
+        notify("Texto copiado; eliminación aplicada si la revisión era compatible.");
+      }else notify("Selección copiada como texto plano.");
+    }catch(error){notify(error.message);}
+    return true;
+  }
   const savedView=restoreRichView(model);
   if(savedView){
     try{editor.view.dispatch(editor.state.tr.setSelection(Selection.fromJSON(editor.state.doc,savedView)));}
@@ -168,7 +194,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,selection,listPoint,get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+  return {editor,controller,execute,selection,listPoint,setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}

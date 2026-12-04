@@ -68,7 +68,9 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const restore=button("Restaurar bloque",()=>{if(archived.value)run({kind:"restore",id:archived.value});});
   const archiveSlot=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[archived,restore.element]});
   const resume=button("Continuar escritura",()=>{if(mounted&&!mounted.blocked)mounted.editor.view.focus();});
-  toolbar.append(...markButtons.map(x=>x.b.element),linkToggle.element,undo.element,redo.element,resume.element);
+  const plainPaste=E("input",{attrs:{type:"checkbox","aria-label":"Pegar sin formato"}});
+  life.listen(plainPaste,"change",()=>mounted?.setPlainPaste(plainPaste.checked));
+  toolbar.append(...markButtons.map(x=>x.b.element),linkToggle.element,undo.element,redo.element,resume.element,E("label",{className:"if-ws-rich-paste-option",children:[plainPaste,"Pegar sin formato"]}));
   const insertion=E("div",{className:"if-ws-editor-tools",children:[select,insert.element,convertSlot,actionToggle.element]});
   let picker=null,referenceTrigger=null;
   if(references){

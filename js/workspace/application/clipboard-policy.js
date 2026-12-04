@@ -56,3 +56,14 @@ export function readClipboard({plain="",html="",forcePlain=false},doc){
   }catch{return textOnly(text,"Formato no compatible; se conservó el texto plano.");}
   finally{if(template)template.content.replaceChildren();}
 }
+
+// Export canonical evidence as ordinary plain text. No scope IDs or reference payload.
+export function clipboardReferenceText(block,resolved){
+  if(!block||block.status!=="active")return "Referencia no disponible";
+  if(block.type==="citationRef"){
+    const p=block.payload,e=p.edition;
+    return [p.literal,[e.author,e.title,e.year,p.locator.kind+": "+p.locator.value].filter(Boolean).join(" · ")].join("\n");
+  }
+  if(["pageRef","workRef","noteRef"].includes(block.type))return resolved?.available&&resolved.title?resolved.title:"Referencia no disponible";
+  return block.type==="divider"?"—":"";
+}
