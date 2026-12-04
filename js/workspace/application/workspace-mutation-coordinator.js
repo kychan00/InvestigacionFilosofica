@@ -35,7 +35,11 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
       // The coordinator owns the scope session. Closing one editor does not
       // close other pages or the underlying repository session.
       const c=createBlockSaveController({session:{saveBlock:op=>session.saveBlock(op),close(){}},scope:owner,pageId,confirmed:snapshot.blocks,allocateOperationId,scheduler,onChange:()=>notify()});
-      editors.set(pageId,c);return Object.freeze({snapshot,controller:c});
+      editors.set(pageId,c);
+      // The view may edit, flush and compare, but may not close/discard the
+      // controller independently of the scope barrier.
+      const {close:privateClose,...publicController}=c;
+      return Object.freeze({snapshot,controller:Object.freeze(publicController)});
     }finally{leave();}
   }
   function closePage(pageId){
@@ -64,8 +68,8 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
   }
   function checkAck(method,op,ack){
     if(ack?.status!=="confirmed")fail("ACK_UNKNOWN","Confirmación no verificable.");
-    if(method==="mutateStructure"&&(![op.expectedStructureRevision,op.expectedStructureRevision+1].includes(ack.structureRevision)||!Array.isArray(ack.blocks)))fail("ACK_UNKNOWN","Confirmación estructural no verificable.");
-    if(method==="mutateTree"&&(![op.expectedTreeRevision,op.expectedTreeRevision+1].includes(ack.treeRevision)||!Array.isArray(ack.pages)||!Array.isArray(ack.blocks)))fail("ACK_UNKNOWN","Confirmación de árbol no verificable.");
+    if(method==="mutateStructure"&&(!Array.isArray(ack.blocks)||ack.structureRevision!==(ack.blocks.length?op.expectedStructureRevision+1:op.expectedStructureRevision)))fail("ACK_UNKNOWN","Confirmación estructural no verificable.");
+    if(method==="mutateTree"&&(!Array.isArray(ack.pages)||!Array.isArray(ack.blocks)||(!ack.pages.length&&ack.blocks.length)||ack.treeRevision!==(ack.pages.length?op.expectedTreeRevision+1:op.expectedTreeRevision)))fail("ACK_UNKNOWN","Confirmación de árbol no verificable.");
     if(method==="restoreCheckpoint"&&(ack.block?.id!==op.blockId||ack.block?.pageId!==op.pageId||ack.block?.revision!==op.expectedRevision+1||ack.block?.lastOperationId!==op.operationId))fail("ACK_UNKNOWN","Confirmación de restauración no verificable.");
     if(method==="createCheckpoint"&&(ack.checkpoint?.blockId!==op.blockId||ack.checkpoint?.pageId!==op.pageId||ack.checkpoint?.baseRevision!==op.expectedRevision||ack.checkpoint?.label!==op.label))fail("ACK_UNKNOWN","Confirmación de versión no verificable.");
     return ack;
