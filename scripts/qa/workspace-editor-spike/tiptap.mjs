@@ -4,6 +4,8 @@ import {rememberRichView,restoreRichView} from "../../../js/workspace/applicatio
 import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
 import {createRichReferenceNodeView} from "./reference-node-view.mjs";
 import {createRichTodoNodeView} from "./todo-node-view.mjs";
+import {readClipboard} from "../../../js/workspace/application/clipboard-policy.js";
+import {Fragment,Slice} from "@tiptap/pm/model";
 import {nodes,marks} from "./schema.mjs";
 const attributes=spec=>Object.fromEntries(Object.entries(spec.attrs??{}).map(([k,v])=>[k,{default:v.default,rendered:false}]));
 const extensions=[
@@ -33,14 +35,8 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   const editor=new Editor({element,extensions:[...localExtensions,guard],content:controller.json(),injectCSS:false,editable:true,
     editorProps:{
       attributes:{"aria-label":"Editor Tiptap experimental",role:"textbox","aria-multiline":"true"},
-      handlePaste(view,event){
-        // Plain text only until allowed HTML parser and clipboard tests pass.
-        event.preventDefault();
-        if(controller.pending||viewFailed)return true;
-        const text=event.clipboardData?.getData("text/plain");
-        if(text)view.dispatch(view.state.tr.insertText(text.replace(/\r\n?/g,"\n")));
-        return true;
-      },
+      // Intercept native paste before ProseMirror parses HTML. Never attach clipboard DOM.
+      handlePaste(){return true;},
       handleDrop(){return true;},
       handleKeyDown(view,event){
         if(event.isComposing||controller.composing)return false;
@@ -70,6 +66,27 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
         return false;
       },
       handleDOMEvents:{
+        paste(view,event){
+          event.preventDefault();
+          if(controller.pending||viewFailed||controller.composing){notify("Resuelva la edición pendiente antes de pegar.");return true;}
+          const sel=view.state.selection;
+          if(!(sel instanceof TextSelection)||!sel.$from.sameParent(sel.$to)||!sel.$from.parent.isTextblock){
+            notify("Pegue dentro de un párrafo o elemento de lista. La selección entre bloques no se sustituye automáticamente.");return true;
+          }
+          try{
+            const data=event.clipboardData;
+            const imported=readClipboard({plain:data?.getData("text/plain")??"",html:data?.getData("text/html")??"",forcePlain:event.shiftKey===true},element.ownerDocument);
+            if(!imported.segments.length){notify(imported.reason);return true;}
+            const {schema}=view.state;
+            const fragment=Fragment.fromArray(imported.segments.map(s=>schema.text(s.text,(s.marks??[]).map(m=>schema.mark(m.type,m.type==="link"?{href:m.href}:undefined)))));
+            const tr=view.state.tr.replaceSelection(new Slice(fragment,0,0));
+            const candidate=tr.doc.toJSON();
+            controller.prepare(candidate);
+            view.dispatch(tr);
+            notify(controller.pending?"Edición rechazada; recupere el borrador.":imported.reason);
+          }catch(error){notify(error.message+" El documento no se modificó; el portapapeles permanece disponible.");}
+          return true;
+        },
         compositionstart(){try{controller.startComposition();}catch(error){notify(error.message);}return false;},
         compositionend(){
           clearTimeout(compositionTimer);
@@ -110,7 +127,21 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       function find(point){
         if(!point)return null;
         let result=null;
-        tr.doc.forEach((n,pos)=>{if(n.attrs.blockId===point.id&&n.isTextblock)result=pos+1+Math.max(0,Math.min(point.offset,n.content.size));});
+        tr.doc.forEach((n,pos)=>{
+          if(n.attrs.blockId!==point.id)return;
+          if(n.isTextblock)result=pos+1+Math.max(0,Math.min(point.offset,n.content.size));
+          if(n.type.name==="list"){
+            let container=n,start=pos+1;const path=point.path??[0];
+            for(let i=0;i<path.length;i++){
+              const index=path[i];if(index<0||index>=container.childCount)return;
+              let itemPos=start;for(let j=0;j<index;j++)itemPos+=container.child(j).nodeSize;
+              const item=container.child(index),text=item.firstChild;
+              if(i===path.length-1){result=itemPos+2+Math.max(0,Math.min(point.offset,text.content.size));return;}
+              if(item.childCount<2)return;
+              container=item.child(1);start=itemPos+2+text.nodeSize;
+            }
+          }
+        });
         return result;
       }
       const a=find(saved?.anchor),h=find(saved?.head);

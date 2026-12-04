@@ -69,6 +69,20 @@ try{
   await btn("Deshacer cambio").click();assert.equal(await task.isChecked(),false);
   await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("heading");await btn("Insertar bloque").click();await page.keyboard.insertText("Capítulo");
   await page.getByLabel("Nivel de encabezado",{exact:true}).selectOption("3");assert.equal(await editor.locator("h3").textContent(),"Capítulo");
+  await page.getByLabel("Tipo de bloque",{exact:true}).selectOption("paragraph");await btn("Insertar bloque").click();
+  const paste=async(plain,html)=>editor.evaluate((node,{plain,html})=>{
+    const event=new Event("paste",{bubbles:true,cancelable:true});
+    Object.defineProperty(event,"clipboardData",{value:{getData:type=>type==="text/plain"?plain:html}});
+    node.dispatchEvent(event);
+  },{plain,html});
+  await paste("Fragmento académico","<strong>Fragmento</strong> <em>académico</em>");
+  await editor.locator("strong").getByText("Fragmento",{exact:true}).waitFor();
+  await editor.locator("em").getByText("académico",{exact:true}).waitFor();
+  await btn("Deshacer cambio").click();assert.equal(await editor.getByText("Fragmento académico",{exact:true}).count(),0);
+  await paste("Texto seguro","<img src=https://example.invalid/x onerror=alert(1)><b>Texto seguro</b><script>alert(1)</script>");
+  await editor.getByText("Texto seguro",{exact:true}).waitFor();assert.equal(await editor.locator("img,script,iframe").count(),0);
+  await paste("Enlace inseguro",'<a href="javascript:alert(1)">Enlace inseguro</a>');
+  assert.equal(await editor.locator('a[href^="javascript:"]').count(),0);
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await identity.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity and fallback"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
