@@ -75,7 +75,7 @@ export function planWorkspaceImport({text,targetScope,allocateId,mappings=[],tar
     documents:source.documents.map(d=>({...d,pageId:pageMap.get(d.pageId),blocks:d.blocks.map(block)})),
     checkpoints:source.checkpoints.map(h=>({...h,id:checkpointMap.get(h.id),blockId:blockMap.get(h.blockId),pageId:pageMap.get(h.pageId),snapshot:block(h.snapshot)}))};
   const checked=decodeWorkspaceBackup(encodeWorkspaceBackup({scope,confirmed})).data.confirmed;
-  const recovery={sourceScope:data.scope,drafts:data.pending.flatMap(p=>p.blocks.map(b=>({
+  const recovery={sourceScope:data.scope,targetScope:scope,drafts:data.pending.flatMap(p=>p.blocks.map(b=>({
     sourcePageId:p.pageId,sourceBlockId:b.blockId,pageId:pageMap.get(p.pageId),blockId:blockMap.get(b.blockId),
     type:b.type,typeVersion:b.typeVersion,baseRevision:b.baseRevision,confirmed:b.confirmed,draft:b.draft,
     originalOperation:b.operation,originalState:b.state

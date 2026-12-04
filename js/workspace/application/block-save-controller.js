@@ -134,6 +134,21 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     e.state=e.draft===null?"clean":"reviewed";e.first=e.last=null;
     schedule();notify();return true;
   }
+  // Internal coordinator entry point. Never autosend recovered material.
+  function stageReviewed(id,{expectedRevision,expectedPayload,payload,excludedOperationId=null}){
+    const e=find(id);
+    if(inFlight||pending(e))fail("PENDING_DRAFT","Resuelva primero los cambios de edición.");
+    if(e.base.revision!==expectedRevision||!equalRepositoryPayload(e.base.payload,expectedPayload))fail("CONFLICT","La base del editor cambió; vuelva a comparar.");
+    const validated=validateBlockSave({operationId:"validate",blockId:id,expectedRevision,payload},e.base,owner);
+    if(excludedOperationId!==null){if(!validBlockId(excludedOperationId))fail("INVALID","Identidad de recuperación inválida.");issued.add(excludedOperationId);}
+    if(equalRepositoryPayload(validated,e.base.payload))return false;
+    e.draft=validated;e.sent=null;e.first=e.last=null;e.failure=null;e.state="reviewed";schedule();notify();return true;
+  }
+  function discardReviewed(id){
+    const e=find(id);
+    if(inFlight||e.state!=="reviewed"||e.sent)return false;
+    e.draft=null;e.first=e.last=null;e.failure=null;e.state="clean";schedule();notify();return true;
+  }
   function applyReviewed(id){
     const e=find(id);if(inFlight||e.state!=="reviewed"||e.draft===null)return false;
     e.state="dirty";e.first=e.last=scheduler.now();return flush(id);
@@ -148,5 +163,5 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     generation++;closed=true;clearTimer();inFlight=null;entries.clear();issued.clear();
     session.close();return true;
   }
-  return Object.freeze({stage,flush,flushAll,retry,comparison,resolveConflict,applyReviewed,pendingSnapshot,status,close});
+  return Object.freeze({stage,flush,flushAll,retry,comparison,resolveConflict,stageReviewed,discardReviewed,applyReviewed,pendingSnapshot,status,close});
 }

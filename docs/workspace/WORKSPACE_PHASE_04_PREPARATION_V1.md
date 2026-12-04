@@ -39,3 +39,6 @@ Dry-run y commit sintético de ámbito nuevo, remapeo de identidades y referenci
 
 ## 04A.4 — tercer corte: Markdown
 Exportador documental puro de páginas confirmadas, índice jerárquico, citas con edición/localizador, enlaces internos, formato portable y reporte de exclusiones. Archivo de borradores separado opt-in. No restaurable; ver WORKSPACE_BACKUP_V1.md. 14 casos añadidos, no ejecutados. Pendiente revisión/aplicación manual de borradores y descarga UI.
+
+## 04A.4 — cuarto corte: recuperación manual
+Comparación de evidencia de respaldo original/importado con bloque actual, token local de revisión, staging explícito en reviewed sin autosave, aplicación posterior CAS con ID nuevo, descarte explícito antes del envío. 15 casos nuevos diferidos. Alcance sintético de 04A implementado; no cierre técnico, no G3/G4/G-S1 aprobados. Pendientes validación acumulada, descarga UI, legacy, referencias no vinculadas, retención y recuperación durable opcional. Ver WORKSPACE_BACKUP_V1.md.

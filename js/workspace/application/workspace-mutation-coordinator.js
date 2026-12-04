@@ -1,10 +1,11 @@
+import {readRecoveryDraft,compareRecoveryDraft} from "./draft-recovery.js";
 import {encodeWorkspaceBackup} from "./workspace-backup.js";
 import {createBlockSaveController} from "./block-save-controller.js";
 import {validateScope,validBlockId} from "../domain/block-schema.js";
 import {validateStructuralOperation} from "./structural-operation.js";
 import {validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateNamedCheckpoint,validateRestoreCheckpoint} from "./block-checkpoint.js";
-import {repositoryFail as fail} from "./workspace-repository-contract.js";
+import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
 const validators={mutateStructure:validateStructuralOperation,mutateTree:validatePageTreeOperation,createCheckpoint:validateNamedCheckpoint,restoreCheckpoint:validateRestoreCheckpoint};
 const definitive=new Set(["CONFLICT","INVALID","NOT_FOUND","READ_ONLY","LIMIT","SESSION_ENDED","UNAUTHENTICATED"]);
@@ -18,13 +19,13 @@ const frozenCopy=value=>{
 export function createWorkspaceMutationCoordinator({session,scope,allocateOperationId,scheduler,onChange=()=>{}}){
   if(!session||["readTree","readPage","saveBlock","listCheckpoints","close",...Object.keys(validators)].some(k=>typeof session[k]!=="function")||typeof allocateOperationId!=="function"||typeof onChange!=="function")fail("INVALID","Sesión de coordinación inválida.");
   const owner=Object.freeze({...validateScope(scope)}),editors=new Map();
-  let busy=false,closed=false,uncertain=null,review=null;
+  let busy=false,closed=false,uncertain=null,review=null,recoveryPreview=null;
   function current(){if(closed)fail("SESSION_ENDED","Sesión finalizada.");}
   function available(){current();if(busy||uncertain)fail("BUSY","Resuelva primero la operación pendiente.");}
   function status(){return Object.freeze({closed,busy,uncertain:uncertain?Object.freeze({method:uncertain.method,operationId:uncertain.op.operationId}):null,
     pages:Object.freeze([...editors].map(([pageId,c])=>Object.freeze({pageId,...c.status()})))});}
   function notify(){if(!closed){try{onChange(status());}catch{/* presentation cannot change repository outcome */}}}
-  function enter(){available();busy=true;notify();}
+  function enter(){available();recoveryPreview=null;busy=true;notify();}
   function leave(){busy=false;notify();}
   async function openPage(pageId){
     if(!validBlockId(pageId))fail("INVALID","Página inválida.");
@@ -39,7 +40,7 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
       editors.set(pageId,c);
       // The view may edit, flush and compare, but may not close/discard the
       // controller independently of the scope barrier.
-      const {close:privateClose,...publicController}=c;
+      const {close:privateClose,stageReviewed:privateStage,...publicController}=c;
       return Object.freeze({snapshot,controller:Object.freeze(publicController)});
     }finally{leave();}
   }
@@ -117,6 +118,35 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
     current();if(busy||!uncertain||!review||evidence!==review)return false;
     uncertain=null;review=null;notify();return true;
   }
+  async function previewRecovery(evidence,blockId){
+    available();const d=readRecoveryDraft(evidence,blockId,owner);
+    enter();
+    try{
+      const snapshot=await session.readPage(d.pageId);
+      recoveryPreview=compareRecoveryDraft(d,snapshot,owner);
+      return recoveryPreview;
+    }finally{leave();}
+  }
+  async function stageRecovery(preview){
+    available();
+    if(!preview||preview!==recoveryPreview||!preview.canStage)fail("INVALID","Seleccione un borrador comparado y compatible.");
+    const c=editors.get(preview.pageId);
+    if(!c)fail("NOT_FOUND","Abra primero la página y vuelva a comparar el borrador.");
+    enter();
+    try{
+      const snapshot=await session.readPage(preview.pageId);
+      const latest=compareRecoveryDraft(preview.source,snapshot,owner);
+      if(!latest.canStage||!equal(latest.current,preview.current))fail("CONFLICT","El bloque cambió; vuelva a comparar.");
+      // A page editor may have received edits during the await.
+      assertClean([preview.pageId]);
+      const staged=c.stageReviewed(preview.blockId,{expectedRevision:latest.current.revision,expectedPayload:latest.current.payload,payload:preview.source.draft,excludedOperationId:preview.source.originalOperation?.operationId??null});
+      return Object.freeze({staged,state:staged?"reviewed":"alreadyPresent"});
+    }finally{leave();}
+  }
+  function dismissRecovery(preview){
+    available();if(!preview||preview!==recoveryPreview)return false;
+    recoveryPreview=null;notify();return true;
+  }
   function pendingSnapshots(){
     current();return Object.freeze([...editors.values()].map(c=>c.pendingSnapshot()).filter(s=>s.blocks.length));
   }
@@ -135,5 +165,5 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
     for(const c of editors.values())c.close();
     editors.clear();closed=true;session.close();return true;
   }
-  return Object.freeze({openPage,closePage,mutate,retryUncertain,inspectUncertain,acknowledgeReview,pendingSnapshots,exportBackup,status,close});
+  return Object.freeze({openPage,closePage,mutate,retryUncertain,inspectUncertain,acknowledgeReview,previewRecovery,stageRecovery,dismissRecovery,pendingSnapshots,exportBackup,status,close});
 }
