@@ -1,3 +1,4 @@
+import {validateNamedCheckpoint,validateRestoreCheckpoint,checkpointSnapshot,planCheckpointRestore} from "./block-checkpoint.js";
 import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
 import {createPageTree} from "../domain/page-tree.js";
 import {createBlockDocument} from "../domain/block-document.js";
@@ -21,7 +22,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const model=createBlockDocument({pageId:p.id,scope,initial:[...blocks.values()].filter(b=>b.pageId===p.id)});
       for(const b of model.snapshot())blocks.set(b.id,Object.freeze({...b,lastOperationId:null,updatedAt:null}));
     }
-    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map()});
+    stores.set(key,{scope,pages,blocks,status:fixture.status,workspaceVersion:fixture.workspaceVersion,structures:new Map(pages.snapshot().map(p=>[p.id,1])),lastStructural:new Map(),checkpoints:new Map(),lastRestore:new Map()});
   }
   const sessions=new Set();
   let offline=false,loseNextAck=false;
@@ -48,6 +49,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(!b||!s.pages.visible(b.pageId))fail("NOT_FOUND","Bloque no disponible.");
       const payload=validateBlockSave(operation,b,s.scope);
       if(b.lastOperationId===operation.operationId){
+        if(s.lastRestore.get(b.id)?.operation.operationId===operation.operationId||s.lastStructural.get(b.pageId)?.operation.operationId===operation.operationId)fail("CONFLICT","Identificador reservado a otra clase de operación.");
         if(b.revision===operation.expectedRevision+1&&equalRepositoryPayload(b.payload,payload))return Object.freeze({status:"confirmed",block:b,replayed:true});
         fail("CONFLICT","Identificador de operación reutilizado con contenido o revisión diferente.");
       }
@@ -95,11 +97,52 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Resultado estructural no confirmado; reintente la misma operación.");}
       return Object.freeze({status:"confirmed",structureRevision:nextRevision,blocks,replayed:false});
     }
+    function createCheckpoint(op){
+      const s=root(true);validateNamedCheckpoint(op);
+      const b=s.blocks.get(op.blockId);
+      if(!b||b.pageId!==op.pageId||b.status!=="active"||!s.pages.visible(op.pageId))fail("NOT_FOUND","Bloque no disponible.");
+      const id=JSON.stringify(["named",op.operationId,op.blockId]);
+      const previous=s.checkpoints.get(id);
+      if(previous){
+        if(previous.reason==="named"&&previous.pageId===op.pageId&&previous.baseRevision===op.expectedRevision&&previous.label===op.label)
+          return Object.freeze({status:"confirmed",checkpoint:previous,replayed:true});
+        fail("CONFLICT","Identidad de versión reutilizada.");
+      }
+      if(b.revision!==op.expectedRevision)fail("CONFLICT","La revisión cambió; vuelva a seleccionar la versión.");
+      const timestamp=clock();if(!Number.isSafeInteger(timestamp)||timestamp<0)fail("INVALID","Reloj sintético inválido.");
+      const checkpoint=Object.freeze({id,blockId:b.id,pageId:b.pageId,baseRevision:b.revision,targetRevision:b.revision,reason:"named",label:op.label,snapshot:checkpointSnapshot(b),createdAt:timestamp});
+      s.checkpoints.set(id,checkpoint);
+      if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Versión no confirmada; reintente la misma operación.");}
+      return Object.freeze({status:"confirmed",checkpoint,replayed:false});
+    }
+    function restoreCheckpoint(op){
+      const s=root(true);validateRestoreCheckpoint(op);
+      const b=s.blocks.get(op.blockId);
+      if(!b||b.pageId!==op.pageId||b.status!=="active"||!s.pages.visible(op.pageId))fail("NOT_FOUND","Bloque no disponible.");
+      const last=s.lastRestore.get(b.id);
+      if(last?.operation.operationId===op.operationId){
+        if(equalRepositoryPayload(last.operation,op)&&b.revision===last.block.revision&&b.lastOperationId===op.operationId)
+          return Object.freeze({status:"confirmed",block:b,checkpoint:last.checkpoint,replayed:true});
+        fail("CONFLICT","La restauración ya no puede repetirse.");
+      }
+      if(b.lastOperationId===op.operationId)fail("CONFLICT","Identificador de operación reutilizado.");
+      const restored=planCheckpointRestore({op,block:b,checkpoint:s.checkpoints.get(op.checkpointId),scope:s.scope});
+      const timestamp=clock();if(!Number.isSafeInteger(timestamp)||timestamp<0)fail("INVALID","Reloj sintético inválido.");
+      const id=JSON.stringify(["restore",op.operationId,b.id,restored.revision]);
+      if(s.checkpoints.has(id))fail("CONFLICT","Checkpoint ya existente.");
+      const checkpoint=Object.freeze({id,blockId:b.id,pageId:b.pageId,baseRevision:b.revision,targetRevision:restored.revision,reason:"restoreCheckpoint",snapshot:checkpointSnapshot(b),createdAt:timestamp});
+      const next=Object.freeze({...restored,lastOperationId:op.operationId,updatedAt:timestamp});
+      const entry={operation:JSON.parse(JSON.stringify(op)),block:next,checkpoint};
+      // All checks precede both writes. Structure and rank remain unchanged.
+      s.blocks.set(b.id,next);s.checkpoints.set(id,checkpoint);s.lastRestore.set(b.id,entry);
+      if(loseNextAck){loseNextAck=false;fail("ACK_UNKNOWN","Restauración no confirmada; reintente la misma operación.");}
+      return Object.freeze({status:"confirmed",block:next,checkpoint,replayed:false});
+    }
     function listCheckpoints(pageId){
       const s=root();if(!s.pages.get(pageId))fail("NOT_FOUND","Página no disponible.");
       return Object.freeze([...s.checkpoints.values()].filter(c=>c.pageId===pageId));
     }
-    return Object.freeze({readPage,saveBlock,mutateStructure,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
+    return Object.freeze({readPage,saveBlock,mutateStructure,createCheckpoint,restoreCheckpoint,listCheckpoints,close(){token.active=false;sessions.delete(token);}});
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({
