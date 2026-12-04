@@ -28,3 +28,6 @@ No se garantiza límite global 500 registros ni unicidad de rank por Rules; orde
 
 ## Sexto corte: plantillas académicas
 Ver WORKSPACE_TEMPLATE_TRANSACTION_V1.md. Protocolo confiable propuesto con compilador puro, sin ejecución privilegiada implementada. Presupuesto ilustrativo directo 19/25 sin caché para 5/7 secciones. Candidata sigue denegando plantillas cliente; escenario negativo nuevo de emulador, 13 unitarios diferidos. No permisos ampliados ni pruebas ejecutadas.
+
+## Séptimo corte: movimientos
+Se mantiene deny cliente para rank/parentPageId. Compilador confiable propuesto para subárbol y orden interno de bloques (ver WORKSPACE_MOVEMENT_TRANSACTION_V1.md); no se concede permiso nuevo. La integridad del árbol completo, el límite de profundidad de descendientes y el vector CAS exceden lo que acredita una sola regla local. 13 unitarios diferidos, sin ejecución.

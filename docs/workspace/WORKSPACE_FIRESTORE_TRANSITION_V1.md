@@ -53,3 +53,6 @@ Creación mínima de página libre (raíz + página) y bloque vacío (página + 
 
 ## 04B.2 — sexto corte
 Compilador atómico de plantillas con inventario completo y CAS, codec físico, 7/9 descriptores de escritura, timestamps de servidor separados. Requiere ejecutor confiable aprobado, no implementado. Denegación cliente conservada; 13 unitarios + 1 escenario emulador diferidos. Ver WORKSPACE_TEMPLATE_TRANSACTION_V1.md.
+
+## 04B.2 — séptimo corte
+Planificador puro para movimientos de subárboles y orden de bloques dentro de página con CAS e inventarios completos, validación de orden final y cambios mínimos, rebalanceo acotado. Ver WORKSPACE_MOVEMENT_TRANSACTION_V1.md. 13 unitarios diferidos; no cambios a rules ni ejecución real. Protocolo confiable compartido pendiente de aprobación.
