@@ -42,3 +42,6 @@ Pendiente 00A final: búsqueda exhaustiva de imports directos/indirectos y refer
 
 ## Revisión de cierre adicional
 Ver evidencia dirigida y limitación de búsqueda masiva en [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Baseline main sin cambios al revisar; árbol no truncado, pero inspección exhaustiva de contenido pendiente. Confirmados writeBatch dinámico de decisiones de identidad y URLs versionadas de imports. No declarar ausencia de otros escritores ni verificar producción por inferencia.
+
+## Contraste adicional 04B.2
+Ver WORKSPACE_LEGACY_COMPAT_V1.md: APIs reales, IDs legacy, ledger dinámico y peor caso de borrado de nota con 30 vecinos. Lectura dirigida de account-menu/auth-page no identifica borrado de cuenta; inventario exhaustivo sigue pendiente. 10 escenarios de emulador nuevos, diferidos.
