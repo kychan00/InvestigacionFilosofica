@@ -127,4 +127,33 @@ test("lifecycle fence prevents client recreation of purged project and job write
  await assertFails(deleteDoc(doc(owner,"users","alice","workspaceLifecycle","project-p")));
  await assertFails(setDoc(at(owner),{title:"Recreated",status:"active",purgeOperationId:"fake"}));
 });
+test("external account fence blocks profile and all legacy collection writes, but not prior read policy",async()=>{
+ await env.clearFirestore();const profile=doc(owner,"users","alice");
+ await assertSucceeds(setDoc(profile,{displayName:"Alice"}));
+ for(const kind of ["library","workBibliographies","savedAuthors","authorIdentityDecisions"])await assertSucceeds(setDoc(doc(owner,"users","alice",kind,"x"),{title:"Legacy"}));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"workspaceAccountLifecycle","alice"),{state:"purging"}));
+ await assertFails(updateDoc(profile,{displayName:"Changed"}));await assertSucceeds(getDoc(profile));
+ for(const kind of ["library","workBibliographies","savedAuthors","authorIdentityDecisions"]){
+  const ref=doc(owner,"users","alice",kind,"x");await assertFails(updateDoc(ref,{title:"Changed"}));await assertFails(deleteDoc(ref));await assertFails(setDoc(doc(owner,"users","alice",kind,"new"),{title:"New"}));
+ }
+ await assertFails(setDoc(at(owner),{title:"New",status:"active"}));
+});
+test("account fence blocks project, notebook and workspace mutations while leaving other owner isolated",async()=>{
+ await seed();await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();await setDoc(doc(db,"workspaceAccountLifecycle","alice"),{state:"purging"});await setDoc(at(db,"notes","x"),{title:"Note"});});
+ await assertFails(updateDoc(at(owner),{title:"Changed"}));await assertFails(setDoc(at(owner,"works","x"),{title:"New"}));await assertFails(updateDoc(at(owner,"notes","x"),{title:"Changed"}));await assertFails(deleteDoc(at(owner,"notes","x")));await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));
+ await assertSucceeds(setDoc(doc(outsider,"users","bob","library","x"),{title:"Other"}));
+});
+test("account fence blocks personal writes and root recreation after deletion; record inaccessible",async()=>{
+ await seed({path:personal});const fence=doc(owner,"workspaceAccountLifecycle","alice");
+ await assertFails(setDoc(fence,{state:"purging"}));
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"workspaceAccountLifecycle","alice"),{state:"completed"}));
+ await assertFails(updateDoc(doc(owner,...personal,"wsBlocks","b"),save()));
+ await assertFails(setDoc(doc(owner,"users","alice"),{displayName:"Recreated"}));
+ await assertFails(getDoc(fence));await assertFails(deleteDoc(fence));await assertFails(updateDoc(fence,{state:"open"}));
+});
+test("malformed account fence fails closed and cannot be bypassed by batch",async()=>{
+ await seed();await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"workspaceAccountLifecycle","alice"),{}));
+ const batch=writeBatch(owner);batch.update(at(owner,"wsBlocks","b"),save());batch.set(doc(owner,"users","alice","library","x"),{title:"New"});
+ await assertFails(batch.commit());assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().revision,1);
+});
 test.after(async()=>env.cleanup());

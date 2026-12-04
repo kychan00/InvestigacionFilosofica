@@ -36,3 +36,6 @@ Requerir aprobación de ADR, revisión de IAM mínimo y facturación, ejecución
 
 ## Preparación 04B.2 — ciclo de vida de ámbito
 Ver WORKSPACE_LIFECYCLE_V1.md. Planificadores de estado, lock/job externo, batches <=50 y comprobación de vacío antes de raíz; wsOperations incluido. Tombstone provisional, cuenta global y política de retención pendientes. Sin worker ni ejecución.
+
+## Fence de cuenta 04B.2
+Ver WORKSPACE_ACCOUNT_FENCE_V1.md. Plan de inicio y lock global externo, no eliminación real. Se deberá reconciliar trabajos de ámbito bajo el futuro worker de cuenta y retener fence mínimo hasta resolver revocación/epoch/retención. Bloqueo de escrituras candidato, lecturas conservan política previa.

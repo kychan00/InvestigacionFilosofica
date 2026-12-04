@@ -39,10 +39,11 @@ test("named checkpoint cannot forge snapshot, target, revision, timestamp or ope
  for(const patch of [{snapshot:{...data.snapshot,payload:{content:[]}}},{targetId:"missing"},{baseRevision:2},{targetRevision:2},{createdAt:ts},{operationId:"other"},{label:" "},{extra:true}])await assertFails(setDoc(h,{...data,...patch}));
  await assertFails(setDoc(at(project,other,"wsRevisions","named-1"),data));
 });
-test("named checkpoint follows eight-level chain, denies archived or missing ancestor",async()=>{
- const pages=Object.fromEntries(Array.from({length:8},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),b=block({pageId:"p7"});
+test("named checkpoint follows seven-level chain, denies archived ancestor and eighth level",async()=>{
+ const pages=Object.fromEntries(Array.from({length:7},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),b=block({pageId:"p6"});
  await seed({pages,blocks:{b}});await assertSucceeds(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));
  await seed({pages:{...pages,p0:page(null,"trashed")},blocks:{b}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));
+ const deep=block({pageId:"p7"});await seed({pages:{...pages,p7:page("p6")},blocks:{b:deep}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(deep,"named-1","named")));
 });
 test("archive and restore preserve identity rank payload and prior versions atomically",async()=>{
  await seed();await assertSucceeds(transition());const b=(await getDoc(at(project,owner,"wsBlocks","b"))).data();
@@ -141,11 +142,11 @@ test("archived page, archived block and incompatible atom cannot restore content
  const p={literal:"Cita",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"w"},edition:{title:"Edición"},locator:{kind:"page",value:"7"}};
  old=await seedRestore({original:block({type:"citationRef",payload:p}),current:block({type:"citationRef",revision:2,payload:p})});await assertFails(restoreContent({old,payload:p}));
 });
-test("six-level restore fits theoretical individual cap, seventh denied",async()=>{
- for(const count of [6,7]){
+test("five-level restore fits theoretical individual cap, sixth denied",async()=>{
+ for(const count of [5,6]){
   const pages=Object.fromEntries(Array.from({length:count},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),pageId="p"+(count-1);
   const old=await seedRestore({pages,original:block({pageId}),current:block({pageId,revision:2,payload:{content:[{text:"Actual"}]}})});
-  if(count===6)await assertSucceeds(restoreContent({old}));else await assertFails(restoreContent({old}));
+  if(count===5)await assertSucceeds(restoreContent({old}));else await assertFails(restoreContent({old}));
  }
 });
 test("personal restore allowed, other user and archived scope denied",async()=>{

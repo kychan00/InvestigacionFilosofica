@@ -1,5 +1,6 @@
 import {workspaceDocumentPath,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
+import {assertAccountUnfenced} from "./workspace-account-fence.js";
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
@@ -30,7 +31,8 @@ function base({actor,request,account}){
 }
 export function planWorkspaceStatusChange({actor,request,observation}){
  if(!exact(request,["scope","operationId","activationId","expectedStatus","action"])||
- !["archive","restore"].includes(request.action)||!exact(observation,["account","root","job"]))fail("INVALID","Cambio de estado incompatible.");
+ !["archive","restore"].includes(request.action)||!exact(observation,["account","root","job","accountFence"]))fail("INVALID","Cambio de estado incompatible.");
+ assertAccountUnfenced(observation.accountFence);
  const path=base({actor,request,account:observation.account});
  if(observation.job!==null)fail("CONFLICT","Ámbito bloqueado por eliminación.");
  const root=verifyRoot(actor,request.scope,observation.root,request.activationId);
@@ -55,7 +57,8 @@ function checkJob(job,request){
 }
 export function planWorkspacePurgeStart({actor,request,now,observation}){
  const path=purgeRequest(actor,request,now);
- if(!exact(observation,["account","root","job"]))fail("INVALID","Observación de eliminación incompatible.");
+ if(!exact(observation,["account","root","job","accountFence"]))fail("INVALID","Observación de eliminación incompatible.");
+ assertAccountUnfenced(observation.accountFence);
  if(!available(observation.account))fail("NOT_FOUND","Cuenta no disponible.");
  const jobPath=workspaceLifecyclePath(actor.uid,request.scope);
  if(observation.job!==null){
@@ -82,7 +85,8 @@ function validateInventory(inventory){
 // The port must scan all descendants (including below absent documents)
 // under an effective write fence and stage each plan atomically.
 export function planWorkspacePurgeStep({actor,request,observation}){
- if(!exact(request,["scope","operationId","activationId"])||!exact(observation,["root","job","inventory"]))fail("INVALID","Paso de eliminación incompatible.");
+ if(!exact(request,["scope","operationId","activationId"])||!exact(observation,["root","job","inventory","accountFence"]))fail("INVALID","Paso de eliminación incompatible.");
+ assertAccountUnfenced(observation.accountFence);
  const path=rootPath(actor,request.scope,request.operationId);validActivation(actor,request.scope,request.activationId);
  const job=checkJob(observation.job,request),jobPath=workspaceLifecyclePath(actor.uid,request.scope);
  if(job.state==="completed"){

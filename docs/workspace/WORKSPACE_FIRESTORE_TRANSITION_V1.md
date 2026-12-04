@@ -74,3 +74,6 @@ Activación mínima sintética de proyecto existente/espacio personal con recibo
 
 ## 04B.2 — décimo tercer corte
 Planificadores de archivo/restauración y purga por ámbito: lock/job, lotes acotados, inventario y raíz al final, fence de recreación y wsOperations. 15 unitarios + 1 escenario emulador diferidos. Worker, cuenta global, epoch/retención y validación de reglas pendientes. Ver WORKSPACE_LIFECYCLE_V1.md.
+
+## 04B.2 — décimo cuarto corte
+Fence global externo de cuenta en candidata y puertos sintéticos; plan puro de inicio de purga, presupuesto sin caché, profundidad named 7/restore 5, preservación de gates legacy. 13 unitarios y 4 escenarios emulador diferidos. Ver WORKSPACE_ACCOUNT_FENCE_V1.md. Sin worker real ni reglas activas modificadas.

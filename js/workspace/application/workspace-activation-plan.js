@@ -1,6 +1,7 @@
 import {workspaceDocumentPath,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
 import {workspaceLifecyclePath} from "./workspace-lifecycle-plan.js";
+import {readAccountFence} from "./workspace-account-fence.js";
 
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
@@ -65,6 +66,7 @@ export function createSyntheticWorkspaceActivator({synthetic,authorize,runTransa
   try{
    const result=await runTransaction(async tx=>{
     if(!tx||typeof tx.get!=="function"||typeof tx.inspectDescendants!=="function"||typeof tx.stageWrites!=="function")fail("INVALID","Puerto de activación incompleto.");
+    await readAccountFence(tx,actor.uid);
     const account=await tx.get(["users",actor.uid]),root=await tx.get(path),lifecycle=await tx.get(workspaceLifecyclePath(actor.uid,cmd.scope));
     // The synthetic port reports the complete scan; a production port
     // needs a separate proven fence against concurrent writers/orphans.

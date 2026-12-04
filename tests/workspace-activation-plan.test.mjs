@@ -27,8 +27,10 @@ function fixture({lose=false,deny=false}={}){
  }});
  return {store,events,activator:make(lose),make};
 }
-test("synthetic activation preserves project fields and reads before stage",async()=>{const s=fixture(),a=await s.activator.activate(setup().request,"token");assert.equal(a.status,"activated");const root=s.store.get(JSON.stringify(["users","A","projects","p"]));assert.equal(root.researchQuestion,legacy.researchQuestion);assert.equal(root.workspaceVersion,1);assert.deepEqual(s.events,["get","get","get","scan","stage"]);});
+test("synthetic activation preserves project fields and reads before stage",async()=>{const s=fixture(),a=await s.activator.activate(setup().request,"token");assert.equal(a.status,"activated");const root=s.store.get(JSON.stringify(["users","A","projects","p"]));assert.equal(root.researchQuestion,legacy.researchQuestion);assert.equal(root.workspaceVersion,1);assert.deepEqual(s.events,["get","get","get","get","scan","stage"]);});
 test("lost activation acknowledgement is reconciled by same operation without writes",async()=>{const s=fixture({lose:true});await assert.rejects(s.activator.activate(setup().request,"token"),e=>e.code==="ACK_UNKNOWN");const a=await s.make().activate(setup().request,"token");assert.equal(a.status,"replayed");assert.equal(s.events.filter(x=>x==="stage").length,1);});
 test("unauthorized activation does not inspect descendants or write",async()=>{const s=fixture({deny:true});await assert.rejects(s.activator.activate(setup().request,"token"),e=>e.code==="UNAUTHENTICATED");assert.deepEqual(s.events,[]);});
 
 test("completed or ongoing lifecycle fence blocks activation even if root is absent",()=>{const s=setup();s.request.scope={scopeKind:"personal"};s.observation.root=null;s.observation.inventory.nonemptyCollections=[];for(const state of ["purging","completed"]){s.observation.lifecycle={state};err(()=>planWorkspaceActivation(s),"CONFLICT");}});
+
+test("account fence blocks activator before scope scan",async()=>{const s=fixture();s.store.set(JSON.stringify(["workspaceAccountLifecycle","A"]),{state:"purging"});await assert.rejects(s.activator.activate(setup().request,"token"),e=>e.code==="NOT_FOUND");assert.deepEqual(s.events,["get"]);});
