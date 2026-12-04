@@ -76,8 +76,8 @@ try{
     node.dispatchEvent(event);
   },{plain,html});
   await paste("Fragmento académico","<strong>Fragmento</strong> <em>académico</em>");
-  await editor.locator("strong").getByText("Fragmento",{exact:true}).waitFor();
-  await editor.locator("em").getByText("académico",{exact:true}).waitFor();
+  await editor.locator("strong").filter({hasText:"Fragmento"}).waitFor();
+  await editor.locator("em").filter({hasText:"académico"}).waitFor();
   await btn("Deshacer cambio").click();assert.equal(await editor.getByText("Fragmento académico",{exact:true}).count(),0);
   await paste("Texto seguro","<img src=https://example.invalid/x onerror=alert(1)><b>Texto seguro</b><script>alert(1)</script>");
   await editor.getByText("Texto seguro",{exact:true}).waitFor();assert.equal(await editor.locator("img,script,iframe").count(),0);
