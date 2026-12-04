@@ -57,6 +57,13 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     ["Archivar",c=>!!c.id,c=>({kind:"archive",id:c.id})]
   ].map(([label,allowed,intent])=>({allowed,b:button(label,()=>{const c=context();if(allowed(c))run(intent(c));})}));
   actions.append(...blockActions.map(x=>x.b.element));
+  const listKind=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de lista"},children:[E("option",{text:"Viñetas",attrs:{value:"bullet"}}),E("option",{text:"Numerada",attrs:{value:"ordered"}})]});
+  const headingLevel=E("select",{className:"if-ui-input",attrs:{"aria-label":"Nivel de encabezado"},children:[1,2,3].map(n=>E("option",{text:"Nivel "+n,attrs:{value:String(n)}}))});
+  life.listen(listKind,"change",()=>{run({kind:"listKind",id:context().id,value:listKind.value});refresh();});
+  life.listen(headingLevel,"change",()=>{run({kind:"headingLevel",id:context().id,value:Number(headingLevel.value)});refresh();});
+  const listButtons=[["Dividir elemento","split"],["Aumentar sangría","indent"],["Reducir sangría","outdent"],["Unir con anterior","joinPrevious"]].map(([label,action])=>button(label,()=>{const p=mounted?.listPoint();if(p)run({kind:"listEdit",...p,action});}));
+  const listTools=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[listKind,...listButtons.map(b=>b.element)]});
+  const headingTools=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[headingLevel]});
   const archived=E("select",{className:"if-ui-input",attrs:{"aria-label":"Bloque archivado"}});
   const restore=button("Restaurar bloque",()=>{if(archived.value)run({kind:"restore",id:archived.value});});
   const archiveSlot=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true},children:[archived,restore.element]});
@@ -82,7 +89,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const resync=button("Volver a sincronizar vista",()=>{mounted?.resync();refresh();});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,archiveSlot,feedback,recovery,syncSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
@@ -93,6 +100,11 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     actionToggle.update({disabled:blocked||!c.id});actionToggle.element.setAttribute("aria-expanded",String(expanded&&!!c.id&&!blocked));
     actions.hidden=!expanded||!c.id||blocked;
     for(const {allowed,b} of blockActions)b.update({disabled:blocked||!allowed(c)});
+    const block=model.get(c.id),point=mounted.listPoint();
+    listTools.hidden=blocked||c.type!=="list";headingTools.hidden=blocked||c.type!=="heading";
+    if(c.type==="list")listKind.value=block.payload.kind;
+    if(c.type==="heading")headingLevel.value=String(block.payload.level);
+    for(const b of listButtons)b.update({disabled:blocked||!point});
     if(referenceTrigger)referenceTrigger.update({disabled:blocked});
     const pending=mounted.controller.rejected;
     recovery.hidden=!pending;

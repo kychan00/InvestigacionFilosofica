@@ -14,3 +14,7 @@
 .if-ws-rich-editor .if-ws-rich-atom {font:normal 1rem/1.5 system-ui,sans-serif;margin-block:.65rem;white-space:normal;}
 .if-ws-rich-editor .ProseMirror-selectednode {outline:2px solid var(--if-ui-focus);}
 .if-ws-rich-editor textarea {inline-size:100%;box-sizing:border-box;min-inline-size:0;resize:vertical;}
+
+.if-ws-rich-editor .if-ws-rich-todo{display:flex;align-items:baseline;gap:.65rem;min-inline-size:0;}
+.if-ws-rich-editor .if-ws-rich-todo input{flex:none;inline-size:1.25rem;block-size:1.25rem;accent-color:var(--if-ui-accent);}
+.if-ws-rich-editor .if-ws-rich-todo-text{flex:1;min-inline-size:0;}

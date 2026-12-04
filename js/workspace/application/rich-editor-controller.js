@@ -1,3 +1,4 @@
+import {editList} from "../domain/rich-list-operations.js";
 import {createRichProjection} from "./rich-editor-projection.js";
 import {createNativeEditorSession} from "./native-editor-session.js";
 const ordinary=new Set(["paragraph","heading","list","quoteText","todo","divider"]);
@@ -51,6 +52,23 @@ export function createRichEditorController({model,allocateId,references}){
         case "convertSlash":
           if(!ordinary.has(intent.type))throw new Error("Tipo no disponible.");
           return model.convertSlash(id,intent.type);
+        case "listEdit":{
+          const b=model.get(id);if(b?.status!=="active"||b.type!=="list")throw new Error("Lista no disponible.");
+          const {payload,selection}=editList(b.payload,intent,model.scope);
+          model.update(id,payload);return {id,selection};
+        }
+        case "listKind":{
+          const b=model.get(id);if(b?.status!=="active"||b.type!=="list")throw new Error("Lista no disponible.");
+          return model.update(id,{...b.payload,kind:intent.value});
+        }
+        case "headingLevel":{
+          const b=model.get(id);if(b?.status!=="active"||b.type!=="heading")throw new Error("Encabezado no disponible.");
+          return model.update(id,{...b.payload,level:intent.value});
+        }
+        case "toggleTodo":{
+          const b=model.get(id);if(b?.status!=="active"||b.type!=="todo")throw new Error("Tarea no disponible.");
+          return model.update(id,{...b.payload,checked:!b.payload.checked});
+        }
         case "split":return model.splitParagraph(id,allocateId(),intent.offset);
         case "join":return model.joinParagraphs(id,intent.followingId);
         case "move":return model.move(id,beforeId);

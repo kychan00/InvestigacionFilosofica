@@ -3,6 +3,7 @@ import {Plugin,PluginKey,TextSelection,NodeSelection,Selection} from "@tiptap/pm
 import {rememberRichView,restoreRichView} from "../../../js/workspace/application/rich-view-memory.js";
 import {createRichEditorController} from "../../../js/workspace/application/rich-editor-controller.js";
 import {createRichReferenceNodeView} from "./reference-node-view.mjs";
+import {createRichTodoNodeView} from "./todo-node-view.mjs";
 import {nodes,marks} from "./schema.mjs";
 const attributes=spec=>Object.fromEntries(Object.entries(spec.attrs??{}).map(([k,v])=>[k,{default:v.default,rendered:false}]));
 const extensions=[
@@ -28,7 +29,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }})];
   }});
   const referenceTypes=new Set(["pageRef","workRef","noteRef","citationRef"]);
-  const localExtensions=extensions.map(ext=>referenceTypes.has(ext.name)?ext.extend({addNodeView(){return ({node})=>createRichReferenceNodeView({node,model,references,onOpenReference,canOpen:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):ext);
+  const localExtensions=extensions.map(ext=>ext.name==="todo"?ext.extend({addNodeView(){return ({node})=>createRichTodoNodeView({node,execute:()=>execute({kind:"toggleTodo",id:node.attrs.blockId}),canEdit:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):referenceTypes.has(ext.name)?ext.extend({addNodeView(){return ({node})=>createRichReferenceNodeView({node,model,references,onOpenReference,canOpen:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):ext);
   const editor=new Editor({element,extensions:[...localExtensions,guard],content:controller.json(),injectCSS:false,editable:true,
     editorProps:{
       attributes:{"aria-label":"Editor Tiptap experimental",role:"textbox","aria-multiline":"true"},
@@ -45,6 +46,20 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
         if(event.isComposing||controller.composing)return false;
         if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
           event.preventDefault();execute({kind:event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo"});return true;
+        }
+        const sel=view.state.selection,point=listPoint(sel);
+        if(point&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
+          const action=event.key==="Tab"?(event.shiftKey?"outdent":"indent"):event.key==="Enter"&&!event.shiftKey?"split":event.key==="Backspace"&&!event.shiftKey&&point.offset===0?"joinPrevious":null;
+          if(action){event.preventDefault();execute({kind:"listEdit",id:point.id,path:point.path,offset:point.offset,action});return true;}
+        }
+        if(event.key==="Enter"&&event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&sel.$from.sameParent(sel.$to)&&sel.$from.parent.isTextblock){
+          event.preventDefault();view.dispatch(view.state.tr.insertText("\n"));return true;
+        }
+        if(event.key==="Backspace"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&sel.empty&&sel.$from.depth===1&&sel.$from.parent.type.name==="paragraph"&&sel.$from.parentOffset===0){
+          const id=sel.$from.parent.attrs.blockId,blocks=model.active(),i=blocks.findIndex(b=>b.id===id),previous=blocks[i-1],current=blocks[i];
+          if(previous?.type==="paragraph"&&previous.payload.semanticRole===current.payload.semanticRole){
+            event.preventDefault();execute({kind:"join",id:previous.id,followingId:id,offset:previous.payload.content.map(s=>s.text).join("").length});return true;
+          }
         }
         if(event.key==="Enter"&&!event.shiftKey&&!event.ctrlKey&&!event.metaKey&&!event.altKey){
           const sel=view.state.selection;
@@ -75,6 +90,12 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     try{editor.view.dispatch(editor.state.tr.setSelection(Selection.fromJSON(editor.state.doc,savedView)));}
     catch{/* Invalid engine position: retain default selection without altering content. */}
   }
+  function listPoint(s=editor.state.selection){
+    if(!s.empty||s.$from.parent.type.name!=="itemText"||s.$from.node(1).type.name!=="list")return null;
+    const p=s.$from,path=[];
+    for(let depth=1;depth<p.depth;depth+=2)path.push(p.index(depth));
+    return {id:p.node(1).attrs.blockId,path,offset:p.parentOffset};
+  }
   function selection(){
     const s=editor.state.selection;
     if(s instanceof NodeSelection&&s.node.attrs.blockId){const point={id:s.node.attrs.blockId,offset:0};return {anchor:point,head:point};}
@@ -101,8 +122,10 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   function execute(intent){
     if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
     let applied=false;
-    try{const saved=selection(),result=controller.command(intent);applied=true;
-      if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
+    try{const point=listPoint(),saved=point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
+      if(intent.kind==="listEdit"){const point={id:intent.id,...result.result.selection};sync(result.json,{anchor:point,head:point});}
+      else if(intent.kind==="join"&&Number.isSafeInteger(intent.offset)){const point={id:intent.id,offset:intent.offset};sync(result.json,{anchor:point,head:point});}
+      else if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
       else if(["insert","duplicate","restore","convertSlash","reference"].includes(intent.kind)&&result.result?.id){
         const point={id:result.result.id,offset:0};sync(result.json,{anchor:point,head:point});
         // Non-text blocks receive a node selection when possible; no second editor.
@@ -114,7 +137,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,selection,get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+  return {editor,controller,execute,selection,listPoint,get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.json(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
     destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}

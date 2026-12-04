@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {editList} from "../js/workspace/domain/rich-list-operations.js";
+import {createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
+const scope={scopeKind:"personal"},p={kind:"ordered",items:[{content:[{text:"A🙂B",marks:[{type:"bold"}]}]},{content:[{text:"C"}]}]};
+const edit=(payload,action,path,offset)=>editList(payload,{action,path,offset},scope);
+test("split preserves marks and does not mutate source",()=>{const {payload,selection}=edit(p,"split",[0],3);assert.equal(payload.items[0].content[0].text,"A🙂");assert.equal(payload.items[1].content[0].text,"B");assert.equal(payload.items[1].content[0].marks[0].type,"bold");assert.deepEqual(selection,{path:[1],offset:0});assert.equal(p.items.length,2);});
+test("split refuses surrogate boundary",()=>assert.throws(()=>edit(p,"split",[0],2)));
+test("indent and outdent preserve order and text",()=>{const a=edit(p,"indent",[1]);assert.deepEqual(a.selection.path,[0,0]);assert.equal(a.payload.items[0].children[0].content[0].text,"C");const b=edit(a.payload,"outdent",[0,0]);assert.equal(JSON.stringify(b.payload),JSON.stringify(p));});
+test("outdent refuses reorder of later children",()=>{const a={kind:"bullet",items:[{content:[],children:[{content:[]},{content:[]}]}]};assert.throws(()=>edit(a,"outdent",[0,0]));});
+test("join retains marks and children of second item",()=>{const a={kind:"bullet",items:[...p.items.slice(0,1),{...p.items[1],children:[{content:[{text:"nested"}]}]}]};const b=edit(a,"joinPrevious",[1]);assert.equal(b.payload.items.length,1);assert.equal(b.payload.items[0].children[0].content[0].text,"nested");assert.equal(b.selection.offset,4);});
+test("join rejects previous subtree to avoid reordering",()=>assert.throws(()=>edit({kind:"bullet",items:[{content:[],children:[{content:[]}]},{content:[]}]},"joinPrevious",[1])));
+test("invalid path fails without changes",()=>assert.throws(()=>edit(p,"split",[3],0)));
+test("list commands retain block ID and use common undo",()=>{const d=createBlockDocument({pageId:"p",scope});d.insert({id:"l",type:"list",payload:p});const c=createRichEditorController({model:d,allocateId:()=>"unused"});c.command({kind:"listEdit",id:"l",action:"indent",path:[1]});assert.equal(d.get("l").payload.items.length,1);c.command({kind:"undo"});assert.equal(JSON.stringify(d.get("l").payload),JSON.stringify(p));});
+test("heading level, list kind and todo toggle use canonical history",()=>{const d=createBlockDocument({pageId:"p",scope});d.insert({id:"h",type:"heading"});d.insert({id:"l",type:"list"});d.insert({id:"t",type:"todo"});const c=createRichEditorController({model:d,allocateId:()=>"unused"});c.command({kind:"headingLevel",id:"h",value:1});c.command({kind:"listKind",id:"l",value:"ordered"});c.command({kind:"toggleTodo",id:"t"});assert.equal(d.get("t").payload.checked,true);c.command({kind:"undo"});assert.equal(d.get("t").payload.checked,false);assert.equal(d.get("l").payload.kind,"ordered");assert.equal(d.get("h").payload.level,1);});
