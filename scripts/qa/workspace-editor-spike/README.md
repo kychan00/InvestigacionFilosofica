@@ -16,3 +16,6 @@ Tras aprobar e instalar las dependencias del directorio según el procedimiento 
 El mismo servidor manual ofrece /shell con Tiptap inyectado como fábrica, catálogo del fixture común, PresentationHost y conmutación explícita al editor alternativo. / conserva el spike independiente. El servidor sin dependencias del laboratorio UI original continúa usando el editor nativo. La preferencia es solo por documento en memoria. No hay despliegue ni instalación automática.
 
 Smoke manual del shell integrado: WORKSPACE_BROWSER=chromium npm run smoke o WORKSPACE_BROWSER=webkit npm run smoke, con Playwright disponible en WORKSPACE_PLAYWRIGHT_ROOT (o instalación local autorizada). No se ejecuta automáticamente. Conservación de selección rica limitada al mismo vector de revisiones; cambio de motor conserva contenido e historial, no garantiza traducción de selección.
+
+## Revisión de dependencias (diferida)
+Después de generar lock v3 y antes de instalar: npm run review:dependencies. Informe .output/dependencies.json con hash del lock, errores e inventario para revisión manual. No acredita ausencia de vulnerabilidades. Ver docs/workspace/WORKSPACE_G3_DEPENDENCIES_V1.md. npm run measure ahora incluye shell integrado y CSS; npm run performance usa /performance. Los mounts enriquecidos del laboratorio son editables, a diferencia del round-trip de esquema.

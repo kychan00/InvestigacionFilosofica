@@ -72,3 +72,6 @@ Registro de diez tipos, validación JSON y referencias, operaciones locales, ini
 
 ## 03B — primer corte
 Adaptador nativo provisional y evaluación documental; escritura local, historial de texto y pruebas diferidas. Spike enriquecido, continuidad y G3 pendientes. Ver WORKSPACE_EDITOR_SPIKE_V1.md.
+
+## 03B — implementación local y preparación de cierre
+Tiptap elegido por mantenedor; shell experimental, alternativa nativa, transacciones, historial, referencias, consultas, listas, clipboard y recuperación locales. Auditorías estáticas y runners de G3 preparados; ver WORKSPACE_EDITOR_SPIKE_V1.md, WORKSPACE_G3_CLOSEOUT_V1.md y WORKSPACE_G3_DEPENDENCIES_V1.md. Validación acumulada diferida, lock pendiente, ADR 004/018 y G3 no aprobados. No iniciar persistencia real ni declarar cierre técnico.

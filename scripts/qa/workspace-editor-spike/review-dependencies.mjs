@@ -1,0 +1,11 @@
+import {readFile,mkdir,writeFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {reviewLock} from "./dependency-policy.mjs";
+const manifest=JSON.parse(await readFile(new URL("package.json",import.meta.url),"utf8"));
+const raw=await readFile(new URL("package-lock.json",import.meta.url),"utf8");
+const result=reviewLock(manifest,JSON.parse(raw));
+const report={...result,lockSha256:createHash("sha256").update(raw).digest("hex"),node:process.version,gate:"NOT_APPROVED",note:"Review licenses, install scripts, vulnerability advisories and actual installed graph separately."};
+await mkdir(new URL(".output/",import.meta.url),{recursive:true});
+await writeFile(new URL(".output/dependencies.json",import.meta.url),JSON.stringify(report,null,2)+"\n");
+console.log(JSON.stringify({errors:report.errors,review:report.review,packages:report.inventory.length,gate:report.gate},null,2));
+if(result.errors.length)process.exitCode=1;
