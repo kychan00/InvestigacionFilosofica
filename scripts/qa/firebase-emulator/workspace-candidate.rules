@@ -57,41 +57,44 @@ service cloud.firestore {
     function writableRoot(d,personal) {
       return readableRoot(d,personal) && d.status == 'active';
     }
-    // Bounded ancestor traversal: 8 page reads max, no recursion.
+    // Bounded nonrecursive ancestor traversal. Each document is bound once;
+    // a terminal page is carried forward without any extra getAfter call.
     function activePage(d) {
       return d.schemaVersion == 1 && d.status == 'active' && counter(d.revision);
     }
-    function activeChain1(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null);
+    function nextAncestor(uid,rc,rid,d) {
+      let parent = d.parentPageId;
+      return parent == null ? d :
+        (safeId(parent) ? getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(parent)).data : null);
     }
-    function activeChain2(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain1(uid,rootCollection,rootId,d.parentPageId));
+    function activeChain5(uid,rc,rid,pageId) {
+      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
+      let a2 = nextAncestor(uid,rc,rid,a1);
+      let a3 = nextAncestor(uid,rc,rid,a2);
+      let a4 = nextAncestor(uid,rc,rid,a3);
+      let a5 = nextAncestor(uid,rc,rid,a4);
+      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && a5.parentPageId == null;
     }
-    function activeChain3(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain2(uid,rootCollection,rootId,d.parentPageId));
+    function activeChain7(uid,rc,rid,pageId) {
+      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
+      let a2 = nextAncestor(uid,rc,rid,a1);
+      let a3 = nextAncestor(uid,rc,rid,a2);
+      let a4 = nextAncestor(uid,rc,rid,a3);
+      let a5 = nextAncestor(uid,rc,rid,a4);
+      let a6 = nextAncestor(uid,rc,rid,a5);
+      let a7 = nextAncestor(uid,rc,rid,a6);
+      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && activePage(a6) && activePage(a7) && a7.parentPageId == null;
     }
-    function activeChain4(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain3(uid,rootCollection,rootId,d.parentPageId));
-    }
-    function activeChain5(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain4(uid,rootCollection,rootId,d.parentPageId));
-    }
-    function activeChain6(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain5(uid,rootCollection,rootId,d.parentPageId));
-    }
-    function activeChain7(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain6(uid,rootCollection,rootId,d.parentPageId));
-    }
-    function activeChain8(uid,rootCollection,rootId,pageId) {
-      let d = getAfter(/databases/$(database)/documents/users/$(uid)/$(rootCollection)/$(rootId)/wsPages/$(pageId)).data;
-      return safeId(pageId) && activePage(d) && (d.parentPageId == null || activeChain7(uid,rootCollection,rootId,d.parentPageId));
+    function activeChain8(uid,rc,rid,pageId) {
+      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
+      let a2 = nextAncestor(uid,rc,rid,a1);
+      let a3 = nextAncestor(uid,rc,rid,a2);
+      let a4 = nextAncestor(uid,rc,rid,a3);
+      let a5 = nextAncestor(uid,rc,rid,a4);
+      let a6 = nextAncestor(uid,rc,rid,a5);
+      let a7 = nextAncestor(uid,rc,rid,a6);
+      let a8 = nextAncestor(uid,rc,rid,a7);
+      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && activePage(a6) && activePage(a7) && activePage(a8) && a8.parentPageId == null;
     }
     // Top-level payload validation only. No arbitrary recursive validation
     // of text runs or exact UTF-8 byte counts in Rules. Codec remains mandatory.
@@ -164,19 +167,16 @@ service cloud.firestore {
         && next.updatedAt == request.time && next.updatedAt >= old.createdAt;
     }
     function checkpointMatches(h,hid,b,bid,reason,targetRev) {
-      let keys = ['schemaVersion','targetType','targetId','pageId','baseRevision','targetRevision','reason','snapshot','createdAt','operationId'];
-      return h.keys().hasAll(keys)
-        && (reason == 'named' ? h.keys().hasOnly(keys.concat(['label'])) && h.keys().hasAll(['label'])
-          && h.label is string && h.label.size() <= 120 && h.label.matches('^[^[:space:]](.*[^[:space:]])?$')
-          : (reason == 'restoreCheckpoint'
-            ? h.keys().hasOnly(keys.concat(['sourceCheckpointId'])) && h.keys().hasAll(['sourceCheckpointId']) && safeId(h.sourceCheckpointId) && h.sourceCheckpointId != hid
-            : h.keys().hasOnly(keys)))
-        && safeId(hid) && safeId(bid) && knownBlock(b)
-        && h.schemaVersion == 1 && h.targetType == 'block' && h.targetId == bid
-        && h.pageId == b.pageId && h.baseRevision == b.revision
-        && counter(h.targetRevision) && h.targetRevision == targetRev && h.reason == reason
-        && h.operationId == hid && h.createdAt == request.time
-        && h.snapshot == canonicalSnapshot(b,bid);
+      let core = {'schemaVersion':1,'targetType':'block','targetId':bid,'pageId':b.pageId,
+        'baseRevision':b.revision,'targetRevision':targetRev,'reason':reason,
+        'snapshot':canonicalSnapshot(b,bid),'createdAt':request.time,'operationId':hid};
+      let diff = h.diff(core).affectedKeys();
+      return safeId(hid) && safeId(bid) && knownBlock(b) && counter(targetRev)
+        && (reason == 'named' ? diff.hasOnly(['label']) && h.label is string
+          && h.label.size() <= 120 && h.label.matches('^[^[:space:]](.*[^[:space:]])?$')
+          : (reason == 'restoreCheckpoint' ? diff.hasOnly(['sourceCheckpointId'])
+            && safeId(h.sourceCheckpointId) && h.sourceCheckpointId != hid
+            : diff.size() == 0));
     }
     function structuralBlock(uid,rc,rid,bid,old,next) {
       let p = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(old.pageId);
@@ -188,9 +188,8 @@ service cloud.firestore {
         && afterPage.structureRevision == beforePage.structureRevision + 1
         && afterPage.lastStructureBlockId == bid
         && afterPage.lastStructureOperationId == next.lastOperationId
-        && !exists(h)
-        && checkpointMatches(checkpoint,next.lastOperationId,old,bid,
-          old.status == 'active' ? 'archive' : 'restore',next.revision);
+        && !exists(h) && checkpoint.targetId == bid
+        && checkpoint.reason == (old.status == 'active' ? 'archive' : 'restore');
     }
     function structuralPage(uid,rc,rid,pid,old,next) {
       let b = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(next.lastStructureBlockId);
@@ -214,12 +213,12 @@ service cloud.firestore {
       let before = get(b).data;
       let after = getAfter(b).data;
       // The paired block update in turn requires a fresh checkpoint and page bump.
-      // Full snapshot/transition validation is required on the paired block
-      // update. This branch proves that update really occurs in this batch.
+      // Block branch proves the exact status delta and requires this new history.
+      // This branch validates the full pre-state snapshot, once per pair.
       return after.revision == before.revision + 1
         && after.lastOperationKind == 'structure' && after.lastOperationId == hid
         && before.lastOperationId != hid && before.status != after.status
-        && h.reason == (before.status == 'active' ? 'archive' : 'restore');
+        && checkpointMatches(h,hid,before,h.targetId,before.status == 'active' ? 'archive' : 'restore',after.revision);
     }
     function contentRestoreDelta(old,next) {
       let keys = ['pageId','rank','status','revision','schemaVersion','type','typeVersion','payload','lastOperationId','lastOperationKind','createdAt','updatedAt'];
@@ -254,7 +253,7 @@ service cloud.firestore {
       let h = getAfter(hpath).data;
       let source = get(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsRevisions/$(h.sourceCheckpointId)).data;
       return contentRestoreDelta(old,next)
-        && !exists(hpath) && checkpointMatches(h,next.lastOperationId,old,bid,'restoreCheckpoint',next.revision)
+        && !exists(hpath) && h.targetId == bid && h.reason == 'restoreCheckpoint'
         && historicalSource(source,h.sourceCheckpointId,old,bid,next)
         && activeChain5(uid,rc,rid,old.pageId);
     }
@@ -264,7 +263,8 @@ service cloud.firestore {
       let after = getAfter(path).data;
       return after.revision == before.revision + 1
         && after.lastOperationKind == 'restoreCheckpoint'
-        && after.lastOperationId == hid && before.lastOperationId != hid;
+        && after.lastOperationId == hid && before.lastOperationId != hid
+        && checkpointMatches(h,hid,before,h.targetId,'restoreCheckpoint',after.revision);
     }
     // One new free page per root revision. Parent must already exist in
     // the same scope. No activation or template creation through this path.

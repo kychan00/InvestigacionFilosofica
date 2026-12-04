@@ -154,4 +154,3 @@ test("personal restore allowed, other user and archived scope denied",async()=>{
  old=await seedRestore({root:{status:"archived"}});await assertFails(restoreContent({old}));
 });
 test.after(async()=>env.cleanup());
-
