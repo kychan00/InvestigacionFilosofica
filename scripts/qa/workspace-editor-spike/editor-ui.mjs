@@ -15,7 +15,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const recovery=E("section",{className:"if-ws-editor-recovery",attrs:{hidden:true,"aria-label":"Recuperar borrador enriquecido"}});
   const feedback=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
   const host=E("div",{className:"if-ws-rich-document"});
-  let mounted=null,expanded=false,confirmation=false,referenceAnchor=null;
+  let mounted=null,expanded=false,confirmation=false,referenceAnchor=null,structureBlocked=false;
   const own=c=>{life.addCleanup(()=>c.destroy());return c;};
   const button=(label,onPress,extra={})=>own(createButton({label,onPress,variant:"ghost",...extra},doc));
   function context(){
@@ -72,6 +72,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   life.listen(plainPaste,"change",()=>mounted?.setPlainPaste(plainPaste.checked));
   toolbar.append(...markButtons.map(x=>x.b.element),linkToggle.element,undo.element,redo.element,resume.element,E("label",{className:"if-ws-rich-paste-option",children:[plainPaste,"Pegar sin formato"]}));
   const insertion=E("div",{className:"if-ws-editor-tools",children:[select,insert.element,convertSlot,actionToggle.element]});
+  const structureHint=E("p",{className:"if-ws-kicker",text:"Guarde el contenido para habilitar las acciones de bloques.",attrs:{hidden:true,role:"status"}});
   let picker=null,referenceTrigger=null;
   if(references){
     referenceTrigger=button("Vincular referencia",()=>{referenceAnchor=context().id;picker.open();referenceTrigger.element.setAttribute("aria-expanded","true");});
@@ -94,18 +95,19 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,structureHint,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
-    const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
+    const blocked=mounted.blocked,structuralBlocked=blocked||structureBlocked,c=context(),s=mounted.editor.state.selection;
+    structureHint.hidden=!onStructure||!structureBlocked;
     insertion.hidden=contentOnly&&!onStructure;
     for(const {type,b} of markButtons){b.update({disabled:blocked||s.empty});b.element.setAttribute("aria-pressed",String(mounted.editor.isActive(type)));}
     for(const b of [link,unlink,linkToggle])b.update({disabled:blocked||s.empty});
-    resume.update({disabled:blocked});select.disabled=blocked;insert.update({disabled:blocked});convertSlot.hidden=!c.canConvertSlash||blocked;
+    resume.update({disabled:blocked});select.disabled=structuralBlocked;insert.update({disabled:structuralBlocked});convert.update({disabled:structuralBlocked});convertSlot.hidden=!c.canConvertSlash||blocked;
     undo.update({disabled:blocked||!model.localHistory.canUndo});redo.update({disabled:blocked||!model.localHistory.canRedo});
-    actionToggle.update({disabled:blocked||!c.id});actionToggle.element.setAttribute("aria-expanded",String(expanded&&!!c.id&&!blocked));
+    actionToggle.update({disabled:structuralBlocked||!c.id});actionToggle.element.setAttribute("aria-expanded",String(expanded&&!!c.id&&!blocked));
     actions.hidden=!expanded||!c.id||blocked;
-    for(const {allowed,b} of blockActions)b.update({disabled:blocked||!allowed(c)});
+    for(const {allowed,b} of blockActions)b.update({disabled:structuralBlocked||!allowed(c)});
     const block=model.get(c.id),point=mounted.listPoint();
     listTools.hidden=blocked||c.type!=="list";headingTools.hidden=blocked||c.type!=="heading";
     if(c.type==="list")listKind.value=block.payload.kind;
@@ -124,7 +126,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       archived.replaceChildren(...items.map(b=>E("option",{text:b.type+" · "+b.id,attrs:{value:b.id}})));
       if(items.some(b=>b.id===previous))archived.value=previous;
     }
-    archiveSlot.hidden=(contentOnly&&!onStructure)||!items.length;restore.update({disabled:blocked||!items.length});
+    archiveSlot.hidden=(contentOnly&&!onStructure)||!items.length;restore.update({disabled:structuralBlocked||!items.length});
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
@@ -136,5 +138,5 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&!mounted.blocked){event.preventDefault();select.focus();}
     });
     refresh();return true;
-  },focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

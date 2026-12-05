@@ -144,11 +144,20 @@ try{
  await status.getByText("Cambios pendientes.",{exact:true}).waitFor();
  let structuralRequests=0;
  await page.route(base+"/api/structure",async route=>{structuralRequests++;await route.continue();});
- await btn("Insertar bloque").click();await page.getByText("Guarde el contenido antes de modificar los bloques.",{exact:true}).waitFor();
+ await page.getByText("Guarde el contenido para habilitar las acciones de bloques.",{exact:true}).waitFor();
+ assert.equal(await btn("Insertar bloque").isDisabled(),true);
+ assert.equal(await btn("Acciones del bloque").isDisabled(),true);
+ // Real keyboard action must also be guarded, independently of the toolbar.
+ await caret(draftText,splitOffset);await page.keyboard.press("Enter");
+ await page.getByText("Guarde el contenido antes de modificar los bloques.",{exact:true}).waitFor();
  assert.equal(structuralRequests,0);
- assert.equal((await session.readPage("b")).blocks.length,1);
+ assert.equal(await editor.locator("p").count(),1);
+ assert.equal(await editor.locator("p").textContent(),draftText);
+ const unsaved=await session.readPage("b");
+ assert.equal(unsaved.blocks.length,1);assert.equal(unsaved.blocks[0].payload.content.map(s=>s.text).join(""),baseText);
  await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
  assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),draftText);
+ assert.equal(await btn("Insertar bloque").isEnabled(),true);
  await caret(draftText,splitOffset);
  await page.unroute(base+"/api/structure");
  const splitRequest=page.waitForRequest(req=>req.url()===base+"/api/structure"&&req.method()==="POST");
@@ -187,4 +196,10 @@ try{
  assert.equal(await editor.count(),1);assert.equal((await session.readPage("b")).blocks.length,5);
  await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await nav.selectOption("b");await editor.getByText("Nuevo o",{exact:true}).first().waitFor();
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave and confirmed structural editing"}));
+}catch(error){
+ const failed=context?.pages()[0];
+ if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
+  if(process.env.RUNNER_TEMP)try{await failed.screenshot({path:path.join(process.env.RUNNER_TEMP,"workspace-validation","persistent-failure.png"),fullPage:true});}catch{/* preserve original failure */}
+ }
+ throw error;
 }finally{await context?.close();await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}session.close();await trusted.close();await env.cleanup();}

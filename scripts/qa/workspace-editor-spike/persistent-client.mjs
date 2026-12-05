@@ -48,9 +48,10 @@ function reconcileScheduling(){
  const ready=active.ui.isReady();
  active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!review&&!structuralRecovery&&ready&&!active.stagingFailed);
 }
+function refreshStructureGuard(){if(active)active.ui.setStructureBlocked(dirty(active)||active.controller.status().saving);}
 function onSaveState(state,status){
  if(active!==state)return;
- updateBases(state);updateReviewButton();
+ updateBases(state);updateReviewButton();refreshStructureGuard();
  save.update({disabled:busy||!!structuralRecovery||status.saving});
  if(status.saving){saveStatus.textContent="Guardando…";return;}
  if(status.blocks.some(b=>["conflict","offline","error"].includes(b.state))){
@@ -64,7 +65,7 @@ function onEditorChange(state){
  if(active!==state||busy||structuralRecovery)return;
  // Pause before staging. During IME or rejected projection, the last
  // accepted content remains pending; do not start a new network request.
- if(!state.ui.isReady()){state.controller.setAutoSaveEnabled(false);return;}
+ if(!state.ui.isReady()){state.controller.setAutoSaveEnabled(false);refreshStructureGuard();return;}
  try{
   diff(state); // reject structural drift before staging any content
   for(const b of state.model.snapshot()){
@@ -80,7 +81,7 @@ function showDraft(message){feedback.textContent=message;copy.value=JSON.stringi
 function setBusy(value){
  busy=value;const locked=value||!!structuralRecovery;
  save.update({disabled:locked||!!active?.controller.status().saving});selector.disabled=locked;compare.update({disabled:locked});keep.update({disabled:locked});remoteButton.update({disabled:locked});automatic.disabled=locked;if(active)active.ui.element.inert=locked;
- reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});reconcileScheduling();
+ reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});refreshStructureGuard();reconcileScheduling();
 }
 const save=createButton({label:"Guardar contenido",variant:"primary",onPress:()=>void saveContent()});
 root.insertBefore(save.element,host);
@@ -99,8 +100,9 @@ function structuralIntent(intent){
  }
 }
 async function structure(state,intent){
- if(active!==state||busy||structuralRecovery||!state.ui.isReady())return;
- if(dirty(state)||state.controller.status().saving){showDraft("Guarde el contenido antes de modificar los bloques.");return;}
+ if(active!==state||busy||structuralRecovery)return;
+ if(dirty(state)||state.controller.status().saving){refreshStructureGuard();showDraft("Guarde el contenido antes de modificar los bloques.");return;}
+ if(!state.ui.isReady())return;
  const records=[...state.baseline.values()].map(canonical);
  let op,changes;
  try{
