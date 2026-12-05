@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createTrustedEmulator} from "./workspace-trusted-emulator.mjs";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
@@ -6,6 +7,7 @@ import {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,serverTimestamp
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
 const env=await initializeTestEnvironment({projectId:"demo-workspace-candidate",firestore:{rules}});
+const trusted=createTrustedEmulator("demo-workspace-candidate");
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
 const outsider=env.authenticatedContext("bob",{email_verified:true}).firestore();
 const unverified=env.authenticatedContext("alice",{email_verified:false}).firestore();
@@ -89,12 +91,14 @@ test("deleting or purging root denies workspace and legacy changes",async()=>{
 test("ancestor archived, missing or cyclic denies save",async()=>{
  for(const pages of [{a:page("parent"),parent:page(null,"trashed")},{a:page("missing")},{a:page("a")}]){await seed({pages});await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));}
 });
-test("eight levels allowed, ninth denied",async()=>{
+test("eight levels allowed by trusted SDK transaction, ninth denied; direct nested save denied",async()=>{
  for(const count of [8,9]){
   const pages=Object.fromEntries(Array.from({length:count},(_,i)=>["p"+i,page(i===0?null:"p"+(i-1))]));
   await seed({pages,blocks:{b:block("p"+(count-1))}});
-  const result=updateDoc(at(owner,"wsBlocks","b"),save());
-  if(count===8)await assertSucceeds(result);else await assertFails(result);
+  await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));
+  const result=trusted.execute("save",{scopeKind:"project",projectId:"p"},{operationId:"save-1",blockId:"b",pageId:"p"+(count-1),expectedRevision:1,payload:{content:[{text:"Nuevo"}]}});
+  if(count===8){const receipt=await result;assert.equal(receipt.blockRevision,2);assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().payload.content[0].text,"Nuevo");}
+  else {await assert.rejects(result);assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().revision,1);}
  }
 });
 test("same atomic request cannot archive project and save block",async()=>{
@@ -156,4 +160,4 @@ test("malformed account fence fails closed and cannot be bypassed by batch",asyn
  const batch=writeBatch(owner);batch.update(at(owner,"wsBlocks","b"),save());batch.set(doc(owner,"users","alice","library","x"),{title:"New"});
  await assertFails(batch.commit());assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().revision,1);
 });
-test.after(async()=>env.cleanup());
+test.after(async()=>{await trusted.close();await env.cleanup();});

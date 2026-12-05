@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createTrustedEmulator} from "./workspace-trusted-emulator.mjs";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
@@ -6,6 +7,7 @@ import {doc,getDoc,setDoc,updateDoc,serverTimestamp,Timestamp,writeBatch} from "
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
 const env=await initializeTestEnvironment({projectId:"demo-workspace-create-candidate",firestore:{rules}});
+const trusted=createTrustedEmulator("demo-workspace-create-candidate");
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore(),other=env.authenticatedContext("bob",{email_verified:true}).firestore();
 const project=["users","alice","projects","p"],personal=["users","alice","workspace","personal"],ts=Timestamp.fromMillis(1000);
 const at=(path,db=owner,...parts)=>doc(db,...path,...parts);
@@ -48,12 +50,15 @@ test("one root marker cannot create two pages in same batch",async()=>{
  await seed();const b=writeBatch(owner);b.update(at(project),{treeRevision:2,lastTreeOperationId:"create-1",lastTreePageId:"one",updatedAt:serverTimestamp()});
  b.set(at(project,owner,"wsPages","one"),freshPage());b.set(at(project,owner,"wsPages","two"),freshPage());await assertFails(b.commit());
 });
-test("subpage creation requires visible parent and max depth eight",async()=>{
+test("trusted subpage creation requires visible parent and max depth eight; client denied",async()=>{
+ const make=parentPageId=>trusted.execute("freePage",{scopeKind:"project",projectId:"p"},{operationId:"create-1",expectedTreeRevision:1,intent:{kind:"create",id:"new",title:"Nueva página",parentPageId,beforeId:null,templateId:"free",icon:"page",blockIds:[]}});
  for(const depth of [7,8]){
   const pages=Object.fromEntries(Array.from({length:depth},(_,i)=>["p"+i,page(i?"p"+(i-1):null)]));await seed({pages});
-  const result=createPage({parent:"p"+(depth-1)});if(depth===7)await assertSucceeds(result);else await assertFails(result);
+  const parent="p"+(depth-1);await assertFails(createPage({parent}));
+  if(depth===7){const receipt=await make(parent);assert.equal(receipt.treeRevision,2);assert.equal((await getDoc(at(project,owner,"wsPages","new"))).data().parentPageId,parent);}
+  else {await assert.rejects(make(parent));assert.equal((await getDoc(at(project,owner,"wsPages","new"))).exists(),false);}
  }
- await seed({pages:{a:page(null,"trashed")}});await assertFails(createPage({parent:"a"}));await assertFails(createPage({parent:"missing"}));await assertFails(createPage({parent:"new"}));
+ await seed({pages:{a:page(null,"trashed")}});for(const parent of ["a","missing","new"]){await assertFails(createPage({parent}));await assert.rejects(make(parent));}
 });
 test("non-free template and invalid page metadata denied",async()=>{
  await seed();for(const pagePatch of [{templateId:"protocol",kind:"template",outline:["Objeto"]},{revision:2},{structureRevision:2},{rank:0},{title:" "},{icon:"other"},{createdAt:ts},{status:"trashed"},{favorite:true},{uid:"alice"}])await assertFails(createPage({pagePatch}));
@@ -98,4 +103,4 @@ test("complete academic template remains denied to client; no partial records",a
   for(let i=0;i<sections.length;i++)assert.equal((await getDoc(at(project,owner,"wsBlocks","h"+i))).exists(),false);
  }
 });
-test.after(async()=>env.cleanup());
+test.after(async()=>{await trusted.close();await env.cleanup();});

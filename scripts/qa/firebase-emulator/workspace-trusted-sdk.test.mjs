@@ -1,0 +1,23 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {initializeTestEnvironment,assertFails} from "@firebase/rules-unit-testing";
+import {doc,setDoc,getDoc,Timestamp} from "firebase/firestore";
+import {createTrustedEmulator} from "./workspace-trusted-emulator.mjs";
+const projectId="demo-workspace-trusted-sdk",rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
+const trusted=createTrustedEmulator(projectId);
+const env=await initializeTestEnvironment({projectId,firestore:{rules}});
+const owner=env.authenticatedContext("alice",{email_verified:true}).firestore(),scope={scopeKind:"project",projectId:"p"},path=["users","alice","projects","p"],t=Timestamp.fromMillis(1000);
+const ref=(...p)=>doc(owner,...path,...p);
+const read=async(...p)=>(await getDoc(ref(...p))).data();
+const page=(parentPageId=null)=>({schemaVersion:1,title:"P",parentPageId,rank:1024,status:"active",revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[],structureRevision:1,createdAt:t,updatedAt:t});
+const b=(text,rank)=>({schemaVersion:1,pageId:"a",rank,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text}]},lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t});
+async function seed(){await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();for(const [p,data] of [[path,{workspaceVersion:1,status:"active",treeRevision:1,title:"Legacy"}],[[...path,"wsPages","a"],page()],[[...path,"wsBlocks","x"],b("Alpha",1024)],[[...path,"wsBlocks","y"],b("Beta",2048)]])await setDoc(doc(db,...p),data);});}
+const save=(operationId,text)=>({operationId,pageId:"a",blockId:"x",expectedRevision:1,payload:{content:[{text}]}});
+const join={operationId:"join",pageId:"a",expectedStructureRevision:1,expectedRevisions:[{id:"x",revision:1},{id:"y",revision:1}],intent:{kind:"join",id:"x",followingId:"y"}};
+test("trusted SDK refuses non-demo targets and fixture credentials",async()=>{assert.throws(()=>createTrustedEmulator("production-project"));await seed();await assert.rejects(trusted.execute("save",scope,save("s","X"),"other"));assert.equal((await read("wsBlocks","x")).revision,1);});
+test("real transaction creates complete protocol and receipt, client cannot forge receipt",async()=>{await seed();const op={operationId:"template",expectedTreeRevision:1,intent:{kind:"create",id:"protocol",title:"Protocolo",parentPageId:"a",beforeId:null,templateId:"protocol",icon:"page",blockIds:Array.from({length:7},(_,i)=>"h"+i)}};const a=await trusted.execute("template",scope,op);assert.equal(a.writeCount,9);const p=await read("wsPages","protocol");assert.equal(p.outline.length,7);for(let i=0;i<7;i++)assert.equal((await read("wsBlocks","h"+i)).payload.content[0].text,p.outline[i]);await assertFails(getDoc(ref("wsOperations","template")));await assertFails(setDoc(ref("wsOperations","fake"),{schemaVersion:1}));assert.equal((await trusted.reconcile("template",scope,op)).status,"committed");});
+test("real concurrent save CAS commits one value and one receipt",async()=>{await seed();const commands=[save("s1","Uno"),save("s2","Dos")];const results=await Promise.allSettled(commands.map(op=>trusted.execute("save",scope,op)));assert.equal(results.filter(x=>x.status==="fulfilled").length,1);assert.equal((await read("wsBlocks","x")).revision,2);const receipts=await Promise.all(commands.map(op=>trusted.reconcile("save",scope,op)));assert.equal(receipts.filter(x=>x.status==="committed").length,1);});
+test("real join, restore and reconstruction of executor use durable receipt",async()=>{await seed();const result=await trusted.execute("complex",scope,join);assert.equal(result.structureRevision,2);assert.equal((await read("wsBlocks","y")).status,"trashed");const next=createTrustedEmulator(projectId);try{assert.equal((await next.reconcile("complex",scope,join)).status,"committed");assert.equal((await next.execute("complex",scope,join)).replayed,true);}finally{await next.close();}});
+test("global fence prevents trusted writes and reconciliation",async()=>{await seed();await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"workspaceAccountLifecycle","alice"),{state:"purging"}));await assert.rejects(trusted.execute("save",scope,save("s","X")));await assert.rejects(trusted.reconcile("save",scope,save("s","X")));assert.equal((await read("wsBlocks","x")).revision,1);});
+test.after(async()=>{await trusted.close();await env.cleanup();});

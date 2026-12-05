@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createTrustedEmulator} from "./workspace-trusted-emulator.mjs";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
@@ -6,6 +7,7 @@ import {doc,getDoc,setDoc,updateDoc,deleteDoc,serverTimestamp,Timestamp,writeBat
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
 const env=await initializeTestEnvironment({projectId:"demo-workspace-structure-candidate",firestore:{rules}});
+const trusted=createTrustedEmulator("demo-workspace-structure-candidate");
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore(),other=env.authenticatedContext("bob",{email_verified:true}).firestore();
 const project=["users","alice","projects","p"],personal=["users","alice","workspace","personal"],ts=Timestamp.fromMillis(1000);
 const page=(parentPageId=null,status="active")=>({schemaVersion:1,title:"P",parentPageId,rank:1024,status,revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[],structureRevision:1,createdAt:ts,updatedAt:ts});
@@ -39,11 +41,13 @@ test("named checkpoint cannot forge snapshot, target, revision, timestamp or ope
  for(const patch of [{snapshot:{...data.snapshot,payload:{content:[]}}},{targetId:"missing"},{baseRevision:2},{targetRevision:2},{createdAt:ts},{operationId:"other"},{label:" "},{extra:true}])await assertFails(setDoc(h,{...data,...patch}));
  await assertFails(setDoc(at(project,other,"wsRevisions","named-1"),data));
 });
-test("named checkpoint follows seven-level chain, denies archived ancestor and eighth level",async()=>{
+test("named checkpoint supports all eight levels by trusted SDK, client nested denied",async()=>{
+ const named=pageId=>trusted.execute("named",{scopeKind:"project",projectId:"p"},{operationId:"named-1",pageId,blockId:"b",expectedRevision:1,label:"Primera versión"});
  const pages=Object.fromEntries(Array.from({length:7},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),b=block({pageId:"p6"});
- await seed({pages,blocks:{b}});await assertSucceeds(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));
- await seed({pages:{...pages,p0:page(null,"trashed")},blocks:{b}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));
- const deep=block({pageId:"p7"});await seed({pages:{...pages,p7:page("p6")},blocks:{b:deep}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(deep,"named-1","named")));
+ await seed({pages,blocks:{b}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));const a=await named("p6");assert.equal((await getDoc(at(project,owner,"wsRevisions",a.checkpointId))).data().snapshot.pageId,"p6");
+ await seed({pages:{...pages,p0:page(null,"trashed")},blocks:{b}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(b,"named-1","named")));await assert.rejects(named("p6"));
+ const deep=block({pageId:"p7"});await seed({pages:{...pages,p7:page("p6")},blocks:{b:deep}});await assertFails(setDoc(at(project,owner,"wsRevisions","named-1"),history(deep,"named-1","named")));assert.equal((await named("p7")).blockRevision,1);
+ await seed({pages:{...pages,p7:page("p6"),p8:page("p7")},blocks:{b:block({pageId:"p8"})}});await assert.rejects(named("p8"));
 });
 test("archive and restore preserve identity rank payload and prior versions atomically",async()=>{
  await seed();await assertSucceeds(transition());const b=(await getDoc(at(project,owner,"wsBlocks","b"))).data();
@@ -99,17 +103,20 @@ function restoreContent({path=project,db=owner,old=block({revision:2,payload:{co
  if(!skip.includes("history"))batch.set(at(path,db,"wsRevisions",op),{...history(old,op,"restoreCheckpoint"),sourceCheckpointId:source,...historyPatch});
  return batch.commit();
 }
+const scopeOf=path=>path===personal?{scopeKind:"personal"}:{scopeKind:"project",projectId:"p"};
+const restoreOp=({old=block({revision:2}),op="recover-1",source="named-1"}={})=>({operationId:op,pageId:old.pageId,blockId:"b",expectedRevision:old.revision,checkpointId:source});
+const restoreTrusted=({path=project,token="verified-alice-fixture",...args}={})=>trusted.execute("restoreCheckpoint",scopeOf(path),restoreOp(args),token);
 async function seedRestore({path=project,pages={a:page()},original=block(),current=block({revision:2,payload:{content:[{text:"Actual"}]}}),sourcePatch={},sourceId="named-1",root={}}={}){
  await seed({path,pages,blocks:{b:current},root});
  await env.withSecurityRulesDisabled(ctx=>setDoc(at(path,ctx.firestore(),"wsRevisions",sourceId),{...history(original,sourceId,"named"),createdAt:ts,...sourcePatch}));
  return current;
 }
 test("restore historical payload creates pre-restore checkpoint and keeps page structure unchanged",async()=>{
- const old=await seedRestore();await assertSucceeds(restoreContent({old}));const b=(await getDoc(at(project,owner,"wsBlocks","b"))).data();
+ const old=await seedRestore();await assertFails(restoreContent({old}));const receipt=await restoreTrusted({old});const b=(await getDoc(at(project,owner,"wsBlocks","b"))).data();
  assert.equal(b.revision,3);assert.deepEqual(b.payload,block().payload);assert.equal(b.rank,old.rank);assert.equal(b.type,old.type);
- const h=(await getDoc(at(project,owner,"wsRevisions","recover-1"))).data();assert.deepEqual(h.snapshot,snapshot(old));assert.equal(h.sourceCheckpointId,"named-1");
+ const h=(await getDoc(at(project,owner,"wsRevisions",receipt.checkpointId))).data();assert.deepEqual(h.snapshot,snapshot(old));assert.equal(h.sourceCheckpointId,"named-1");
  assert.equal((await getDoc(at(project,owner,"wsPages","a"))).data().structureRevision,1);
- await assertSucceeds(restoreContent({old:b,op:"recover-2",source:"recover-1",payload:old.payload}));
+ await restoreTrusted({old:b,op:"recover-2",source:receipt.checkpointId});
  assert.deepEqual((await getDoc(at(project,owner,"wsBlocks","b"))).data().payload,old.payload);
 });
 test("restore cannot omit checkpoint or block",async()=>{
@@ -121,36 +128,41 @@ test("restore must use exact historical payload and correct revision",async()=>{
  for(const patch of [{rank:1},{type:"heading"},{pageId:"other"},{status:"trashed"},{createdAt:serverTimestamp()}])await assertFails(restoreContent({old,blockPatch:patch}));
 });
 test("restore rejects missing, wrong-block, wrong-page and future source",async()=>{
- const old=await seedRestore();await assertFails(restoreContent({old,source:"missing"}));await assertFails(restoreContent({old,source:"recover-1"}));
+ const old=await seedRestore();await assertFails(restoreContent({old,source:"missing"}));await assertFails(restoreContent({old,source:"recover-1"}));await assert.rejects(restoreTrusted({old,source:"missing"}));
  for(const patch of [{targetId:"other"},{pageId:"other"},{targetRevision:5},{snapshot:{...snapshot(block()),id:"other"}},{snapshot:{...snapshot(block()),pageId:"other"}},{snapshot:{...snapshot(block()),type:"heading"}}]){
-  await seedRestore({sourcePatch:patch});await assertFails(restoreContent({old}));
+  await seedRestore({sourcePatch:patch});await assertFails(restoreContent({old}));await assert.rejects(restoreTrusted({old}));
  }
 });
 test("restore rejects forged prior snapshot and reused checkpoint identity",async()=>{
  const old=await seedRestore();await assertFails(restoreContent({old,historyPatch:{snapshot:snapshot(block())}}));await assertFails(restoreContent({old,op:"named-1",source:"named-1"}));
- await assertSucceeds(restoreContent({old}));await assertFails(restoreContent({old}));
+ const receipt=await restoreTrusted({old});await assertFails(restoreContent({old}));
+ assert.equal((await restoreTrusted({old})).replayed,true);
+ await assert.rejects(restoreTrusted({old,op:"new-op"}));
+ await assert.rejects(restoreTrusted({old,op:"named-1",source:"named-1"}));
+ assert.equal((await getDoc(at(project,owner,"wsRevisions",receipt.checkpointId))).data().snapshot.revision,2);
 });
 test("explicit history restore permits historical semantic role and quote attribution",async()=>{
  for(const [type,prior,next] of [["paragraph",{content:[{text:"Original"}],semanticRole:"hypothesis"},{content:[{text:"Actual"}],semanticRole:"reflection"}],["quoteText",{content:[{text:"Original"}],attribution:"Autor A"},{content:[{text:"Actual"}],attribution:"Autor B"}]]){
   const original=block({type,payload:prior}),old=await seedRestore({original,current:block({type,revision:2,payload:next})});
-  await assertSucceeds(restoreContent({old,payload:prior}));
+  await assertFails(restoreContent({old,payload:prior}));await restoreTrusted({old});assert.deepEqual((await getDoc(at(project,owner,"wsBlocks","b"))).data().payload,prior);
  }
 });
 test("archived page, archived block and incompatible atom cannot restore content",async()=>{
- let old=await seedRestore({pages:{a:page(null,"trashed")}});await assertFails(restoreContent({old}));
- old=await seedRestore({current:block({revision:2,status:"trashed"})});await assertFails(restoreContent({old}));
+ let old=await seedRestore({pages:{a:page(null,"trashed")}});await assertFails(restoreContent({old}));await assert.rejects(restoreTrusted({old}));
+ old=await seedRestore({current:block({revision:2,status:"trashed"})});await assertFails(restoreContent({old}));await assert.rejects(restoreTrusted({old}));
  const p={literal:"Cita",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"w"},edition:{title:"Edición"},locator:{kind:"page",value:"7"}};
- old=await seedRestore({original:block({type:"citationRef",payload:p}),current:block({type:"citationRef",revision:2,payload:p})});await assertFails(restoreContent({old,payload:p}));
+ old=await seedRestore({original:block({type:"citationRef",payload:p}),current:block({type:"citationRef",revision:2,payload:p})});await assertFails(restoreContent({old,payload:p}));await assert.rejects(restoreTrusted({old}));
 });
-test("five-level restore fits theoretical individual cap, sixth denied",async()=>{
- for(const count of [5,6]){
+test("trusted historical restore supports five, six and eight levels; ninth denied",async()=>{
+ for(const count of [5,6,8,9]){
   const pages=Object.fromEntries(Array.from({length:count},(_,i)=>["p"+i,page(i?"p"+(i-1):null)])),pageId="p"+(count-1);
   const old=await seedRestore({pages,original:block({pageId}),current:block({pageId,revision:2,payload:{content:[{text:"Actual"}]}})});
-  if(count===5)await assertSucceeds(restoreContent({old}));else await assertFails(restoreContent({old}));
+  await assertFails(restoreContent({old}));
+  if(count<=8){const receipt=await restoreTrusted({old});assert.equal(receipt.blockRevision,3);}else await assert.rejects(restoreTrusted({old}));
  }
 });
 test("personal restore allowed, other user and archived scope denied",async()=>{
- let old=await seedRestore({path:personal});await assertFails(restoreContent({path:personal,db:other,old}));await assertSucceeds(restoreContent({path:personal,old}));
- old=await seedRestore({root:{status:"archived"}});await assertFails(restoreContent({old}));
+ let old=await seedRestore({path:personal});await assertFails(restoreContent({path:personal,db:other,old}));await assertFails(restoreContent({path:personal,old}));await assert.rejects(restoreTrusted({path:personal,old,token:"other"}));await restoreTrusted({path:personal,old});assert.equal((await getDoc(at(personal,owner,"wsBlocks","b"))).data().revision,3);
+ old=await seedRestore({root:{status:"archived"}});await assertFails(restoreContent({old}));await assert.rejects(restoreTrusted({old}));
 });
-test.after(async()=>env.cleanup());
+test.after(async()=>{await trusted.close();await env.cleanup();});
