@@ -32,7 +32,7 @@ try{
  page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}return route.continue();});
  await page.goto(base+"/persistent");const editor=page.locator(".if-ws-rich-document .tiptap");
- await editor.getByText("Texto inicial",{exact:true}).waitFor();await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" y reflexión");
+ await editor.getByText("Texto inicial",{exact:true}).waitFor();const auto=page.getByLabel("Guardado automático",{exact:true});await auto.uncheck();await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" y reflexión");
  const nav=page.getByLabel("Página de investigación",{exact:true});
  const draftIdentity=await editor.elementHandle();
  await nav.selectOption("b");await page.getByText("Guarde o recupere el borrador antes de cambiar de página.",{exact:true}).waitFor();
@@ -45,7 +45,7 @@ try{
  await nav.selectOption("a");await editor.getByText("Texto inicial y reflexión",{exact:true}).waitFor();assert.equal(await editor.count(),1);
  assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Texto inicial y reflexión");
  assert.equal((await session.readPage("a")).blocks[0].revision,2);
- await page.reload();await editor.getByText("Texto inicial y reflexión",{exact:true}).waitFor();
+ await page.reload();await editor.getByText("Texto inicial y reflexión",{exact:true}).waitFor();await auto.uncheck();
  const identity=await editor.elementHandle();
  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [390,768,1440]){
   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);await page.setViewportSize({width,height:900});
@@ -84,5 +84,35 @@ try{
  assert.equal(await editor.evaluate((node,previous)=>node===previous,identity),true);
  assert.equal((await session.readPage("a")).blocks[0].revision,6);
  await nav.selectOption("b");await editor.getByText("Hipótesis inicial revisada",{exact:true}).waitFor();
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, responsive continuity, explicit conflict resolution and stale comparison"}));
+ // Autosave keeps the same editor while a write is pending. Hold the
+ // request at the browser boundary and type again before releasing it.
+ const automaticIdentity=await editor.elementHandle(),status=page.getByLabel("Estado de guardado",{exact:true});
+ let release,arrivedResolve;const arrived=new Promise(r=>arrivedResolve=r),gate=new Promise(r=>release=r),ops=[];
+ await page.route(base+"/api/save",async route=>{
+  const op=route.request().postDataJSON();ops.push(op);
+  if(ops.length===1){arrivedResolve();await gate;}
+  await route.continue();
+ });
+ await auto.check();
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" A");
+ await Promise.race([arrived,new Promise((_,reject)=>setTimeout(()=>reject(Error("Autosave request missing")),15000))]);
+ try{
+  assert.equal(await status.textContent(),"Guardando…");
+  await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" B");
+  assert.equal(await editor.evaluate((node,previous)=>node===previous,automaticIdentity),true);
+ }finally{release();}
+ await status.getByText("Todos los cambios guardados.",{exact:true}).waitFor();
+ assert.equal(ops.length,2);assert.equal(ops[1].expectedRevision,ops[0].expectedRevision+1);assert.notEqual(ops[0].operationId,ops[1].operationId);
+ assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),"Hipótesis inicial revisada A B");
+ await page.unroute(base+"/api/save");
+ // A conflict detected by autosave must not retry or overwrite.
+ await session.saveBlock({operationId:"external-auto",blockId:"y",expectedRevision:4,payload:{content:[{text:"Cambio de otra sesión"}]}});
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" pendiente");
+ await page.getByText("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.",{exact:true}).waitFor();
+ await page.waitForTimeout(1500);
+ assert.equal((await session.readPage("b")).blocks[0].revision,5);
+ assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/pendiente/);
+ await btn("Comparar versiones").click();await panel.waitFor();await btn("Usar versión guardada").click();
+ await editor.getByText("Cambio de otra sesión",{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, conflict review and nonblocking autosave"}));
 }finally{await context?.close();await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}session.close();await trusted.close();await env.cleanup();}

@@ -7,7 +7,7 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onEditorStatus=()=>{}},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -94,7 +94,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado explícito en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
@@ -128,7 +128,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
-    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,contentOnly,onStatus:state=>report(state.message)});
+    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,contentOnly,onStatus:state=>{report(state.message);onEditorStatus(state);}});
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});
@@ -136,5 +136,5 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&!mounted.blocked){event.preventDefault();select.focus();}
     });
     refresh();return true;
-  },resync(){return mounted?.resync()===true;},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  },resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

@@ -22,7 +22,7 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     if(entries.has(base.id))fail("INVALID","Bloque confirmado duplicado.");
     entries.set(base.id,{base,draft:null,sent:null,first:null,last:null,state:"clean",failure:null});
   }
-  let timer=null,inFlight=null,closed=false,generation=0;
+  let timer=null,inFlight=null,closed=false,generation=0,autoEnabled=true;
   const issued=new Set();
   const current=()=>{if(closed)fail("SESSION_ENDED","Sesión de guardado finalizada.");};
   const find=id=>{current();const entry=entries.get(id);if(!entry)fail("NOT_FOUND","Bloque fuera de la página activa.");return entry;};
@@ -36,14 +36,21 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
   function notify(){if(!closed){try{onChange(status());}catch{/* UI failure is not a repository failure. */}}}
   function deadline(e){return Math.min(e.last+debounceMs,e.first+maxWaitMs);}
   function schedule(){
-    clearTimer();if(closed||inFlight)return;
+    clearTimer();if(closed||inFlight||!autoEnabled)return;
     const dirty=[...entries.values()].filter(e=>e.state==="dirty"&&e.draft!==null&&!e.sent);
     if(!dirty.length)return;
     const at=Math.min(...dirty.map(deadline));
-    timer=scheduler.set(()=>{timer=null;if(closed||inFlight)return;
+    timer=scheduler.set(()=>{timer=null;if(closed||inFlight||!autoEnabled)return;
       const now=scheduler.now(),next=[...entries.values()].filter(e=>e.state==="dirty"&&e.draft!==null&&!e.sent&&deadline(e)<=now).sort((a,b)=>deadline(a)-deadline(b))[0];
       if(next)void send(next);else schedule();
     },Math.max(0,at-scheduler.now()));
+  }
+  // Pause scheduling, not the immutable operation already in flight.
+  // Deadlines and pending drafts survive the pause; explicit flush remains available.
+  function setAutoSaveEnabled(value){
+    current();if(typeof value!=="boolean")fail("INVALID","Estado de guardado automático inválido.");
+    if(autoEnabled===value)return false;
+    autoEnabled=value;schedule();return true;
   }
   function stage(id,payload){
     const e=find(id);
@@ -163,5 +170,5 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     generation++;closed=true;clearTimer();inFlight=null;entries.clear();issued.clear();
     session.close();return true;
   }
-  return Object.freeze({stage,flush,flushAll,retry,comparison,resolveConflict,stageReviewed,discardReviewed,applyReviewed,pendingSnapshot,status,close});
+  return Object.freeze({stage,setAutoSaveEnabled,flush,flushAll,retry,comparison,resolveConflict,stageReviewed,discardReviewed,applyReviewed,pendingSnapshot,status,close});
 }

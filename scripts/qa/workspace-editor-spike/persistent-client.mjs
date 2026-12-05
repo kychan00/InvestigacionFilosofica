@@ -17,13 +17,18 @@ const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textConten
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
 let active=null,busy=false,review=null;
+const automatic=document.createElement("input");automatic.type="checkbox";automatic.checked=true;automatic.id="persistent-autosave";automatic.setAttribute("aria-label","Guardado automático");
+const autoLabel=document.createElement("label");autoLabel.htmlFor=automatic.id;autoLabel.append(automatic," Guardado automático");root.insertBefore(autoLabel,feedback);
+const saveStatus=document.createElement("p");saveStatus.className="if-ws-kicker";saveStatus.setAttribute("role","status");saveStatus.setAttribute("aria-label","Estado de guardado");root.insertBefore(saveStatus,host);
 function build(initial){
  if(!initial.writable||!["a","b"].includes(initial.page.id))throw Error("Fixture not editable");
  const pageId=initial.page.id,model=createBlockDocument({pageId,scope,initial:initial.blocks.map(canonical)});
- const controller=createBlockSaveController({session:{saveBlock:op=>api("/api/save",op),close(){}},scope,pageId,confirmed:initial.blocks,allocateOperationId:()=>crypto.randomUUID(),
-  scheduler:{now:()=>Date.now(),set:()=>0,clear:()=>{}}});
- const ui=createTiptapEditorUI({model,allocateId:()=>crypto.randomUUID(),contentOnly:true});
- return {pageId,model,controller,ui,baseline:new Map(initial.blocks.map(b=>[b.id,b]))};
+ const state={pageId,model,baseline:new Map(initial.blocks.map(b=>[b.id,b])),controller:null,ui:null,stagingFailed:false};
+ state.controller=createBlockSaveController({session:{saveBlock:op=>api("/api/save",op),close(){}},scope,pageId,confirmed:initial.blocks,allocateOperationId:()=>crypto.randomUUID(),
+  onChange:status=>onSaveState(state,status)});
+ state.controller.setAutoSaveEnabled(false);
+ state.ui=createTiptapEditorUI({model,allocateId:()=>crypto.randomUUID(),contentOnly:true,onEditorStatus:()=>onEditorChange(state)});
+ return state;
 }
 function diff(state){
  const {model,baseline}=state,records=model.snapshot();
@@ -36,9 +41,42 @@ function diff(state){
  }
  return changed;
 }
-function dirty(state){if(!state)return false;try{return !!state.controller.status().pending||diff(state).length>0;}catch{return true;}}
+function dirty(state){if(!state)return false;try{return state.stagingFailed||!!state.controller.status().pending||diff(state).length>0;}catch{return true;}}
+function reconcileScheduling(){
+ if(!active)return;
+ const ready=active.ui.isReady();
+ active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!review&&ready&&!active.stagingFailed);
+}
+function onSaveState(state,status){
+ if(active!==state)return;
+ updateBases(state);updateReviewButton();
+ save.update({disabled:busy||status.saving});
+ if(status.saving){saveStatus.textContent="Guardando…";return;}
+ if(status.blocks.some(b=>["conflict","offline","error"].includes(b.state))){
+  saveStatus.textContent="Guardado pendiente de revisión.";
+  if(!busy)showDraft("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.");
+ }else if(status.pending||state.stagingFailed||diff(state).length)saveStatus.textContent="Cambios pendientes.";
+ else if(status.blocks.some(b=>b.state==="confirmed")){saveStatus.textContent="Todos los cambios guardados.";if(!busy){copy.hidden=true;feedback.textContent="Contenido guardado en el emulador.";}}
+ else saveStatus.textContent="Sin cambios pendientes.";
+}
+function onEditorChange(state){
+ if(active!==state||busy)return;
+ // Pause before staging. During IME or rejected projection, the last
+ // accepted content remains pending; do not start a new network request.
+ if(!state.ui.isReady()){state.controller.setAutoSaveEnabled(false);return;}
+ try{
+  diff(state); // reject structural drift before staging any content
+  for(const b of state.model.snapshot()){
+   const entry=state.controller.comparison(b.id);
+   if(!equal(b.payload,entry.draft??entry.confirmed.payload))state.controller.stage(b.id,b.payload);
+  }
+  state.stagingFailed=false;
+ }catch{state.stagingFailed=true;showDraft("No se pudo preparar el guardado. Borrador conservado.");}
+ reconcileScheduling();
+ onSaveState(state,state.controller.status());
+}
 function showDraft(message){feedback.textContent=message;copy.value=JSON.stringify(active.model.snapshot(),null,2);copy.hidden=false;}
-function setBusy(value){busy=value;save.update({disabled:value});selector.disabled=value;compare.update({disabled:value});keep.update({disabled:value});remoteButton.update({disabled:value});if(active)active.ui.element.inert=value;}
+function setBusy(value){busy=value;save.update({disabled:value||!!active?.controller.status().saving});selector.disabled=value;compare.update({disabled:value});keep.update({disabled:value});remoteButton.update({disabled:value});automatic.disabled=value;if(active)active.ui.element.inert=value;reconcileScheduling();}
 const save=createButton({label:"Guardar contenido",variant:"primary",onPress:()=>void saveContent()});
 root.insertBefore(save.element,host);
 const panel=document.createElement("section");panel.hidden=true;panel.className="if-ws-editor-recovery if-ws-persistent-review";panel.setAttribute("aria-label","Comparación de conflicto");
@@ -57,7 +95,7 @@ const remoteButton=createButton({label:"Usar versión guardada",onPress:()=>void
 const cancel=createButton({label:"Seguir revisando después",onPress:()=>clearReview()});
 const actions=document.createElement("div");actions.className="if-ws-editor-tools";actions.append(keep.element,remoteButton.element,cancel.element);
 panel.append(title,note,versions,actions);root.insertBefore(compare.element,host);root.insertBefore(panel,host);compare.element.hidden=true;
-function clearReview(){review=null;panel.hidden=true;localVersion.text.textContent=localVersion.exact.textContent=remoteVersion.text.textContent=remoteVersion.exact.textContent="";}
+function clearReview(){review=null;panel.hidden=true;localVersion.text.textContent=localVersion.exact.textContent=remoteVersion.text.textContent=remoteVersion.exact.textContent="";reconcileScheduling();}
 function conflicts(){return active?.controller.status().blocks.filter(b=>b.state==="conflict")??[];}
 function updateReviewButton(){compare.element.hidden=conflicts().length===0;}
 function updateBases(state){
@@ -75,10 +113,10 @@ function capture(state,page,id){
  return {state,id,local:draft.payload,remote,structureRevision:page.structureRevision};
 }
 function presentReview(next,message="Compare el contenido antes de elegir. Guardar su borrador requiere una nueva escritura."){
- review=next;present(localVersion,next.local);present(remoteVersion,next.remote.payload);note.textContent=message+" Revisión guardada: "+next.remote.revision+".";panel.hidden=false;
+ review=next;reconcileScheduling();present(localVersion,next.local);present(remoteVersion,next.remote.payload);note.textContent=message+" Revisión guardada: "+next.remote.revision+".";panel.hidden=false;
 }
 async function compareConflict(){
- if(busy||!active||!active.ui.canSuspend())return;
+ if(busy||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  const state=active,id=conflicts()[0]?.id;if(!id)return;
  setBusy(true);
  try{presentReview(capture(state,await api("/api/page/"+state.pageId),id));}
@@ -86,7 +124,7 @@ async function compareConflict(){
  finally{setBusy(false);}
 }
 async function resolve(choice){
- if(busy||!review||review.state!==active||!active.ui.canSuspend())return;
+ if(busy||!review||review.state!==active||active.controller.status().saving||!active.ui.canSuspend())return;
  const previous=review,state=active;setBusy(true);
  try{
   const next=capture(state,await api("/api/page/"+state.pageId),previous.id);
@@ -117,14 +155,18 @@ function mount(next){
  // Mount verified next editor before disposing previous, but hide the
  // previous one during this synchronous handoff; only one remains mounted.
  if(active){active.ui.destroy();active.controller.close();}
- active=next;selector.value=next.pageId;copy.hidden=true;clearReview();updateReviewButton();
+ active=next;selector.value=next.pageId;copy.hidden=true;clearReview();updateReviewButton();onSaveState(next,next.controller.status());
 }
 async function saveContent(){
- if(busy||!active||!active.ui.canSuspend())return;
- const state=active;clearReview();setBusy(true);
+ if(busy||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ const state=active;setBusy(true);clearReview();
  try{
-  const changed=diff(state);
-  for(const b of changed)state.controller.stage(b.id,b.payload);
+  diff(state);
+  for(const b of state.model.snapshot()){
+   const entry=state.controller.comparison(b.id);
+   if(!equal(b.payload,entry.draft??entry.confirmed.payload))state.controller.stage(b.id,b.payload);
+  }
+  state.stagingFailed=false;
   const confirmed=await state.controller.flushAll();
   // Even if another block failed, keep each independently confirmed base.
   updateBases(state);updateReviewButton();
@@ -147,6 +189,7 @@ async function navigate(pageId){
  }catch(e){feedback.textContent="No se pudo abrir la página; se conserva el editor actual.";}
  finally{setBusy(false);}
 }
+automatic.addEventListener("change",()=>{if(active)onEditorChange(active);});
 selector.addEventListener("change",()=>void navigate(selector.value));
 window.addEventListener("beforeunload",e=>{if(busy||dirty(active)||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);
