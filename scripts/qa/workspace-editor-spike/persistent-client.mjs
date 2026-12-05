@@ -107,7 +107,7 @@ async function structure(state,intent){
   op={operationId:crypto.randomUUID(),pageId:state.pageId,expectedStructureRevision:state.structureRevision,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent:structuralIntent(intent)};
   changes=planStructuralOperation({op,scope,records,structureRevision:state.structureRevision,hasId:id=>state.baseline.has(id)});
  }catch{feedback.textContent="Operación estructural no disponible.";return;}
- setBusy(true);clearReview();let dispatched=false;
+ setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false;
  try{
   dispatched=true;
   const ack=await api("/api/structure",op);
