@@ -4,6 +4,7 @@ import {equalRepositoryPayload as equal} from "../../../js/workspace/application
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {createButton} from "../../../js/shared/ui/button.js";
 import {planStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
+import {prepareLocalStructure,compareLocalStructure} from "../../../js/workspace/application/local-structure-recovery.js";
 import {structuralFocusTarget} from "../../../js/workspace/application/rich-editor-actions.js";
 import {createLocalDraftJournal,createLocalDraftLifecycle} from "../../../js/workspace/application/local-draft-journal.js";
 import {openIndexedDraftJournalPort} from "../../../js/workspace/application/indexed-draft-journal-port.js";
@@ -23,7 +24,7 @@ const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textConten
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
 let active=null,busy=false,review=null,structuralRecovery=null;
-let localPort=null,localLifecycle=null,localEpoch=null,localEnabled=false,localEntries=[],localPreview=null,stagedRecovery=null,discardPreview=null,privacyReview=null,revocationEvidence=null,checkingConsent=false;
+let localPort=null,localLifecycle=null,localEpoch=null,localEnabled=false,localEntries=[],localPreview=null,stagedRecovery=null,discardPreview=null,privacyReview=null,revocationEvidence=null,checkingConsent=false,structureEntries=[],structurePreview=null;
 const localStatus=document.createElement("p");localStatus.setAttribute("role","status");localStatus.setAttribute("aria-label","Estado de recuperación local");localStatus.className="if-ws-kicker";localStatus.textContent="Recuperación local desactivada.";
 const localPanel=document.createElement("section");localPanel.className="if-ws-editor-recovery";localPanel.setAttribute("aria-label","Recuperación local de prueba");
 const localNotice=document.createElement("p");localNotice.textContent="Opcional, solo datos ficticios. Guarda borradores en este navegador; no lo active en equipos compartidos. La gestión de privacidad permite conservar o eliminar copias tras revisar su contenido.";
@@ -32,6 +33,74 @@ const localMessage=document.createElement("p");localMessage.setAttribute("role",
 const enableLocal=createButton({label:"Activar recuperación local",onPress:()=>void toggleLocal()});
 const consultLocal=createButton({label:"Consultar borradores locales",disabled:true,onPress:()=>void listLocal()});
 const retryLocal=createButton({label:"Reintentar copia local",disabled:true,onPress:()=>void retryLocalCopy()});
+const consultStructures=createButton({label:"Consultar operaciones estructurales locales",disabled:true,onPress:()=>void listStructuralEvidence()});
+const structurePanel=document.createElement("section");structurePanel.hidden=true;structurePanel.className="if-ws-persistent-review";structurePanel.setAttribute("aria-label","Operaciones estructurales locales");
+const structurePick=document.createElement("select");structurePick.className="if-ui-input";structurePick.setAttribute("aria-label","Operación estructural pendiente");
+const structureNote=document.createElement("p");structureNote.setAttribute("role","status");
+const structureExport=document.createElement("textarea");structureExport.readOnly=true;structureExport.rows=6;structureExport.className="if-ui-input";structureExport.setAttribute("aria-label","Evidencia estructural recuperada");
+const structureConsent=document.createElement("input");structureConsent.type="checkbox";structureConsent.id="structure-review-consent";structureConsent.setAttribute("aria-label","Confirmo retirar esta evidencia estructural");
+const structureLabel=document.createElement("label");structureLabel.htmlFor=structureConsent.id;structureLabel.append(structureConsent," Confirmo retirar esta evidencia local después de revisar y copiar lo necesario. No se repetirá la solicitud.");
+const compareStructure=createButton({label:"Comparar operación con Firestore",disabled:true,onPress:()=>void compareStructuralEvidence()});
+const discardStructure=createButton({label:"Retirar evidencia estructural",disabled:true,onPress:()=>void discardStructuralEvidence()});
+const closeStructurePanel=createButton({label:"Cerrar revisión estructural",onPress:()=>{if(!busy){clearStructuralEvidence();refreshLocalControls();}}});
+const structureActions=document.createElement("div");structureActions.className="if-ws-editor-tools";structureActions.append(compareStructure.element,discardStructure.element,closeStructurePanel.element);
+structurePanel.append(structurePick,structureNote,structureExport,structureLabel,structureActions);
+structurePick.addEventListener("change",()=>{resetStructureComparison();refreshLocalControls();});
+structureConsent.addEventListener("change",()=>refreshLocalControls());
+function resetStructureComparison(){
+ structurePreview=null;structureConsent.checked=false;structureExport.value="";structureNote.textContent="Seleccione una operación y compare con una lectura actual.";
+}
+function clearStructuralEvidence(){
+ structureEntries=[];structurePick.replaceChildren();resetStructureComparison();structurePanel.hidden=true;
+}
+function canInspectStructure(){
+ return !!active?.journal&&localEnabled&&!busy&&!privacyReview&&!stagedRecovery&&!revocationEvidence&&!structuralRecovery&&!review&&!dirty(active)&&active.ui.isReady()&&!active.controller.status().saving;
+}
+function renderStructuralEntries(entries){
+ clearStructuralEvidence();structureEntries=entries;structurePanel.hidden=false;
+ entries.forEach((e,i)=>{const option=document.createElement("option");option.value=String(i);option.textContent=e.evidence.operation.intent.kind+" · "+new Date(e.updatedAt).toLocaleString();structurePick.append(option);});
+ structureNote.textContent=entries.length?"Seleccione una operación y compare con una lectura actual.":"No hay operaciones estructurales locales pendientes.";
+}
+async function listStructuralEvidence(){
+ if(!canInspectStructure())return;
+ const state=active;setBusy(true);
+ try{renderStructuralEntries(await state.journal.listStructures(state.pageId));}
+ catch{clearStructuralEvidence();localMessage.textContent="No se pudo consultar la evidencia estructural.";}
+ finally{setBusy(false);}
+}
+async function readStructuralEvidence(state,selected){
+ const entries=await state.journal.listStructures(state.pageId);
+ const entry=entries.find(e=>e.sessionId===selected.sessionId&&e.versionId===selected.versionId&&e.revision===selected.revision);
+ if(!entry)throw Error("La evidencia cambió.");
+ const page=await api("/api/page/"+state.pageId);
+ return {entry,page,comparison:compareLocalStructure(entry.evidence,page,scope)};
+}
+function displayStructuralComparison(result,message=""){
+ structurePreview=result;structureConsent.checked=false;
+ const labels={matchesApplied:"La estructura actual coincide con el resultado esperado y la identidad de operación.",matchesBase:"La estructura coincide con la base; no prueba que la operación no se ejecutó.",different:"La estructura actual es diferente; no se puede confirmar el resultado anterior.",unavailable:"No hay lectura autorizada para comparar."};
+ structureNote.textContent=(message?message+" ":"")+labels[result.comparison.state]+" No se reenviará ninguna solicitud.";
+ structureExport.value=JSON.stringify(result.entry,null,2);
+}
+async function compareStructuralEvidence(){
+ const selected=structureEntries[Number(structurePick.value)];if(!selected||!canInspectStructure())return;
+ const state=active;setBusy(true);resetStructureComparison();
+ try{displayStructuralComparison(await readStructuralEvidence(state,selected));}
+ catch{structureNote.textContent="No se pudo comparar. Consulte de nuevo el registro.";}
+ finally{setBusy(false);}
+}
+async function discardStructuralEvidence(){
+ if(!canInspectStructure()||!structurePreview||!structureConsent.checked||structurePreview.comparison.state==="unavailable")return;
+ const state=active,previous=structurePreview;setBusy(true);
+ try{
+  const fresh=await readStructuralEvidence(state,previous.entry);
+  if(!equal(previous,fresh)){displayStructuralComparison(fresh,"La lectura cambió. Revise nuevamente.");return;}
+  const e=fresh.entry;
+  if(await state.journal.removeStructure({pageId:e.pageId,sourceSessionId:e.sessionId,expectedRevision:e.revision,expectedVersionId:e.versionId,reason:"discardReviewed"})!==true)throw Error("Eliminación no confirmada.");
+  renderStructuralEntries(await state.journal.listStructures(state.pageId));
+  localMessage.textContent="Evidencia estructural retirada. No se modificó Firestore.";
+ }catch{resetStructureComparison();structureNote.textContent="No se confirmó el retiro. Consulte de nuevo el registro.";}
+ finally{setBusy(false);}
+}
 const privacyButton=createButton({label:"Privacidad de copias locales",onPress:()=>void openPrivacy()});
 const revokedPanel=document.createElement("section");revokedPanel.hidden=true;revokedPanel.setAttribute("aria-label","Salida de recuperación revocada");revokedPanel.className="if-ws-persistent-review";
 const revokedNotice=document.createElement("p");revokedNotice.textContent="La copia puede haber sido eliminada en otra pestaña. Esta evidencia solo está en memoria. Copie el JSON antes de continuar; no se garantiza que sobreviva al cierre.";
@@ -49,7 +118,7 @@ function resumeWithoutLocal(){
  // Do not resume remote autosave automatically after emergency review.
  automatic.checked=false;setBusy(false);
 }
-const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element,privacyButton.element);
+const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element,privacyButton.element,consultStructures.element);
 const privacyPanel=document.createElement("section");privacyPanel.hidden=true;privacyPanel.className="if-ws-persistent-review";privacyPanel.setAttribute("aria-label","Privacidad de recuperación local");
 const privacyHeading=document.createElement("h3");privacyHeading.textContent="Copias de esta cuenta en este navegador";
 const privacyTarget=document.createElement("select");privacyTarget.className="if-ui-input";privacyTarget.setAttribute("aria-label","Alcance de privacidad local");
@@ -176,7 +245,7 @@ const confirmDiscard=createButton({label:"Eliminar copia local",disabled:true,on
 const cancelDiscard=createButton({label:"Conservar copia local",onPress:()=>{if(!busy){clearDiscardPreview();refreshLocalControls();}}});
 const discardActions=document.createElement("div");discardActions.className="if-ws-editor-tools";discardActions.append(confirmDiscard.element,cancelDiscard.element);
 discardPanel.append(discardTitle,discardNote,discardBlocks,discardExact,consentLabel,discardActions);
-localActions.append(recoveryPick,reviewLocal.element,reviewDiscard.element);localPanel.append(localNotice,localActions,localStatus,localMessage,comparisonLocal,discardPanel,privacyPanel,revokedPanel,evidenceBox);root.insertBefore(localPanel,host);
+localActions.append(recoveryPick,reviewLocal.element,reviewDiscard.element);localPanel.append(localNotice,localActions,localStatus,localMessage,comparisonLocal,discardPanel,privacyPanel,revokedPanel,structurePanel,evidenceBox);root.insertBefore(localPanel,host);
 consentDiscard.addEventListener("change",refreshLocalControls);
 recoveryPick.addEventListener("change",()=>{if(!stagedRecovery){clearLocalPreview();clearDiscardPreview();refreshLocalControls();}});
 function clearDiscardPreview(){
@@ -332,6 +401,11 @@ function refreshLocalControls(){
  confirmDiscard.update({disabled:locked||!discardPreview||!consentDiscard.checked||!canReviewLocal()});
  consentDiscard.disabled=busy||locked;
  cancelDiscard.update({disabled:busy});
+ consultStructures.update({disabled:!canInspectStructure()});
+ structurePick.disabled=busy;structureConsent.disabled=busy;
+ compareStructure.update({disabled:!canInspectStructure()||!structureEntries[Number(structurePick.value)]});
+ discardStructure.update({disabled:!canInspectStructure()||!structurePreview||!structureConsent.checked||structurePreview.comparison.state==="unavailable"});
+ closeStructurePanel.update({disabled:busy});
 }
 function attachLocal(state){
  if(!localEnabled||!localPort||state.local)return;
@@ -348,7 +422,7 @@ async function closeLocal(state){
  if(!await state.local.close())return false;
  state.journal.close();state.journal=null;state.local=null;return true;
 }
-function clearLocalEvidence(){evidenceBox.value="";evidenceBox.hidden=true;localMessage.textContent="";localEntries=[];recoveryPick.replaceChildren();recoveryPick.hidden=true;clearLocalPreview();clearDiscardPreview();}
+function clearLocalEvidence(){clearStructuralEvidence();evidenceBox.value="";evidenceBox.hidden=true;localMessage.textContent="";localEntries=[];recoveryPick.replaceChildren();recoveryPick.hidden=true;clearLocalPreview();clearDiscardPreview();}
 async function toggleLocal(){
  if(busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  if(localEnabled){await openPrivacy();return;}
@@ -481,8 +555,22 @@ async function structure(state,intent){
   op={operationId:crypto.randomUUID(),pageId:state.pageId,expectedStructureRevision:state.structureRevision,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent:structuralIntent(intent)};
   changes=planStructuralOperation({op,scope,records,structureRevision:state.structureRevision,hasId:id=>state.baseline.has(id)});
  }catch{feedback.textContent="Operación estructural no disponible.";return;}
- setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false,focusAfter=null,confirmed=false;
+ setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false,focusAfter=null,confirmed=false,localReceipt=null,localEvidence=null,cleanupFailed=false;
  try{
+  if(localEnabled){
+   // Do not start another structural mutation while older evidence awaits
+   // review. The persisted epoch still guards every journal transaction.
+   if(!state.journal)throw Error("Registro local no disponible.");
+   const previous=await state.journal.listStructures(state.pageId);
+   if(previous.length){renderStructuralEntries(previous);feedback.textContent="Revise las operaciones estructurales locales antes de continuar.";return;}
+   localEvidence=prepareLocalStructure({op,scope,records,structureRevision:state.structureRevision});
+   const epoch=localEpoch;
+   const dedicated=createLocalDraftJournal({port:localPort,uid:"alice-fixture",scope,sessionId:op.operationId,consentEpoch:epoch,enabled:true,isAuthorized:(uid,owner)=>localEnabled&&localEpoch===epoch&&uid==="alice-fixture"&&equal(owner,scope)&&active===state});
+   try{
+    localReceipt=await dedicated.saveStructure(localEvidence);
+    if(localReceipt.pageId!==op.pageId||localReceipt.sessionId!==op.operationId||localReceipt.revision!==1||typeof localReceipt.versionId!=="string")throw Error("Registro previo no confirmado.");
+   }finally{dedicated.close();}
+  }
   dispatched=true;
   const ack=await api("/api/structure",op);
   const expected=new Map(records.map(b=>[b.id,b]));
@@ -498,11 +586,19 @@ async function structure(state,intent){
    if(target)focusAfter={state:next,...target};
   }
   confirmed=true;
+  if(localReceipt){
+   // A verified remote ack and read-back are necessary for automatic cleanup.
+   // Failure to remove the local entry is not a failed remote transaction.
+   try{if(await active.journal.removeStructure({pageId:op.pageId,sourceSessionId:localReceipt.sessionId,expectedRevision:localReceipt.revision,expectedVersionId:localReceipt.versionId,reason:"confirmedByCaller"})!==true)throw Error("Retiro no confirmado.");}
+   catch{cleanupFailed=true;}
+  }
  }catch(error){
   if(dispatched){
    structuralRecovery={op,pageId:state.pageId};
-   copy.value=JSON.stringify({operation:op,blocks:state.model.snapshot()},null,2);copy.hidden=false;
+   copy.value=JSON.stringify({operation:op,blocks:state.model.snapshot(),...(localEvidence?{localEvidence}: {})},null,2);copy.hidden=false;
    feedback.textContent="Estructura no confirmada. Consulte la versión guardada antes de continuar.";
+  }else{
+   feedback.textContent="No se confirmó el registro estructural local. No se envió la operación.";
   }
  }finally{
   setBusy(false);
@@ -513,6 +609,7 @@ async function structure(state,intent){
    try{focusRestored=active.ui.focusBlock(focusAfter.id,focusAfter.offset);}catch{focusRestored=false;}
   }
   // A failed focus is not a failed transaction; report the distinction.
+  if(confirmed&&cleanupFailed)localMessage.textContent="Estructura confirmada; la evidencia local requiere revisión.";
   if(confirmed)feedback.textContent=focusRestored?"Estructura guardada en el emulador.":"Estructura guardada en el emulador. No se pudo recuperar el foco; seleccione un bloque.";
  }
 }

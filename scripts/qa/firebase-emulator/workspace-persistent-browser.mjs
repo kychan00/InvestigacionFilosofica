@@ -321,7 +321,35 @@ try{
  await emergency.waitFor({state:"hidden"});assert.equal(await third.getByLabel("Guardado automático",{exact:true}).isChecked(),false);
  await thirdEditor.getByText("Versión definitiva borrador local pendiente revocado",{exact:true}).waitFor();
  assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, discard, consent and revoked draft exit"}));
+ // With local consent, preserve the exact structural operation before POST.
+ await secondBtn("Activar recuperación local").click();
+ await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ const priorStructure=await session.readPage("a");let structuralPosts=0;
+ await second.route(base+"/api/structure",async route=>{
+  structuralPosts++;const response=await route.fetch();assert.equal(response.ok(),true);await route.abort();
+ });
+ await secondBtn("Insertar bloque").click();
+ await second.getByText("Estructura no confirmada. Consulte la versión guardada antes de continuar.",{exact:true}).waitFor();
+ assert.equal(structuralPosts,1);
+ const applied=await session.readPage("a");assert.equal(applied.structureRevision,priorStructure.structureRevision+1);
+ assert.equal(applied.blocks.length,priorStructure.blocks.length+1);
+ await second.close({runBeforeUnload:false});
+ const fourth=await context.newPage();let reopenedPosts=0;fourth.on("pageerror",e=>errors.push(e.message));
+ await fourth.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}if(route.request().method()==="POST")reopenedPosts++;return route.continue();});
+ await fourth.goto(base+"/persistent");
+ const fourthBtn=name=>fourth.getByRole("button",{name,exact:true});
+ await fourthBtn("Activar recuperación local").click();
+ await fourthBtn("Consultar operaciones estructurales locales").click();
+ const structuralPanel=fourth.getByRole("region",{name:"Operaciones estructurales locales"});await structuralPanel.waitFor();
+ await fourthBtn("Comparar operación con Firestore").click();
+ await structuralPanel.getByText(/La estructura actual coincide con el resultado esperado/).waitFor();
+ assert.match(await structuralPanel.getByLabel("Evidencia estructural recuperada",{exact:true}).inputValue(),/operationId/);
+ assert.equal(await fourthBtn("Retirar evidencia estructural").isDisabled(),true);
+ await structuralPanel.getByLabel("Confirmo retirar esta evidencia estructural",{exact:true}).check();
+ await fourthBtn("Retirar evidencia estructural").click();
+ await structuralPanel.getByText("No hay operaciones estructurales locales pendientes.",{exact:true}).waitFor();
+ assert.equal(reopenedPosts,0);assert.deepEqual(await session.readPage("a"),applied);
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, consent and uncertain structural recovery"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
