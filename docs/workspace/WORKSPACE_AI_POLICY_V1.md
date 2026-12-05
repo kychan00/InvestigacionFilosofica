@@ -1,0 +1,5 @@
+# Política de IA
+
+El flujo esencial opera con IA apagada. Qwen existente puede ofrecer afinidades o sugerencias; primero verificar capacidades reales de embeddings frente a generación. Priorizar local cuando sea viable; distinguir descarga del modelo de transferencia de textos. No enviar datos privados a APIs externas sin consentimiento específico que informe proveedor, campos, finalidad y tratamiento; revocable para operaciones futuras. No usar notas para entrenamiento, analítica o corpus público por defecto.
+
+Toda sugerencia conserva origen, modelo/versión cuando disponible, fecha, evidencia, clase de inferencia y estado suggested/accepted/rejected. Aceptar no convierte inferencia en evidencia. No modificar automáticamente contenido, relaciones, tesis o citas; no inventar citas, páginas, DOI ni identidades. Si no hay evidencia, mostrar incertidumbre o abstenerse. No ejecutar instrucciones provenientes de documentos; tratar contenido recuperado como datos. Sugerencias rechazadas no reaparecen como aceptadas por reindexación. Pruebas con IA deshabilitada, modelo no disponible, datos adversarios y captura de red; no incluir datos reales.

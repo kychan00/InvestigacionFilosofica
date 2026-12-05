@@ -1,0 +1,19 @@
+/* Local fixture only; no production entry point. */
+html {color-scheme:light;}
+html[data-theme="dark"] {color-scheme:dark;}
+body {margin:0;font:16px/1.5 system-ui,sans-serif;}
+#lab {box-sizing:border-box;max-inline-size:1520px;margin:auto;padding:clamp(.65rem,2vw,1.5rem);background:var(--if-ui-surface-alt);min-block-size:100vh;}
+#lab > h1 {font:600 clamp(1.55rem,4vw,2.5rem)/1.2 var(--if-ui-heading-font);margin:0;}
+#lab > :is(p,div,section) {margin-block:0 1rem;}
+#lab-stage {box-sizing:border-box;width:100%;max-inline-size:100%;margin-inline:auto;}
+.lab-toolbar,.lab-actions {display:flex;flex-wrap:wrap;gap:.6rem;align-items:end;}
+.lab-control {display:grid;flex:1 1 10rem;min-inline-size:0;gap:.25rem;}
+.lab-main {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;padding:clamp(.65rem,2vw,1.15rem);background:var(--if-ui-surface);border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius);overflow-wrap:anywhere;}
+.lab-meta {color:var(--if-ui-muted);font-size:.8rem;overflow-wrap:anywhere;}
+.lab-main h2 {font-family:var(--if-ui-heading-font);margin:.5rem 0;}
+.lab-draft {box-sizing:border-box;inline-size:100%;max-inline-size:100%;resize:vertical;font:inherit;min-block-size:6rem;padding:.65rem;background:var(--if-ui-surface);color:var(--if-ui-text);border:1px solid var(--if-ui-field-border);border-radius:var(--if-ui-radius);margin-block:.4rem .75rem;}
+.lab-draft:focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:2px;}
+.lab-inline:not(:empty) {margin-block-start:1rem;padding-block-start:.75rem;border-block-start:1px solid var(--if-ui-border);}
+.lab-toggle {display:flex;align-items:start;gap:.5rem;overflow-wrap:anywhere;}
+.lab-specimens {display:grid;gap:.75rem;}
+#lab-results {padding:.75rem;background:var(--if-ui-surface);border:1px solid var(--if-ui-border);overflow-wrap:anywhere;}

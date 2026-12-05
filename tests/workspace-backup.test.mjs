@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
+import {createWorkspaceMutationCoordinator} from "../js/workspace/application/workspace-mutation-coordinator.js";
+import {encodeWorkspaceBackup,decodeWorkspaceBackup,BACKUP_MAX_BYTES} from "../js/workspace/application/workspace-backup.js";
+const scope={scopeKind:"project",projectId:"p"},payload=text=>({content:[{text}]});
+const page=(id,parentPageId=null,status="active")=>({id,title:id,parentPageId,rank:1024,revision:1,status});
+const block=(id,pageId,type="paragraph",p=payload("ficticio"))=>({id,pageId,rank:1024,revision:1,status:"active",schemaVersion:1,type,typeVersion:1,payload:p});
+const citation=block("citation","a","citationRef",{literal:"Cita ficticia",sourceRef:{kind:"workProject",scopeKind:"project",projectId:"p",id:"w"},edition:{title:"Edición ficticia",author:"Autor ficticio",year:"2020"},locator:{kind:"page",value:"7"}});
+function setup(extra=[]){
+ const repo=createMemoryWorkspaceRepository({synthetic:true,roots:[{uid:"owner-A",scope,status:"active",workspaceVersion:1,pages:[page("a"),page("b","a","trashed")],blocks:[block("x","a"),block("y","b"),citation,...extra]}],clock:()=>10});
+ const raw=repo.connect({uid:"owner-A",emailVerified:true},scope);
+ const coordinator=createWorkspaceMutationCoordinator({session:raw,scope,allocateOperationId:()=>"save-1",scheduler:{now:()=>0,set:()=>1,clear(){}}});
+ return {repo,raw,coordinator,text:()=>encodeWorkspaceBackup({scope,confirmed:raw.readBackup()})};
+}
+const edit=(text,fn)=>{const data=JSON.parse(text);fn(data);return JSON.stringify(data);};
+const reject=(text,fn)=>assert.throws(()=>decodeWorkspaceBackup(edit(text,fn)));
+test("round trip preserves pages, trashed descendants and citation snapshot without account UID",()=>{const s=setup(),text=s.text(),result=decodeWorkspaceBackup(text);assert.equal(result.summary.pages,2);assert.equal(result.summary.blocks,3);assert.ok(!text.includes("owner-A"));assert.deepEqual(result.data.confirmed,JSON.parse(JSON.stringify(s.raw.readBackup())));assert.equal(result.data.confirmed.documents[0].blocks.find(b=>b.id==="citation").payload.locator.value,"7");assert.equal(result.summary.restorable,true);});
+test("named checkpoints and previous content survive export",()=>{const s=setup();s.raw.createCheckpoint({operationId:"named",pageId:"a",blockId:"x",expectedRevision:1,label:"Primera"});s.raw.saveBlock({operationId:"edit",blockId:"x",expectedRevision:1,payload:payload("nuevo")});const b=decodeWorkspaceBackup(s.text());assert.equal(b.summary.checkpoints,1);assert.equal(b.data.confirmed.checkpoints[0].snapshot.payload.content[0].text,"ficticio");});
+test("draft export separates confirmed payload and newer local edits",async()=>{const s=setup(),{controller}=await s.coordinator.openPage("a");controller.stage("x",payload("borrador"));const b=decodeWorkspaceBackup(s.coordinator.exportBackup());assert.equal(b.summary.pendingBlocks,1);assert.equal(b.data.pending[0].blocks[0].draft.content[0].text,"borrador");assert.equal(b.data.confirmed.documents[0].blocks.find(b=>b.id==="x").payload.content[0].text,"ficticio");assert.equal(controller.status().pending,1);});
+test("ambiguous structural commit included as uncertainty not replayed",async()=>{const s=setup(),p=s.raw.readPage("a");s.repo.control.loseNextAcknowledgement();await assert.rejects(s.coordinator.mutate("mutateStructure",{operationId:"split",pageId:"a",expectedStructureRevision:p.structureRevision,expectedRevisions:p.blocks.map(b=>({id:b.id,revision:b.revision})),intent:{kind:"split",id:"x",newId:"z",offset:2}}));const b=decodeWorkspaceBackup(s.coordinator.exportBackup());assert.equal(b.summary.uncertain,true);assert.equal(b.data.uncertain.operation.operationId,"split");assert.equal(s.coordinator.status().uncertain.operationId,"split");});
+test("unsupported envelope version is rejected",()=>reject(setup().text(),d=>d.schemaVersion=2));
+test("reject oversized input and invalid JSON",()=>{assert.throws(()=>decodeWorkspaceBackup("x".repeat(BACKUP_MAX_BYTES+1)),e=>e.code==="LIMIT");assert.throws(()=>decodeWorkspaceBackup("{"));});
+test("reject prototype pollution keys at any depth",()=>{const t=setup().text().replace('"title": "a"','"title": "a", "__proto__": {}');assert.throws(()=>decodeWorkspaceBackup(t));});
+test("reject page cycle and orphan parent",()=>{const text=setup().text();reject(text,d=>d.confirmed.pages[0].parentPageId="b");reject(text,d=>d.confirmed.pages[0].parentPageId="missing");});
+test("reject missing or duplicate document",()=>{const t=setup().text();reject(t,d=>d.confirmed.documents.pop());reject(t,d=>d.confirmed.documents[1]=d.confirmed.documents[0]);});
+test("reject duplicate block ID across pages",()=>reject(setup().text(),d=>d.confirmed.documents[1].blocks[0].id="x"));
+test("reject unsafe links and cross-project reference",()=>{const t=setup().text();reject(t,d=>d.confirmed.documents[0].blocks.find(b=>b.id==="x").payload.content[0].marks=[{type:"link",href:"javascript:alert(1)"}]);reject(t,d=>d.confirmed.documents[0].blocks.find(b=>b.id==="citation").payload.sourceRef.projectId="other");});
+test("reject unrecognized metadata rather than silently dropping",()=>reject(setup().text(),d=>d.confirmed.pages[0].uid="other"));
+test("unknown block version survives export but prevents import eligibility",()=>{const s=setup([{...block("future","a","futureType",{value:"preserve"}),typeVersion:2}]),b=decodeWorkspaceBackup(s.text());assert.equal(b.summary.restorable,false);assert.deepEqual(b.summary.unknownBlockIds,["future"]);assert.equal(b.data.confirmed.documents[0].blocks.find(b=>b.id==="future").payload.value,"preserve");});
+test("checkpoint snapshot must match its block identity and base revision",()=>{const s=setup();s.raw.createCheckpoint({operationId:"named",pageId:"a",blockId:"x",expectedRevision:1,label:"Version"});reject(s.text(),d=>d.confirmed.checkpoints[0].snapshot.id="another");});
+test("draft scope and revision cannot be forged",async()=>{const s=setup(),{controller}=await s.coordinator.openPage("a");controller.stage("x",payload("draft"));const text=s.coordinator.exportBackup();reject(text,d=>d.pending[0].scope.projectId="other");reject(text,d=>d.pending[0].blocks[0].baseRevision=999);});
+test("decoded backup is immutable",()=>{const b=decodeWorkspaceBackup(setup().text());assert.ok(Object.isFrozen(b.data.confirmed.documents[0].blocks[0].payload));assert.ok(Object.isFrozen(b.summary));});

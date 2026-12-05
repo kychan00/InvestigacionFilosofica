@@ -1,0 +1,80 @@
+# Roadmap maestro y criterios de salida
+
+| Fase | Entregable | Gate |
+|---|---|---|
+| 00A | Inventario estático + completar escritores/rutas, baseline, dependencias | Informe reproducible; gaps identificados |
+| 00B | Constitución, arquitectura, gobernanza, ADR, epistemología | Aprobación del mantenedor |
+| 00C | Contratos físicos, seguridad, presupuesto y migración | ADR 013, matriz de reglas, plan emulador/rollback; aprobación |
+| 01 | Shell detrás de flag, solo lectura | G1, no tocar persistencia |
+| 02 | Árbol/páginas y modelo puro | G2, sin escrituras reales hasta 04 |
+| 03 | Spike/editor básico | G3, ADR 004 aprobado |
+| 04 | Repositorio, rules, CAS y recovery | G4 y G-S1, datos sintéticos |
+| 05 | Cuaderno, citas y fuentes | G5, no duplicar datos |
+| 06 | Lecturas y bibliografía | Ediciones, estados y citas preservados |
+| 07 | Protocolo y plantillas | Pregunta existente, libertad metodológica |
+| 08 | Conceptos y problemas | Definiciones y provenance |
+| 09 | Posiciones, argumentos, objeciones | Relaciones tipadas, sin metodología obligatoria |
+| 10 | Atlas y Tabloide | Relación manual/afinidad separadas |
+| 11 | Escritura y export | G6 backup restaurable; formatos académicos progresivos |
+| 12 | Bitácora, tareas y organización | Contexto privado, sin calendario externo obligatorio |
+| 13 | Auditoría, beta opt-in y release | G7, G-S2/G-S3, aprobación explícita |
+
+Dependencias: 00 antes de 01; 01–03 pueden usar mocks sin escribir; 04 antes de cualquier escritura real; 05 antes de integración avanzada; G6 y seguridad antes de beta. Inicial utilizable = 01–05 + backup JSON/MD mínimo y gates de seguridad/portabilidad (adelantar slice de 11). V1 ampliada = resto. No publicar un MVP con backup incompleto ni confundir feature flag con seguridad.
+
+## Estado inicial
+00A inventario estático ampliado de rutas y consumidores, faltan comprobaciones exhaustivas; 00B propuesta versionada; 00C contrato físico y matriz de reglas/guardado/presupuesto propuestos. Pendientes aceptación, verificación completa de rutas, diseño operativo de purga y recuperación durable, límites medidos. 01–13 no iniciadas. Prohibido declarar 00 cerrada sin revisión del mantenedor, inventario completo, decisión física aprobada y riesgos críticos resueltos por diseño. La purga y recuperación persistente son además gates de beta, no funcionalidades ya implementadas. Sin ejecución de código, migración, tests runtime ni deploy en este expediente.
+
+## Refinamiento 00C
+Contratos de editor, navegación, recuperación/purga y casos académicos versionados. Restan revisión del mantenedor, inventario de escritores completo y cierre de decisiones 013/018/019 por diseño; 004 se decide con spike en 03, 020/021 antes de beta y cualquier activación persistente que dependa de ellas. No exigir resultados de spike para comenzar shell de solo lectura tras aprobar 00; no instalar ni desplegar en esta fase.
+
+## Fundación compartida 01A
+Antes de componer el shell 01, entregar primitives de UI, lifecycle, tokens, catálogo y casos aislados conforme [COMPONENT_ADOPTION](WORKSPACE_COMPONENT_ADOPTION_V1.md). Es una subfase de 01; conserva numeración y PR maestro. Las fases 02–12 deben consumir componentes existentes y documentar excepciones. No iniciar 01A hasta aprobación de 00.
+
+## Gate transversal GOV-17
+Desde 01A aplicar [USABILITY](WORKSPACE_USABILITY_V1.md). El shell debe mostrar orientación y accesos claros antes de añadir módulos; fases posteriores verifican consulta, escritura, retorno y concentración conforme U01–U10. No añadir complejidad visible por cada entidad técnica. Sin cambio en los gates de persistencia, beta o aprobación de 00.
+
+## Gate transversal GOV-18
+01A: primitives/host y selector con fixtures; 01: cuatro superficies de solo lectura y fallback responsive; 02: retorno de páginas; 03: spike de continuidad de editor; 04: recuperación y preferencias; 05+: adaptadores reales. Ejecutar P01–P12 por capacidad según [PRESENTATION_HOST](WORKSPACE_PRESENTATION_HOST_V1.md); no iniciar 01A antes de aprobación 00 ni activar modos sin evidencia.
+
+## Revisión de cierre 00
+Consultar [PHASE_00_REVIEW](WORKSPACE_PHASE_00_REVIEW_V1.md). Cierre pendiente D1 y aprobación del mantenedor; [IMPLEMENTATION_01A](WORKSPACE_IMPLEMENTATION_01A_V1.md) desglosa slices 01A.1–01A.5. Una excepción para prototipo aislado solo es válida si el mantenedor la autoriza explícitamente, sin datos reales, Firebase, cambios de perfil o deploy. No confundir excepción con cierre ni reducir gates de seguridad.
+
+## Inicio aislado 01A.1
+Excepción autorizada y registrada en PHASE_00_REVIEW; implementadas utilidades DOM/lifecycle y agregados tests específicos, aún sin veredicto de ejecución. No se conecta al shell, Firebase o páginas previas. Fase 00 no cerrada; 01A.2–01A.5 y 01–13 pendientes.
+
+## Avance aislado 01A.2
+Primitivas visuales y tokens compartidos añadidos; contratos y casos unitarios pendientes de ejecución. 01A.3–01A.5 y 01–13 pendientes; ninguna escritura ni despliegue.
+
+## Avance aislado 01A.3
+Contenedores y coordinación de overlays implementados inicialmente; casos unitarios añadidos, no ejecutados. 01A.4–01A.5 y 01–13 pendientes. No hay integración con producción.
+
+## Avance aislado 01A.4
+Sistema de apertura flexible inicial añadido; pendiente ejecución de casos unitarios y navegador, galería 01A.5. No se habilita navegación real ni edición persistente.
+
+## Avance aislado 01A.5
+Laboratorio integrado inicial y prueba HTTP añadidos; cinco slices implementados inicialmente, validación y cierre pendientes. 01 shell aún no iniciado. Ver UI_LAB y catálogo.
+
+## Validación 01A — corte c6ba621
+Los registros de deterministic-preflight confirman los 35 casos de workspace aprobados en el commit anterior. Se añade smoke independiente de Chromium/WebKit; resultado pendiente. Ver [evidencia y límites](WORKSPACE_VALIDATION_01A_V1.md). No implica cierre de 01A ni despliegue.
+
+## Inicio de Fase 01
+Base 01A validada automáticamente en e57958e (ver WORKSPACE_VALIDATION_01A_V1.md). Primera composición de shell de solo lectura en servidor local; ver WORKSPACE_SHELL_V1.md. Pruebas nuevas pendientes; 02 y persistencia no iniciadas.
+
+## Fase 02A — páginas locales
+Modelo de metadatos y jerarquías por ámbito, árbol reutilizable, operaciones locales y papelera implementados inicialmente. Ver WORKSPACE_PAGE_TREE_V1.md. Pruebas añadidas y diferidas según instrucción del mantenedor. Sin editor, datos reales ni persistencia.
+
+
+## Fase 02B
+Catálogo de plantillas, iconos, favoritos, recientes y accesos desde inicio implementados en memoria. La fase 02 tiene implementación local inicial; validación pendiente por pausa. Siguiente fase: 03A modelo canónico de bloques y spike de editor; no activar persistencia.
+
+## Fase 03A — modelo de bloques
+Registro de diez tipos, validación JSON y referencias, operaciones locales, inicialización única de plantillas y preview en páginas. Ver WORKSPACE_BLOCK_MODEL_V1.md. Once pruebas nuevas diferidas. Siguiente 03B prototipo de escritura y evaluación de adaptador; no se aprueba todavía ADR 004.
+
+## 03B — primer corte
+Adaptador nativo provisional y evaluación documental; escritura local, historial de texto y pruebas diferidas. Spike enriquecido, continuidad y G3 pendientes. Ver WORKSPACE_EDITOR_SPIKE_V1.md.
+
+## 03B — implementación local y preparación de cierre
+Tiptap elegido por mantenedor; shell experimental, alternativa nativa, transacciones, historial, referencias, consultas, listas, clipboard y recuperación locales. Auditorías estáticas y runners de G3 preparados; ver WORKSPACE_EDITOR_SPIKE_V1.md, WORKSPACE_G3_CLOSEOUT_V1.md y WORKSPACE_G3_DEPENDENCIES_V1.md. Validación acumulada diferida, lock pendiente, ADR 004/018 y G3 no aprobados. No iniciar persistencia real ni declarar cierre técnico.
+
+## Preparación aislada 04A.1
+Contrato de repositorio y adaptador sintético de CAS por bloque; ver WORKSPACE_PHASE_04_PREPARATION_V1.md. No se abre fase de escritura real, G3/ADR y seguridad pendientes. Pruebas diferidas.
