@@ -16,7 +16,7 @@ for(const [id,label] of [["a","Reflexión"],["b","Hipótesis"]]){const option=do
 const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textContent="Página ";nav.append(selector);root.insertBefore(nav,feedback);
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
-let active=null,busy=false;
+let active=null,busy=false,review=null;
 function build(initial){
  if(!initial.writable||!["a","b"].includes(initial.page.id))throw Error("Fixture not editable");
  const pageId=initial.page.id,model=createBlockDocument({pageId,scope,initial:initial.blocks.map(canonical)});
@@ -38,33 +38,100 @@ function diff(state){
 }
 function dirty(state){if(!state)return false;try{return !!state.controller.status().pending||diff(state).length>0;}catch{return true;}}
 function showDraft(message){feedback.textContent=message;copy.value=JSON.stringify(active.model.snapshot(),null,2);copy.hidden=false;}
-function setBusy(value){busy=value;save.update({disabled:value});selector.disabled=value;if(active)active.ui.element.inert=value;}
+function setBusy(value){busy=value;save.update({disabled:value});selector.disabled=value;compare.update({disabled:value});keep.update({disabled:value});remoteButton.update({disabled:value});if(active)active.ui.element.inert=value;}
 const save=createButton({label:"Guardar contenido",variant:"primary",onPress:()=>void saveContent()});
 root.insertBefore(save.element,host);
+const panel=document.createElement("section");panel.hidden=true;panel.className="if-ws-editor-recovery if-ws-persistent-review";panel.setAttribute("aria-label","Comparación de conflicto");
+const title=document.createElement("h2");title.textContent="Comparar versiones";
+const note=document.createElement("p");note.setAttribute("role","status");
+const versions=document.createElement("div");versions.className="if-ws-persistent-versions";
+function version(label){
+ const box=document.createElement("section"),h=document.createElement("h3"),text=document.createElement("pre"),details=document.createElement("details"),summary=document.createElement("summary"),exact=document.createElement("pre");
+ h.textContent=label;text.setAttribute("aria-label",label);summary.textContent="Ver contenido y formato exactos";details.append(summary,exact);box.append(h,text,details);versions.append(box);
+ return {text,exact};
+}
+const localVersion=version("Mi borrador"),remoteVersion=version("Versión guardada");
+const compare=createButton({label:"Comparar versiones",onPress:()=>void compareConflict()});
+const keep=createButton({label:"Guardar mi borrador",variant:"primary",onPress:()=>void resolve("keepDraft")});
+const remoteButton=createButton({label:"Usar versión guardada",onPress:()=>void resolve("useRemote")});
+const cancel=createButton({label:"Seguir revisando después",onPress:()=>clearReview()});
+const actions=document.createElement("div");actions.className="if-ws-editor-tools";actions.append(keep.element,remoteButton.element,cancel.element);
+panel.append(title,note,versions,actions);root.insertBefore(compare.element,host);root.insertBefore(panel,host);compare.element.hidden=true;
+function clearReview(){review=null;panel.hidden=true;localVersion.text.textContent=localVersion.exact.textContent=remoteVersion.text.textContent=remoteVersion.exact.textContent="";}
+function conflicts(){return active?.controller.status().blocks.filter(b=>b.state==="conflict")??[];}
+function updateReviewButton(){compare.element.hidden=conflicts().length===0;}
+function updateBases(state){
+ for(const [id,old] of state.baseline){
+  const record=state.controller.comparison(id).confirmed;
+  state.baseline.set(id,{...old,payload:record.payload,revision:record.revision});
+ }
+}
+function present(v,payload){v.text.textContent=Array.isArray(payload.content)?payload.content.map(s=>s.text).join(""):JSON.stringify(payload,null,2);v.exact.textContent=JSON.stringify(payload,null,2);}
+function capture(state,page,id){
+ const current=state.controller.comparison(id),draft=state.model.get(id),remote=page.blocks.find(b=>b.id===id);
+ if(!page.writable||page.page.id!==state.pageId||current.state!=="conflict"||!draft||!remote||
+  remote.revision<=current.confirmed.revision||["pageId","type","typeVersion","status"].some(k=>remote[k]!==draft[k])||remote.status!=="active")
+  throw Error("No se puede comparar esta versión; conserve el borrador.");
+ return {state,id,local:draft.payload,remote,structureRevision:page.structureRevision};
+}
+function presentReview(next,message="Compare el contenido antes de elegir. Guardar su borrador requiere una nueva escritura."){
+ review=next;present(localVersion,next.local);present(remoteVersion,next.remote.payload);note.textContent=message+" Revisión guardada: "+next.remote.revision+".";panel.hidden=false;
+}
+async function compareConflict(){
+ if(busy||!active||!active.ui.canSuspend())return;
+ const state=active,id=conflicts()[0]?.id;if(!id)return;
+ setBusy(true);
+ try{presentReview(capture(state,await api("/api/page/"+state.pageId),id));}
+ catch{clearReview();showDraft("No se pudo comparar; el borrador permanece disponible.");}
+ finally{setBusy(false);}
+}
+async function resolve(choice){
+ if(busy||!review||review.state!==active||!active.ui.canSuspend())return;
+ const previous=review,state=active;setBusy(true);
+ try{
+  const next=capture(state,await api("/api/page/"+state.pageId),previous.id);
+  if(!equal(next.local,previous.local)||!equal(next.remote,previous.remote)||next.structureRevision!==previous.structureRevision){
+   presentReview(next,"Las versiones cambiaron. Revise nuevamente antes de confirmar.");return;
+  }
+  // Preserve the exact candidate that was compared, including later typing.
+  state.controller.stage(next.id,next.local);
+  if(!state.controller.resolveConflict(next.id,{remote:next.remote,choice}))throw Error("Comparación no disponible");
+  if(choice==="useRemote"){
+   state.model.update(next.id,next.remote.payload);
+   if(!state.ui.resync())throw Error("Vista no sincronizada");
+  }else if(state.controller.comparison(next.id).state==="reviewed"){
+   // A distinct, explicitly requested CAS; never reuse the failed operation.
+   if(!await state.controller.applyReviewed(next.id)){
+    updateBases(state);clearReview();showDraft("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.");return;
+   }
+  }
+  updateBases(state);clearReview();updateReviewButton();
+  if(dirty(state))showDraft("Conflicto resuelto. Todavía hay cambios pendientes.");
+  else {copy.hidden=true;feedback.textContent=choice==="useRemote"?"Versión guardada recuperada.":"Borrador guardado tras revisión.";}
+ }catch{clearReview();showDraft("No se pudo resolver el conflicto. Borrador conservado.");}
+ finally{updateReviewButton();setBusy(false);}
+}
 function mount(next){
  host.append(next.ui.element);
  try{if(!next.ui.mount())throw Error("Editor no disponible.");}catch(e){next.ui.destroy();next.controller.close();throw e;}
  // Mount verified next editor before disposing previous, but hide the
  // previous one during this synchronous handoff; only one remains mounted.
  if(active){active.ui.destroy();active.controller.close();}
- active=next;selector.value=next.pageId;copy.hidden=true;
+ active=next;selector.value=next.pageId;copy.hidden=true;clearReview();updateReviewButton();
 }
 async function saveContent(){
  if(busy||!active||!active.ui.canSuspend())return;
- const state=active;setBusy(true);
+ const state=active;clearReview();setBusy(true);
  try{
   const changed=diff(state);
   for(const b of changed)state.controller.stage(b.id,b.payload);
   const confirmed=await state.controller.flushAll();
   // Even if another block failed, keep each independently confirmed base.
-  for(const [id,old] of state.baseline){
-   const record=state.controller.comparison(id).confirmed;
-   state.baseline.set(id,{...old,payload:record.payload,revision:record.revision});
-  }
+  updateBases(state);updateReviewButton();
   if(!confirmed){showDraft("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.");return;}
   copy.hidden=true;feedback.textContent="Contenido guardado en el emulador.";
  }catch(e){showDraft("No se pudo guardar. Borrador conservado.");}
- finally{setBusy(false);}
+ finally{updateReviewButton();setBusy(false);}
 }
 async function navigate(pageId){
  if(!active||busy||pageId===active.pageId)return;

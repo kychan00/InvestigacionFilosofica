@@ -59,5 +59,30 @@ try{
  assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/borrador/);
  assert.equal((await session.readPage("a")).blocks[0].payload.content[0].text,"Cambio externo");
  await nav.selectOption("b");await page.getByText("Guarde o recupere el borrador antes de cambiar de página.",{exact:true}).waitFor();assert.equal(await nav.inputValue(),"a");assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/borrador/);
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistent content, reload, responsive continuity, conflict"}));
+ const btn=name=>page.getByRole("button",{name,exact:true});
+ await btn("Comparar versiones").click();
+ const panel=page.getByRole("region",{name:"Comparación de conflicto"});
+ await panel.waitFor();
+ assert.match(await panel.getByLabel("Mi borrador",{exact:true}).textContent(),/borrador/);
+ assert.equal(await panel.getByLabel("Versión guardada",{exact:true}).textContent(),"Cambio externo");
+ // Stale comparison cannot authorize a new write.
+ await session.saveBlock({operationId:"external2",blockId:"x",expectedRevision:3,payload:{content:[{text:"Otro cambio externo"}]}});
+ await btn("Guardar mi borrador").click();await panel.getByText(/Las versiones cambiaron/).waitFor();
+ assert.equal((await session.readPage("a")).blocks[0].revision,4);
+ assert.equal(await panel.getByLabel("Versión guardada",{exact:true}).textContent(),"Otro cambio externo");
+ await btn("Guardar mi borrador").click();await page.getByText("Borrador guardado tras revisión.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("a")).blocks[0].revision,5);
+ assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Texto inicial y reflexión borrador");
+ // A second conflict: choose server version without a write or remount.
+ await session.saveBlock({operationId:"external3",blockId:"x",expectedRevision:5,payload:{content:[{text:"Versión definitiva"}]}});
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" descartar");
+ await btn("Guardar contenido").click();await page.getByText("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.",{exact:true}).waitFor();
+ await btn("Comparar versiones").click();await panel.waitFor();
+ await page.setViewportSize({width:390,height:844});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+ await btn("Usar versión guardada").click();await page.getByText("Versión guardada recuperada.",{exact:true}).waitFor();
+ await editor.getByText("Versión definitiva",{exact:true}).waitFor();
+ assert.equal(await editor.evaluate((node,previous)=>node===previous,identity),true);
+ assert.equal((await session.readPage("a")).blocks[0].revision,6);
+ await nav.selectOption("b");await editor.getByText("Hipótesis inicial revisada",{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, responsive continuity, explicit conflict resolution and stale comparison"}));
 }finally{await context?.close();await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}session.close();await trusted.close();await env.cleanup();}
