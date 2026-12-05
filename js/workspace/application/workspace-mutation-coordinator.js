@@ -33,7 +33,7 @@ export function createWorkspaceMutationCoordinator({session,scope,allocateOperat
     enter();
     try{
       const snapshot=await session.readPage(pageId);
-      if(!snapshot?.visible||snapshot.page?.id!==pageId||!Array.isArray(snapshot.blocks))fail("READ_ONLY","Página no editable.");
+      if(!snapshot?.visible||snapshot.writable===false||snapshot.page?.id!==pageId||!Array.isArray(snapshot.blocks))fail("READ_ONLY","Página no editable.");
       // The coordinator owns the scope session. Closing one editor does not
       // close other pages or the underlying repository session.
       const c=createBlockSaveController({session:{saveBlock:op=>session.saveBlock(op),close(){}},scope:owner,pageId,confirmed:snapshot.blocks,allocateOperationId,scheduler,onChange:()=>notify()});
