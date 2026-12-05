@@ -142,3 +142,5 @@ jobs:
           name: workspace-persistent-${{ matrix.browser }}
           path: ${{ runner.temp }}/workspace-validation/
           retention-days: 14
+
+# Maintainer-authorized accumulated revalidation after structural focus audit (2026-12-04).
