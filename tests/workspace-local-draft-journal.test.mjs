@@ -27,15 +27,15 @@ test("independent tabs retain separate drafts",async()=>{
  const entries=await journal(m).list("a");assert.equal(entries.length,2);assert.deepEqual(entries.map(e=>e.evidence.drafts[0].draft.content[0].text),["one","two"]);
 });
 test("stale save and late ack cannot remove newer local content",async()=>{
- const m=memory(),j=journal(m);await j.save(snapshot("one"));await j.save(snapshot("two"),{expectedRevision:1});
- await assert.rejects(j.save(snapshot("old"),{expectedRevision:1}),{code:"CONFLICT"});
- await assert.rejects(j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:1,reason:"confirmedByCaller"}),{code:"CONFLICT"});
+ const m=memory(),j=journal(m),first=await j.save(snapshot("one"));await j.save(snapshot("two"),{expectedRevision:1,expectedVersionId:first.versionId});
+ await assert.rejects(j.save(snapshot("old"),{expectedRevision:1,expectedVersionId:first.versionId}),{code:"CONFLICT"});
+ await assert.rejects(j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:1,expectedVersionId:first.versionId,reason:"confirmedByCaller"}),{code:"CONFLICT"});
  assert.equal((await j.list("a"))[0].evidence.drafts[0].draft.content[0].text,"two");
 });
 test("review age is visible and never deletes evidence automatically",async()=>{
  const m=memory();await journal(m).save(snapshot());const j=journal(m,{now:()=>10+DRAFT_REVIEW_AGE_MS});
  assert.equal((await j.list("a"))[0].reviewAgeExceeded,true);
- await j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:1,reason:"discardReviewed"});assert.equal(m.map.size,0);
+ const [entry]=await j.list("a");await j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:1,expectedVersionId:entry.versionId,reason:"discardReviewed"});assert.equal(m.map.size,0);
 });
 test("invalid payload, scope and operation revision fail before storage",()=>{
  const m=memory(),j=journal(m);assert.throws(()=>j.save(snapshot("x",{scopeKind:"personal"})));
@@ -46,9 +46,9 @@ test("corrupt or future-version local record is not overwritten",async()=>{
  await assert.rejects(journal(m).save(snapshot()),{code:"INVALID"});assert.match(m.map.get("A"),/"schemaVersion":2/);
 });
 test("quota rejection leaves previous record intact",async()=>{
- const m=memory(),j=journal(m);await j.save(snapshot());const prior=m.map.get("A");
+ const m=memory(),j=journal(m),first=await j.save(snapshot());const prior=m.map.get("A");
  const s=snapshot();s.blocks=Array.from({length:180},(_,i)=>({...snapshot("x".repeat(15000)).blocks[0],blockId:"b"+i,confirmed:payload("y".repeat(15000)),operation:null,state:"dirty"}));
- await assert.rejects(j.save(s,{expectedRevision:1}),{code:"LIMIT"});assert.equal(m.map.get("A"),prior);assert.ok(prior.length<DRAFT_JOURNAL_BYTES);
+ await assert.rejects(j.save(s,{expectedRevision:1,expectedVersionId:first.versionId}),{code:"LIMIT"});assert.equal(m.map.get("A"),prior);assert.ok(prior.length<DRAFT_JOURNAL_BYTES);
 });
 test("revocation before a queued transaction prevents access",async()=>{
  const m=memory();let allowed=true;let release;
@@ -56,3 +56,11 @@ test("revocation before a queued transaction prevents access",async()=>{
  const pending=j.save(snapshot());allowed=false;release();await assert.rejects(pending,{code:"READ_ONLY"});assert.equal(m.map.size,0);
 });
 test("closed journal rejects future access",()=>{const j=journal(memory());j.close();assert.throws(()=>j.list("a"),{code:"READ_ONLY"});});
+test("old confirmation cannot erase recreated journal entry at same revision",async()=>{
+ const m=memory(),j=journal(m),old=await j.save(snapshot("old"));
+ await j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:old.revision,expectedVersionId:old.versionId,reason:"discardReviewed"});
+ const fresh=await j.save(snapshot("new"));
+ assert.equal(fresh.revision,old.revision);assert.notEqual(fresh.versionId,old.versionId);
+ await assert.rejects(j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:old.revision,expectedVersionId:old.versionId,reason:"confirmedByCaller"}),{code:"CONFLICT"});
+ assert.equal((await j.list("a"))[0].evidence.drafts[0].draft.content[0].text,"new");
+});

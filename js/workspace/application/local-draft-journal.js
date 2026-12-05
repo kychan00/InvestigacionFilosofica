@@ -29,7 +29,7 @@ function decodeAccount(raw,uid){
   if(!shape(data,["schemaVersion","uid","entries"])||data.schemaVersion!==1||data.uid!==uid||!Array.isArray(data.entries)||data.entries.length>500)fail("INVALID","Registro local incompatible.");
   const keys=new Set();
   for(const e of data.entries){
-    if(!shape(e,["scope","pageId","sessionId","revision","updatedAt","snapshot"])||!rev(e.revision)||!time(e.updatedAt))fail("INVALID","Entrada local inválida.");
+    if(!shape(e,["scope","pageId","sessionId","revision","versionId","updatedAt","snapshot"])||!rev(e.revision)||!validBlockId(e.versionId)||!time(e.updatedAt))fail("INVALID","Entrada local inválida.");
     validateScope(e.scope);checkId(e.pageId);checkId(e.sessionId);
     const k=keyOf(e.scope,e.pageId,e.sessionId);
     if(keys.has(k))fail("INVALID","Entrada local duplicada.");keys.add(k);
@@ -40,10 +40,10 @@ function decodeAccount(raw,uid){
 // Port transact(uid, decide) must atomically read and replace one account.
 // decide(raw|null) is synchronous and returns {next: string|null, result}.
 // The port resolves only after commit. No cross-account enumeration.
-export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,isAuthorized,now=()=>Date.now()}){
+export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,isAuthorized,now=()=>Date.now(),allocateVersionId=()=>globalThis.crypto.randomUUID()}){
   checkId(uid);checkId(sessionId);
   const owner=freeze({...validateScope(scope)});
-  if(typeof enabled!=="boolean"||typeof isAuthorized!=="function"||typeof now!=="function"||typeof port?.transact!=="function")fail("INVALID","Configuración local inválida.");
+  if(typeof enabled!=="boolean"||typeof isAuthorized!=="function"||typeof now!=="function"||typeof allocateVersionId!=="function"||typeof port?.transact!=="function")fail("INVALID","Configuración local inválida.");
   let closed=false;
   function guard(){if(closed||!enabled||isAuthorized(uid,owner)!==true)fail("READ_ONLY","Recuperación local no autorizada.");}
   function run(decide){
@@ -55,39 +55,41 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
     if(bytes(next)>DRAFT_JOURNAL_BYTES||data.entries.length>500)fail("LIMIT","Límite local alcanzado; conserve o exporte su borrador.");
     return {next,result};
   };
-  function save(snapshot,{expectedRevision=0}={}){
+  function save(snapshot,{expectedRevision=0,expectedVersionId=null}={}){
     guard();
-    if(!validBlockId(snapshot?.pageId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0)fail("INVALID","Revisión local inválida.");
+    if(!validBlockId(snapshot?.pageId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(expectedRevision===0?expectedVersionId!==null:!validBlockId(expectedVersionId)))fail("INVALID","Revisión local inválida.");
     const pageId=snapshot.pageId;
     // Copy at invocation, so a later edit cannot mutate queued evidence.
     decodePending(snapshot,owner,pageId);
     const copy=JSON.parse(JSON.stringify(snapshot));
     return run(data=>{
       const k=keyOf(owner,pageId,sessionId),index=data.entries.findIndex(e=>keyOf(e.scope,e.pageId,e.sessionId)===k),old=data.entries[index];
-      if((old?.revision??0)!==expectedRevision)fail("CONFLICT","El borrador local cambió.");
+      if((old?.revision??0)!==expectedRevision||(old?.versionId??null)!==expectedVersionId)fail("CONFLICT","El borrador local cambió.");
       if(expectedRevision===Number.MAX_SAFE_INTEGER)fail("LIMIT","Revisión local agotada.");
       const updatedAt=now();if(!time(updatedAt))fail("INVALID","Fecha local inválida.");
-      const entry={scope:owner,pageId,sessionId,revision:expectedRevision+1,updatedAt,snapshot:copy};
+      const versionId=allocateVersionId();checkId(versionId);
+      if(versionId===expectedVersionId||data.entries.some(e=>e.versionId===versionId))fail("INVALID","Identidad de versión local repetida.");
+      const entry={scope:owner,pageId,sessionId,revision:expectedRevision+1,versionId,updatedAt,snapshot:copy};
       if(index<0)data.entries.push(entry);else data.entries[index]=entry;
-      return pack(data,freeze({pageId,sessionId,revision:entry.revision,updatedAt}));
+      return pack(data,freeze({pageId,sessionId,revision:entry.revision,versionId,updatedAt}));
     });
   }
   function list(pageId){
     checkId(pageId);
     return run((data,raw)=>{
       const at=now();if(!time(at))fail("INVALID","Fecha local inválida.");
-      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId).map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decodePending(e.snapshot,owner,pageId)}));
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId).map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decodePending(e.snapshot,owner,pageId)}));
       return {next:raw,result:freeze(entries)};
     });
   }
   // Explicitly reviewed deletion only, or caller-verified confirmation.
   // CAS prevents a late acknowledgement from deleting a newer draft.
-  function remove({pageId,sourceSessionId,expectedRevision,reason}){
+  function remove({pageId,sourceSessionId,expectedRevision,expectedVersionId,reason}){
     checkId(pageId);checkId(sourceSessionId);
-    if(!rev(expectedRevision)||!["discardReviewed","confirmedByCaller"].includes(reason))fail("INVALID","Eliminación local no autorizada.");
+    if(!rev(expectedRevision)||!validBlockId(expectedVersionId)||!["discardReviewed","confirmedByCaller"].includes(reason))fail("INVALID","Eliminación local no autorizada.");
     return run(data=>{
       const k=keyOf(owner,pageId,sourceSessionId),i=data.entries.findIndex(e=>keyOf(e.scope,e.pageId,e.sessionId)===k);
-      if(i<0||data.entries[i].revision!==expectedRevision)fail("CONFLICT","El borrador local cambió.");
+      if(i<0||data.entries[i].revision!==expectedRevision||data.entries[i].versionId!==expectedVersionId)fail("CONFLICT","El borrador local cambió.");
       data.entries.splice(i,1);
       return data.entries.length?pack(data,true):{next:null,result:true};
     });
