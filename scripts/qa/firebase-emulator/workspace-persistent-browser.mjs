@@ -175,6 +175,13 @@ try{
  await editor.getByText("Nuevo o",{exact:true}).waitFor();
  await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
  snap=await session.readPage("b");assert.equal(snap.blocks.find(b=>b.id===created.id).payload.content.map(x=>x.text).join(""),"Nuevo o");
+ async function assertFocusedParagraph(index){
+  const paragraph=editor.locator("p").nth(index-1);
+  assert.equal(await paragraph.evaluate(node=>{
+   const selection=node.ownerDocument.getSelection();
+   return !!selection?.isCollapsed&&node.contains(selection.anchorNode)&&node.closest(".tiptap")===node.ownerDocument.activeElement;
+  }),true,"Confirmed operation must restore the caret inside its exact paragraph");
+ }
  async function action(label,index,count){
   const toggle=btn("Acciones del bloque");
   assert.equal(await toggle.getAttribute("aria-expanded"),"false","Fresh menu must be closed");
@@ -191,10 +198,13 @@ try{
  }
  const duplicate=await action("Duplicar",2,2);assert.equal(duplicate.kind,"duplicate");assert.equal(duplicate.id,created.id);
  snap=await session.readPage("b");assert.deepEqual(snap.blocks.filter(b=>b.status==="active").map(b=>b.id),["y",created.id,duplicate.newId]);
+ await assertFocusedParagraph(3);
  const move=await action("Subir",3,3);assert.equal(move.kind,"move");assert.equal(move.id,duplicate.newId);assert.equal(move.beforeId,created.id);
  snap=await session.readPage("b");assert.equal(snap.structureRevision,4);assert.deepEqual(snap.blocks.filter(b=>b.status==="active").map(b=>b.id),["y",duplicate.newId,created.id]);
+ await assertFocusedParagraph(2);
  const archived=await action("Archivar",2,3);assert.equal(archived.id,duplicate.newId);
  snap=await session.readPage("b");assert.deepEqual(snap.blocks.filter(b=>b.status==="trashed").map(b=>b.id),[duplicate.newId]);
+ await assertFocusedParagraph(2);
  await page.getByLabel("Bloque archivado",{exact:true}).selectOption(duplicate.newId);
  await btn("Restaurar bloque").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
  snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,3);assert.equal(snap.blocks.find(b=>b.id===duplicate.newId).status,"active");

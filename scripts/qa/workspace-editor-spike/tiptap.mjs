@@ -219,12 +219,21 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     editor.state.doc.forEach((n,pos)=>{if(n.attrs.blockId===id)point={n,pos};});
     if(!point)return false;
     const {n,pos}=point,state=editor.state;
-    const sel=n.isTextblock?TextSelection.create(state.doc,pos+1+Math.max(0,Math.min(offset,n.content.size))):n.isAtom&&NodeSelection.isSelectable(n)?NodeSelection.create(state.doc,pos):Selection.near(state.doc.resolve(pos+1),1);
-    // Focus first, then install the desired selection. In WebKit the
-    // focus operation itself can restore a prior DOM selection.
+    // Selection.near may leave an empty list and enter its neighbour.
+    // Select the first item text explicitly or the empty list as a node.
+    let sel;
+    if(n.isTextblock)sel=TextSelection.create(state.doc,pos+1+Math.max(0,Math.min(offset,n.content.size)));
+    else if(n.type.name==="list"&&n.childCount&&n.firstChild.firstChild?.isTextblock)
+      sel=TextSelection.create(state.doc,pos+3+Math.max(0,Math.min(offset,n.firstChild.firstChild.content.size)));
+    else if(NodeSelection.isSelectable(n))sel=NodeSelection.create(state.doc,pos);
+    else return false;
+    // Focus before installing the selection; no second focus call that
+    // could restore a stale selection. Confirm the actual canonical identity.
     editor.view.focus();
+    if(editor.view.state.doc!==state.doc)return false;
     editor.view.dispatch(editor.view.state.tr.setSelection(sel));
-    editor.view.focus();return true;
+    const actual=selection();
+    return actual.anchor?.id===id&&actual.head?.id===id&&editor.view.hasFocus();
   },setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     get compositionCanFinish(){return compositionEnded&&controller.composing;},
     finishComposition(){if(!compositionEnded||!controller.composing)return false;clearTimeout(compositionTimer);scheduleCompositionFinish(++compositionGeneration);return true;},

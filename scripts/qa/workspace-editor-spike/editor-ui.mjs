@@ -15,7 +15,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const recovery=E("section",{className:"if-ws-editor-recovery",attrs:{hidden:true,"aria-label":"Recuperar borrador enriquecido"}});
   const feedback=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
   const host=E("div",{className:"if-ws-rich-document"});
-  let mounted=null,actionAnchor=null,confirmation=false,referenceAnchor=null,structureBlocked=false;
+  let mounted=null,actionAnchor=null,pointerActionTarget=null,confirmation=false,referenceAnchor=null,structureBlocked=false;
   const own=c=>{life.addCleanup(()=>c.destroy());return c;};
   const button=(label,onPress,extra={})=>own(createButton({label,onPress,variant:"ghost",...extra},doc));
   function context(){
@@ -60,19 +60,29 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const insert=button("Insertar bloque",()=>run({kind:"insert",type:select.value,beforeId:context().beforeId}),{variant:"primary"});
   const convert=button("Convertir / en bloque",()=>run({kind:"convertSlash",id:context().id,type:select.value}));
   const convertSlot=E("div",{attrs:{hidden:true},children:[convert.element]});
-  const actionToggle=preservePointerSelection(button("Acciones del bloque",()=>{
+  const actionToggle=preservePointerSelection(button("Acciones del bloque",event=>{
+    // A pointer can move DOM focus before click (particularly on touch).
+    // Resolve the identity captured at pointerdown, not a later caret.
+    const captured=event.detail!==0?pointerActionTarget:null;
+    pointerActionTarget=null;
     if(actionAnchor!==null){closeActions();refresh();return;}
-    const c=context();
+    const c=captured===null?context():richBlockContext(model,{anchorId:captured.id,headId:captured.id});
     if(c.id&&!structureBlocked&&!mounted?.blocked)actionAnchor=c.id;
     refresh();
   }));
+  life.listen(doc,"pointerdown",()=>{pointerActionTarget=null;},{capture:true});
+  life.listen(actionToggle.element,"pointerdown",event=>{
+    if(event.isPrimary&&event.button===0)pointerActionTarget={id:context().id};
+  });
+  life.listen(doc,"pointercancel",()=>{pointerActionTarget=null;},{capture:true});
+  life.listen(actionToggle.element,"keydown",()=>{pointerActionTarget=null;});
   actionToggle.element.setAttribute("aria-expanded","false");
   const actionTarget=E("p",{className:"if-ws-kicker",attrs:{hidden:true,"aria-label":"Bloque de las acciones"}});
   const blockActions=[
     ["Subir",c=>c.canUp,c=>({kind:"move",id:c.id,beforeId:c.upBeforeId})],
     ["Bajar",c=>c.canDown,c=>({kind:"move",id:c.id,beforeId:c.downBeforeId})],
     ["Duplicar",c=>!!c.id,c=>({kind:"duplicate",id:c.id})],
-    ["Unir con siguiente",c=>c.canJoin,c=>({kind:"join",id:c.id,followingId:c.followingId})],
+    ["Unir con siguiente",c=>c.canJoin,c=>({kind:"join",id:c.id,followingId:c.followingId,offset:c.joinOffset})],
     ["Archivar",c=>!!c.id,c=>({kind:"archive",id:c.id})]
   ].map(([label,allowed,intent])=>({allowed,b:preservePointerSelection(button(label,()=>{
     const c=actionContext();
@@ -129,12 +139,12 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     undo.update({disabled:blocked||!model.localHistory.canUndo});redo.update({disabled:blocked||!model.localHistory.canRedo});
     const target=actionContext();
     if(actionAnchor!==null&&!target.id)closeActions();
-    const menuOpen=actionAnchor!==null&&!!target.id&&!blocked;
+    const menuOpen=actionAnchor!==null&&!!target.id&&!structuralBlocked;
     actionToggle.update({disabled:structuralBlocked||(!c.id&&!menuOpen)});
     const expandedValue=String(menuOpen);
     if(actionToggle.element.getAttribute("aria-expanded")!==expandedValue)actionToggle.element.setAttribute("aria-expanded",expandedValue);
-    actions.hidden=!menuOpen;
-    actionTarget.hidden=!menuOpen;
+    if(actions.hidden===menuOpen)actions.hidden=!menuOpen;
+    if(actionTarget.hidden===menuOpen)actionTarget.hidden=!menuOpen;
     if(menuOpen){
       const activeBlocks=model.active(),index=activeBlocks.findIndex(b=>b.id===target.id);
       const description="Bloque "+(index+1)+" de "+activeBlocks.length+" · "+(types.find(([type])=>type===target.type)?.[1]??"Referencia");

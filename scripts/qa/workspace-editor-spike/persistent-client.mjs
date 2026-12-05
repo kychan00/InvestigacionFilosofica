@@ -4,6 +4,7 @@ import {equalRepositoryPayload as equal} from "../../../js/workspace/application
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {createButton} from "../../../js/shared/ui/button.js";
 import {planStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
+import {structuralFocusTarget} from "../../../js/workspace/application/rich-editor-actions.js";
 const root=document.getElementById("spike"),feedback=document.getElementById("consult");
 const capability=document.querySelector('meta[name="workspace-capability"]').content;
 const scope={scopeKind:"project",projectId:"p"};
@@ -119,14 +120,11 @@ async function structure(state,intent){
   if(ack.status!=="confirmed"||ack.structureRevision!==revision||!Array.isArray(ack.blocks)||ack.blocks.length!==changes.length||
    new Set(ack.blocks.map(b=>b.id)).size!==changes.length||ack.blocks.some(b=>b.lastOperationId!==op.operationId||!changes.some(c=>equal(c.after,canonical(b)))))throw Error("Confirmación no verificable");
   const page=await api("/api/page/"+state.pageId);
-  if(!page.writable||page.page.id!==state.pageId||page.structureRevision!==revision||page.blocks.length!==expected.size||page.blocks.some(b=>!equal(expected.get(b.id),canonical(b))))throw Error("Estructura posterior distinta");
+  if(!page.writable||page.page.id!==state.pageId||page.structureRevision!==revision||page.blocks.length!==expected.size||new Set(page.blocks.map(b=>b.id)).size!==expected.size||page.blocks.some(b=>!equal(expected.get(b.id),canonical(b))))throw Error("Estructura posterior distinta");
   if(changes.length){
    const next=build(page);mount(next);
-   const focus=op.intent.newId??op.intent.id;
-   const oldIndex=records.filter(b=>b.status==="active").sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id)).findIndex(b=>b.id===focus);
-   const remaining=next.model.active();
-   const target=next.model.get(focus)?.status==="active"?focus:remaining[Math.min(Math.max(oldIndex,0),remaining.length-1)]?.id;
-   if(target)focusAfter={state:next,id:target,offset:intent.kind==="join"?(intent.offset??0):0};
+   const target=structuralFocusTarget(records,next.model.active(),op.intent);
+   if(target)focusAfter={state:next,...target};
   }
   confirmed=true;
  }catch(error){
@@ -139,10 +137,12 @@ async function structure(state,intent){
   setBusy(false);
   // Focus only after the editor becomes interactive again. WebKit can
   // ignore a focus request while the replacement surface is inert.
+  let focusRestored=true;
   if(focusAfter&&!structuralRecovery&&active===focusAfter.state){
-   try{active.ui.focusBlock(focusAfter.id,focusAfter.offset);}catch{/* A focus failure must not turn a committed transaction into a failed write. */}
+   try{focusRestored=active.ui.focusBlock(focusAfter.id,focusAfter.offset);}catch{focusRestored=false;}
   }
-  if(confirmed)feedback.textContent="Estructura guardada en el emulador.";
+  // A failed focus is not a failed transaction; report the distinction.
+  if(confirmed)feedback.textContent=focusRestored?"Estructura guardada en el emulador.":"Estructura guardada en el emulador. No se pudo recuperar el foco; seleccione un bloque.";
  }
 }
 async function recoverStructure(){
