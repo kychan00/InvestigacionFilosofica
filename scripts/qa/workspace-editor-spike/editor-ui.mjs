@@ -15,14 +15,26 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const recovery=E("section",{className:"if-ws-editor-recovery",attrs:{hidden:true,"aria-label":"Recuperar borrador enriquecido"}});
   const feedback=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
   const host=E("div",{className:"if-ws-rich-document"});
-  let mounted=null,expanded=false,confirmation=false,referenceAnchor=null,structureBlocked=false;
+  let mounted=null,actionAnchor=null,confirmation=false,referenceAnchor=null,structureBlocked=false;
   const own=c=>{life.addCleanup(()=>c.destroy());return c;};
   const button=(label,onPress,extra={})=>own(createButton({label,onPress,variant:"ghost",...extra},doc));
   function context(){
     const s=mounted?.selection();
     return richBlockContext(model,{anchorId:s?.anchor?.id,headId:s?.head?.id});
   }
-  function report(message){feedback.textContent=message;refresh();}
+  // A menu is a deliberate choice of block, not a moving cursor target.
+  // Toolbar focus/blur and WebKit selection updates must not change it.
+  function actionContext(){
+    return richBlockContext(model,{anchorId:actionAnchor,headId:actionAnchor});
+  }
+  function closeActions(){actionAnchor=null;}
+  function preservePointerSelection(control){
+    life.listen(control.element,"mousedown",event=>{
+      if(event.button===0)event.preventDefault();
+    });
+    return control;
+  }
+  function report(message){if(feedback.textContent!==message)feedback.textContent=message;refresh();}
   function run(intent){if(!mounted||mounted.blocked)return false;const ok=mounted.execute(intent);if(ok&&["insert","duplicate","restore","convertSlash","reference","listEdit"].includes(intent.kind))mounted.editor.view.focus();refresh();return ok;}
   function mark(type,attrs){
     if(!mounted||mounted.blocked)return;
@@ -48,15 +60,25 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const insert=button("Insertar bloque",()=>run({kind:"insert",type:select.value,beforeId:context().beforeId}),{variant:"primary"});
   const convert=button("Convertir / en bloque",()=>run({kind:"convertSlash",id:context().id,type:select.value}));
   const convertSlot=E("div",{attrs:{hidden:true},children:[convert.element]});
-  const actionToggle=button("Acciones del bloque",()=>{expanded=!expanded;refresh();});
+  const actionToggle=preservePointerSelection(button("Acciones del bloque",()=>{
+    if(actionAnchor!==null){closeActions();refresh();return;}
+    const c=context();
+    if(c.id&&!structureBlocked&&!mounted?.blocked)actionAnchor=c.id;
+    refresh();
+  }));
+  actionToggle.element.setAttribute("aria-expanded","false");
+  const actionTarget=E("p",{className:"if-ws-kicker",attrs:{hidden:true,"aria-label":"Bloque de las acciones"}});
   const blockActions=[
     ["Subir",c=>c.canUp,c=>({kind:"move",id:c.id,beforeId:c.upBeforeId})],
     ["Bajar",c=>c.canDown,c=>({kind:"move",id:c.id,beforeId:c.downBeforeId})],
     ["Duplicar",c=>!!c.id,c=>({kind:"duplicate",id:c.id})],
     ["Unir con siguiente",c=>c.canJoin,c=>({kind:"join",id:c.id,followingId:c.followingId})],
     ["Archivar",c=>!!c.id,c=>({kind:"archive",id:c.id})]
-  ].map(([label,allowed,intent])=>({allowed,b:button(label,()=>{const c=context();if(allowed(c))run(intent(c));})}));
-  actions.append(...blockActions.map(x=>x.b.element));
+  ].map(([label,allowed,intent])=>({allowed,b:preservePointerSelection(button(label,()=>{
+    const c=actionContext();
+    if(!structureBlocked&&c.id&&allowed(c)&&mounted&&!mounted.blocked)run(intent(c));
+  }))}));
+  actions.append(actionTarget,...blockActions.map(x=>x.b.element));
   const listKind=E("select",{className:"if-ui-input",attrs:{"aria-label":"Tipo de lista"},children:[E("option",{text:"Viñetas",attrs:{value:"bullet"}}),E("option",{text:"Numerada",attrs:{value:"ordered"}})]});
   const headingLevel=E("select",{className:"if-ui-input",attrs:{"aria-label":"Nivel de encabezado"},children:[1,2,3].map(n=>E("option",{text:"Nivel "+n,attrs:{value:String(n)}}))});
   life.listen(listKind,"change",()=>{run({kind:"listKind",id:context().id,value:listKind.value});refresh();});
@@ -105,9 +127,20 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     for(const b of [link,unlink,linkToggle])b.update({disabled:blocked||s.empty});
     resume.update({disabled:blocked});select.disabled=structuralBlocked;insert.update({disabled:structuralBlocked});convert.update({disabled:structuralBlocked});convertSlot.hidden=!c.canConvertSlash||blocked;
     undo.update({disabled:blocked||!model.localHistory.canUndo});redo.update({disabled:blocked||!model.localHistory.canRedo});
-    actionToggle.update({disabled:structuralBlocked||!c.id});actionToggle.element.setAttribute("aria-expanded",String(expanded&&!!c.id&&!blocked));
-    actions.hidden=!expanded||!c.id||blocked;
-    for(const {allowed,b} of blockActions)b.update({disabled:structuralBlocked||!allowed(c)});
+    const target=actionContext();
+    if(actionAnchor!==null&&!target.id)closeActions();
+    const menuOpen=actionAnchor!==null&&!!target.id&&!blocked;
+    actionToggle.update({disabled:structuralBlocked||(!c.id&&!menuOpen)});
+    const expandedValue=String(menuOpen);
+    if(actionToggle.element.getAttribute("aria-expanded")!==expandedValue)actionToggle.element.setAttribute("aria-expanded",expandedValue);
+    actions.hidden=!menuOpen;
+    actionTarget.hidden=!menuOpen;
+    if(menuOpen){
+      const activeBlocks=model.active(),index=activeBlocks.findIndex(b=>b.id===target.id);
+      const description="Bloque "+(index+1)+" de "+activeBlocks.length+" · "+(types.find(([type])=>type===target.type)?.[1]??"Referencia");
+      if(actionTarget.textContent!==description)actionTarget.textContent=description;
+    }
+    for(const {allowed,b} of blockActions)b.update({disabled:structuralBlocked||!menuOpen||!allowed(target)});
     const block=model.get(c.id),point=mounted.listPoint();
     listTools.hidden=blocked||c.type!=="list";headingTools.hidden=blocked||c.type!=="heading";
     if(c.type==="list")listKind.value=block.payload.kind;
@@ -134,9 +167,14 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});
+    // Only intentional editing gestures close the anchored menu.
+    // Do not close on blur/selectionUpdate from a toolbar interaction.
+    life.listen(host,"pointerdown",()=>{if(actionAnchor!==null){closeActions();refresh();}});
     life.listen(host,"keydown",event=>{
+      if(actionAnchor!==null){closeActions();refresh();}
+
       if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&!mounted.blocked){event.preventDefault();select.focus();}
     });
     refresh();return true;
-  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;if(structureBlocked)closeActions();refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

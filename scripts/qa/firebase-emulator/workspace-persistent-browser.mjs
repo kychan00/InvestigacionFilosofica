@@ -175,14 +175,29 @@ try{
  await editor.getByText("Nuevo o",{exact:true}).waitFor();
  await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
  snap=await session.readPage("b");assert.equal(snap.blocks.find(b=>b.id===created.id).payload.content.map(x=>x.text).join(""),"Nuevo o");
- await btn("Acciones del bloque").click();await btn("Duplicar").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
- snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,3);
- await btn("Acciones del bloque").click();await btn("Subir").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
- snap=await session.readPage("b");assert.equal(snap.structureRevision,4);
- await btn("Acciones del bloque").click();await btn("Archivar").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
- assert.equal((await session.readPage("b")).blocks.filter(b=>b.status==="trashed").length,1);
+ async function action(label,index,count){
+  const toggle=btn("Acciones del bloque");
+  assert.equal(await toggle.getAttribute("aria-expanded"),"false","Fresh menu must be closed");
+  await toggle.click();
+  assert.equal(await toggle.getAttribute("aria-expanded"),"true","Menu must stay open after pointer interaction");
+  const target=page.getByLabel("Bloque de las acciones",{exact:true});
+  await target.waitFor({state:"visible"});assert.match(await target.textContent(),new RegExp("^Bloque "+index+" de "+count+" ·"));
+  const command=btn(label);await command.waitFor({state:"visible"});assert.equal(await command.isEnabled(),true);
+  const request=page.waitForRequest(req=>req.url()===base+"/api/structure"&&req.method()==="POST");
+  await command.click();
+  const op=(await request).postDataJSON();
+  await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+  return op.intent;
+ }
+ const duplicate=await action("Duplicar",2,2);assert.equal(duplicate.kind,"duplicate");assert.equal(duplicate.id,created.id);
+ snap=await session.readPage("b");assert.deepEqual(snap.blocks.filter(b=>b.status==="active").map(b=>b.id),["y",created.id,duplicate.newId]);
+ const move=await action("Subir",3,3);assert.equal(move.kind,"move");assert.equal(move.id,duplicate.newId);assert.equal(move.beforeId,created.id);
+ snap=await session.readPage("b");assert.equal(snap.structureRevision,4);assert.deepEqual(snap.blocks.filter(b=>b.status==="active").map(b=>b.id),["y",duplicate.newId,created.id]);
+ const archived=await action("Archivar",2,3);assert.equal(archived.id,duplicate.newId);
+ snap=await session.readPage("b");assert.deepEqual(snap.blocks.filter(b=>b.status==="trashed").map(b=>b.id),[duplicate.newId]);
+ await page.getByLabel("Bloque archivado",{exact:true}).selectOption(duplicate.newId);
  await btn("Restaurar bloque").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
- assert.equal((await session.readPage("b")).blocks.filter(b=>b.status==="active").length,3);
+ snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,3);assert.equal(snap.blocks.find(b=>b.id===duplicate.newId).status,"active");
  await btn("Insertar bloque").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
  assert.equal((await session.readPage("b")).blocks.length,4);
  // Simulate a committed write with a lost response, require explicit read.
@@ -198,7 +213,7 @@ try{
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave and confirmed structural editing"}));
 }catch(error){
  const failed=context?.pages()[0];
- if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
+ if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
   if(process.env.RUNNER_TEMP)try{await failed.screenshot({path:path.join(process.env.RUNNER_TEMP,"workspace-validation","persistent-failure.png"),fullPage:true});}catch{/* preserve original failure */}
  }
  throw error;

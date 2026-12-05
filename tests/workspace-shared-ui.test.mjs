@@ -106,3 +106,17 @@ test("search uses native search type and IME does not emit intermediate text", (
   assert.deepEqual(values,["漢"]);
   f.destroy();
 });
+
+test("unchanged toolbar refresh preserves label and icon text nodes", () => {
+  const doc=fixtureDocument(); const b=createButton({label:"Acciones del bloque",icon:"+"},doc);
+  for(const node of b.element.children.slice(0,2)){
+    let text=node.textContent,writes=0;
+    Object.defineProperty(node,"textContent",{get:()=>text,set:value=>{writes++;text=value;}});
+    b.update({disabled:false});b.update({disabled:false});
+    assert.equal(writes,0);
+  }
+  b.update({label:"Otro bloque",icon:"−"});
+  assert.equal(b.element.children[1].textContent,"Otro bloque");
+  assert.equal(b.element.children[0].textContent,"−");
+  b.destroy();
+});

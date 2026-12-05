@@ -109,7 +109,7 @@ async function structure(state,intent){
   op={operationId:crypto.randomUUID(),pageId:state.pageId,expectedStructureRevision:state.structureRevision,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent:structuralIntent(intent)};
   changes=planStructuralOperation({op,scope,records,structureRevision:state.structureRevision,hasId:id=>state.baseline.has(id)});
  }catch{feedback.textContent="Operación estructural no disponible.";return;}
- setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false,focusAfter=null;
+ setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false,focusAfter=null,confirmed=false;
  try{
   dispatched=true;
   const ack=await api("/api/structure",op);
@@ -123,9 +123,12 @@ async function structure(state,intent){
   if(changes.length){
    const next=build(page);mount(next);
    const focus=op.intent.newId??op.intent.id;
-   if(focus&&next.model.get(focus)?.status==="active")focusAfter={state:next,id:focus,offset:intent.kind==="join"?(intent.offset??0):0};
+   const oldIndex=records.filter(b=>b.status==="active").sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id)).findIndex(b=>b.id===focus);
+   const remaining=next.model.active();
+   const target=next.model.get(focus)?.status==="active"?focus:remaining[Math.min(Math.max(oldIndex,0),remaining.length-1)]?.id;
+   if(target)focusAfter={state:next,id:target,offset:intent.kind==="join"?(intent.offset??0):0};
   }
-  feedback.textContent="Estructura guardada en el emulador.";
+  confirmed=true;
  }catch(error){
   if(dispatched){
    structuralRecovery={op,pageId:state.pageId};
@@ -136,7 +139,10 @@ async function structure(state,intent){
   setBusy(false);
   // Focus only after the editor becomes interactive again. WebKit can
   // ignore a focus request while the replacement surface is inert.
-  if(focusAfter&&!structuralRecovery&&active===focusAfter.state)active.ui.focusBlock(focusAfter.id,focusAfter.offset);
+  if(focusAfter&&!structuralRecovery&&active===focusAfter.state){
+   try{active.ui.focusBlock(focusAfter.id,focusAfter.offset);}catch{/* A focus failure must not turn a committed transaction into a failed write. */}
+  }
+  if(confirmed)feedback.textContent="Estructura guardada en el emulador.";
  }
 }
 async function recoverStructure(){
@@ -221,6 +227,7 @@ async function resolve(choice){
  finally{updateReviewButton();setBusy(false);}
 }
 function mount(next){
+ next.ui.element.inert=busy||!!structuralRecovery;
  host.append(next.ui.element);
  try{if(!next.ui.mount())throw Error("Editor no disponible.");}catch(e){next.ui.destroy();next.controller.close();throw e;}
  // Mount verified next editor before disposing previous, but hide the
