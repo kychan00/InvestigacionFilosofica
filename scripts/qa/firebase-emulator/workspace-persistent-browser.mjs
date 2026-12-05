@@ -275,7 +275,31 @@ try{
  await second.getByText("Copia local eliminada. No se modificó Firestore.",{exact:true}).waitFor();
  assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
  await secondBtn("Consultar borradores locales").click();await second.getByText("No hay copias locales en esta página.",{exact:true}).waitFor();
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery and discard"}));
+ // A separate clean tab joins the same consent epoch explicitly.
+ const third=await context.newPage();third.on("pageerror",e=>errors.push(e.message));
+ await third.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}if(route.request().method()==="POST")recoveryWrites++;return route.continue();});
+ await third.goto(base+"/persistent");
+ await third.locator(".if-ws-rich-document .tiptap").getByText("Versión definitiva borrador local",{exact:true}).waitFor();
+ await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
+ await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await secondBtn("Privacidad de copias locales").click();
+ const privacy=second.getByRole("region",{name:"Privacidad de recuperación local"});await privacy.waitFor();
+ assert.equal(await secondBtn("Eliminar copias del alcance").isDisabled(),true);
+ await privacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
+ await secondBtn("Desactivar y conservar copias").click();
+ await second.getByText("Copias conservadas. Captura local desactivada.",{exact:true}).waitFor();
+ await third.evaluate(()=>window.dispatchEvent(new Event("focus")));
+ await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Autorización local revocada. La captura anterior no puede escribir.",{exact:true}).waitFor();
+ await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
+ await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await third.getByRole("button",{name:"Privacidad de copias locales",exact:true}).click();
+ await third.getByLabel("Alcance de privacidad local",{exact:true}).selectOption("scope");
+ const thirdPrivacy=third.getByRole("region",{name:"Privacidad de recuperación local"});
+ await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
+ await third.getByRole("button",{name:"Eliminar copias del alcance",exact:true}).click();
+ await third.getByText(/Copias del alcance eliminadas:/).waitFor();
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery, discard and consent"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}

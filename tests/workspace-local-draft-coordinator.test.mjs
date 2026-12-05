@@ -67,3 +67,13 @@ test("close flushes, retains evidence, unsubscribes and never sends remotely",as
 test("subscriber failures cannot change remote acknowledgement",async()=>{
  const s=setup();const unsubscribe=s.c.subscribe(()=>{throw Error("observer");});s.c.stage("a",payload("one"));assert.equal(await s.c.flush("a"),true);unsubscribe();await s.coordinator.flush();assert.equal(s.raw,null);
 });
+
+test("settled coordinator detaches after policy revocation without further journal writes",async()=>{
+ const s=setup();s.c.stage("a",payload("retained"));await s.coordinator.flush();const before=s.writes.length;
+ assert.equal(s.coordinator.detachSettled(),true);s.c.stage("a",payload("later"));assert.equal(s.writes.length,before);assert.equal(s.coordinator.status().state,"closed");
+});
+test("unsettled coordinator exposes immutable recovery evidence and refuses detach",async()=>{
+ const s=setup();s.c.stage("a",payload("pending"));assert.equal(s.coordinator.detachSettled(),false);
+ const evidence=s.coordinator.recoverySnapshot();assert.equal(evidence.blocks[0].draft.content[0].text,"pending");assert.equal(Object.isFrozen(evidence.blocks[0].draft),true);
+ assert.equal(await s.coordinator.flush(),true);assert.equal(s.coordinator.detachSettled(),true);
+});

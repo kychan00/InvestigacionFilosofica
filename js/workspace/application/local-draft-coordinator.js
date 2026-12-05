@@ -95,5 +95,15 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
       unsubscribe();clearTimer();closed=true;notify();return true;
     }finally{closing=false;}
   }
-  return Object.freeze({status,flush,retry,close});
+  // After a caller-confirmed policy change, no new local transaction may
+  // start. A settled writer can detach without touching the revoked epoch.
+  function detachSettled(){
+    if(closed)return true;
+    if(task||closing||error||!settled())return false;
+    unsubscribe();clearTimer();closed=true;notify();return true;
+  }
+  // Revocation or storage failure may leave evidence only in memory.
+  // Export is not a claim that a file was saved.
+  function recoverySnapshot(){return immutable(JSON.parse(JSON.stringify(desired)));}
+  return Object.freeze({status,flush,retry,close,detachSettled,recoverySnapshot});
 }
