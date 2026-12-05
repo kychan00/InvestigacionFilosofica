@@ -261,7 +261,21 @@ try{
  await second.getByText("Borrador recuperado guardado. La copia original se conserva para revisión.",{exact:true}).waitFor();
  assert.equal(recoveryWrites,1);const recoveredBlock=(await session.readPage("a")).blocks[0];
  assert.equal(recoveredBlock.revision,8);assert.equal(recoveredBlock.payload.content.map(s=>s.text).join(""),"Versión definitiva borrador local");
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery"}));
+ await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await secondBtn("Consultar borradores locales").click();await evidence.waitFor();
+ await secondBtn("Revisar eliminación de copia local").click();
+ const discard=second.getByRole("region",{name:"Revisión de eliminación local"});await discard.waitFor();
+ await discard.getByText(/Todos los borradores de esta copia coinciden/).waitFor();
+ assert.match(await discard.getByLabel("Copia completa para conservar",{exact:true}).inputValue(),/borrador local/);
+ assert.equal(await secondBtn("Eliminar copia local").isDisabled(),true);
+ await secondBtn("Conservar copia local").click();await discard.waitFor({state:"hidden"});
+ await secondBtn("Revisar eliminación de copia local").click();await discard.waitFor();
+ await discard.getByLabel("Confirmo eliminar toda esta copia local",{exact:true}).check();
+ await secondBtn("Eliminar copia local").click();
+ await second.getByText("Copia local eliminada. No se modificó Firestore.",{exact:true}).waitFor();
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ await secondBtn("Consultar borradores locales").click();await second.getByText("No hay copias locales en esta página.",{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery and discard"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
