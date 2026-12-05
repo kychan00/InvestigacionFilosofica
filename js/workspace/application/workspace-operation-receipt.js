@@ -4,7 +4,7 @@ const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototy
 const stable=v=>Array.isArray(v)?v.map(stable):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().map(k=>[k,stable(v[k])])):v;
 const rev=n=>Number.isSafeInteger(n)&&n>=1;
 const digestOk=v=>typeof v==="string"&&/^[a-f0-9]{64}$/.test(v);
-const kinds=["template","pageMove","blockMove","complex","restoreCheckpoint"];
+const kinds=["template","freePage","pageMove","blockMove","complex","restoreCheckpoint","save","named"];
 // Separate from the client codec allowlist. Only a trusted executor may
 // create/read this proposed collection; candidate rules deny it.
 export function operationReceiptPath(uid,scope,operationId){
@@ -22,17 +22,20 @@ export async function fingerprintOperation({actor,request,digest}){
 }
 function summaryFields(request){
  return ["status","synthetic","operationId","kind","pageId","writeCount","noOp",
- ...(request.kind==="template"||request.kind==="pageMove"?["treeRevision"]:request.kind==="restoreCheckpoint"?["blockId","blockRevision","checkpointId"]:["structureRevision"])];
+ ...(["template","freePage","pageMove"].includes(request.kind)?["treeRevision"]:["restoreCheckpoint","named"].includes(request.kind)?["blockId","blockRevision","checkpointId"]:request.kind==="save"?["blockId","blockRevision"]:["structureRevision"])];
 }
 function validateSummary(s,request){
  const op=request.operation;
- const target=request.kind==="template"||request.kind==="pageMove"?op.intent.id:op.pageId;
+ const target=["template","freePage","pageMove"].includes(request.kind)?op.intent.id:op.pageId;
  if(!kinds.includes(request.kind)||!exact(s,summaryFields(request))||s.status!=="confirmed"||s.synthetic!==true||
  s.kind!==request.kind||s.operationId!==op.operationId||s.pageId!==target||
  !Number.isSafeInteger(s.writeCount)||s.writeCount<0||s.writeCount>19||s.noOp!==(s.writeCount===0))
  fail("INVALID","Recibo de operación incompatible.");
- if(request.kind==="template"||request.kind==="pageMove"){
-  if(!rev(s.treeRevision)||s.treeRevision!==op.expectedTreeRevision+(s.noOp?0:1)||request.kind==="template"&&(s.noOp||s.writeCount!==op.intent.blockIds.length+2))fail("INVALID","Revisión de árbol incompatible.");
+ if(["template","freePage","pageMove"].includes(request.kind)){
+  if(!rev(s.treeRevision)||s.treeRevision!==op.expectedTreeRevision+(s.noOp?0:1)||["template","freePage"].includes(request.kind)&&(s.noOp||s.writeCount!==op.intent.blockIds.length+2))fail("INVALID","Revisión de árbol incompatible.");
+ }else if(request.kind==="save"||request.kind==="named"){
+  if(s.noOp||s.writeCount!==1||s.blockId!==op.blockId||!rev(s.blockRevision)||s.blockRevision!==op.expectedRevision+(request.kind==="save"?1:0))fail("INVALID","Recibo de contenido incompatible.");
+  if(request.kind==="named")operationReceiptPath("receipt",request.scope,s.checkpointId);
  }else if(request.kind==="restoreCheckpoint"){
   if(s.noOp||s.writeCount!==2||s.blockId!==op.blockId||!rev(s.blockRevision)||s.blockRevision!==op.expectedRevision+1||s.checkpointId===op.checkpointId)fail("INVALID","Recibo de restauración incompatible.");
   operationReceiptPath("receipt",request.scope,s.checkpointId);

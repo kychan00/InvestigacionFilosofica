@@ -24,11 +24,11 @@ export function estimateTemplateRuleBudget(templateId){
 // obtain actor and EVERY observation inside the same authorized transaction,
 // not from a browser request or import. No SDK, I/O, credentials or writes.
 // No token returned by this function authorizes execution.
-export function planFirestoreTemplateCreation({actor,scope,operation,observation}){
+function planPageCreation({actor,scope,operation,observation},free){
   if(!actor||actor.emailVerified!==true)fail("UNAUTHENTICATED","Identidad verificada requerida.");
   validatePageTreeOperation(operation);
   const i=operation.intent;
-  if(i.kind!=="create"||i.templateId==="free")fail("INVALID","Solo creación de plantilla académica.");
+  if(i.kind!=="create"||(i.templateId==="free")!==free)fail("INVALID","Clase de creación incompatible.");
   const template=pageTemplate(i.templateId);
   const pagePath=workspaceDocumentPath(actor.uid,scope,"wsPages",i.id),rootPath=pagePath.slice(0,-2);
   if(i.blockIds.length!==template.sections.length)fail("INVALID","Identidades de plantilla incompletas.");
@@ -66,5 +66,8 @@ export function planFirestoreTemplateCreation({actor,scope,operation,observation
   ];
   return freeze({protocol:"trusted-template-v1",authorized:false,clientRulesSupported:false,requiresSingleTransaction:true,
     scope:{...scope},operationId:operation.operationId,expectedTreeRevision:root.treeRevision,treeRevision:root.treeRevision+1,
-    pageId:i.id,blockIds:[...i.blockIds],writes,clientBudgetEstimate:estimateTemplateRuleBudget(i.templateId)});
+    pageId:i.id,blockIds:[...i.blockIds],writes,clientBudgetEstimate:free?null:estimateTemplateRuleBudget(i.templateId)});
 }
+
+export const planFirestoreTemplateCreation=args=>planPageCreation(args,false);
+export const planFirestoreFreePageCreation=args=>planPageCreation(args,true);

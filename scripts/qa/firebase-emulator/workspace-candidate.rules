@@ -57,44 +57,14 @@ service cloud.firestore {
     function writableRoot(d,personal) {
       return readableRoot(d,personal) && d.status == 'active';
     }
-    // Bounded nonrecursive ancestor traversal. Each document is bound once;
-    // a terminal page is carried forward without any extra getAfter call.
+    // Nested editing is service-routed in this candidate. No recursive
+    // client rule evaluation, no reduction to the domain's eight levels.
     function activePage(d) {
       return d.schemaVersion == 1 && d.status == 'active' && counter(d.revision);
     }
-    function nextAncestor(uid,rc,rid,d) {
-      let parent = d.parentPageId;
-      return parent == null ? d :
-        (safeId(parent) ? getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(parent)).data : null);
-    }
-    function activeChain5(uid,rc,rid,pageId) {
-      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
-      let a2 = nextAncestor(uid,rc,rid,a1);
-      let a3 = nextAncestor(uid,rc,rid,a2);
-      let a4 = nextAncestor(uid,rc,rid,a3);
-      let a5 = nextAncestor(uid,rc,rid,a4);
-      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && a5.parentPageId == null;
-    }
-    function activeChain7(uid,rc,rid,pageId) {
-      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
-      let a2 = nextAncestor(uid,rc,rid,a1);
-      let a3 = nextAncestor(uid,rc,rid,a2);
-      let a4 = nextAncestor(uid,rc,rid,a3);
-      let a5 = nextAncestor(uid,rc,rid,a4);
-      let a6 = nextAncestor(uid,rc,rid,a5);
-      let a7 = nextAncestor(uid,rc,rid,a6);
-      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && activePage(a6) && activePage(a7) && a7.parentPageId == null;
-    }
-    function activeChain8(uid,rc,rid,pageId) {
-      let a1 = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
-      let a2 = nextAncestor(uid,rc,rid,a1);
-      let a3 = nextAncestor(uid,rc,rid,a2);
-      let a4 = nextAncestor(uid,rc,rid,a3);
-      let a5 = nextAncestor(uid,rc,rid,a4);
-      let a6 = nextAncestor(uid,rc,rid,a5);
-      let a7 = nextAncestor(uid,rc,rid,a6);
-      let a8 = nextAncestor(uid,rc,rid,a7);
-      return safeId(pageId) && activePage(a1) && activePage(a2) && activePage(a3) && activePage(a4) && activePage(a5) && activePage(a6) && activePage(a7) && activePage(a8) && a8.parentPageId == null;
+    function activeRootPage(uid,rc,rid,pageId) {
+      let p = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsPages/$(pageId)).data;
+      return safeId(pageId) && activePage(p) && p.parentPageId == null;
     }
     // Top-level payload validation only. No arbitrary recursive validation
     // of text runs or exact UTF-8 byte counts in Rules. Codec remains mandatory.
@@ -206,7 +176,7 @@ service cloud.firestore {
     function namedCheckpoint(uid,rc,rid,hid,h) {
       let b = getAfter(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(h.targetId)).data;
       return b.status == 'active' && checkpointMatches(h,hid,b,h.targetId,'named',b.revision)
-        && activeChain7(uid,rc,rid,b.pageId);
+        && activeRootPage(uid,rc,rid,b.pageId);
     }
     function destructiveCheckpoint(uid,rc,rid,hid,h) {
       let b = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(h.targetId);
@@ -219,52 +189,6 @@ service cloud.firestore {
         && after.lastOperationKind == 'structure' && after.lastOperationId == hid
         && before.lastOperationId != hid && before.status != after.status
         && checkpointMatches(h,hid,before,h.targetId,before.status == 'active' ? 'archive' : 'restore',after.revision);
-    }
-    function contentRestoreDelta(old,next) {
-      let keys = ['pageId','rank','status','revision','schemaVersion','type','typeVersion','payload','lastOperationId','lastOperationKind','createdAt','updatedAt'];
-      return old.keys().hasAll(keys) && old.keys().hasOnly(keys)
-        && next.keys().hasAll(keys) && next.keys().hasOnly(keys)
-        && knownBlock(old) && old.status == 'active'
-        && old.type in ['paragraph','heading','list','quoteText','todo']
-        && counter(next.revision) && next.revision == old.revision + 1
-        && next.diff(old).affectedKeys().hasOnly(['payload','revision','lastOperationId','lastOperationKind','updatedAt'])
-        && next.lastOperationKind == 'restoreCheckpoint' && safeId(next.lastOperationId)
-        && next.lastOperationId != old.lastOperationId && next.updatedAt == request.time
-        && next.updatedAt >= old.createdAt
-        && payloadAllowed(old.type,next.payload,next.payload);
-    }
-    function historicalSource(h,hid,b,bid,next) {
-      let s = h.snapshot;
-      return h.schemaVersion == 1 && h.targetType == 'block' && h.targetId == bid
-        && h.pageId == b.pageId && h.operationId == hid && h.createdAt is timestamp
-        && h.reason in ['named','archive','restore','restoreCheckpoint']
-        && counter(h.baseRevision) && counter(h.targetRevision)
-        && h.targetRevision <= b.revision
-        && (h.reason == 'named' ? h.targetRevision == h.baseRevision : h.targetRevision == h.baseRevision + 1)
-        && s.keys().hasAll(['id','pageId','rank','status','revision','schemaVersion','type','typeVersion','payload'])
-        && s.keys().hasOnly(['id','pageId','rank','status','revision','schemaVersion','type','typeVersion','payload'])
-        && s.id == bid && s.pageId == b.pageId && s.schemaVersion == 1
-        && s.type == b.type && s.typeVersion == b.typeVersion
-        && s.revision == h.baseRevision && counter(s.rank) && s.status in ['active','trashed']
-        && s.payload == next.payload;
-    }
-    function restoreContent(uid,rc,rid,bid,old,next) {
-      let hpath = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsRevisions/$(next.lastOperationId);
-      let h = getAfter(hpath).data;
-      let source = get(/databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsRevisions/$(h.sourceCheckpointId)).data;
-      return contentRestoreDelta(old,next)
-        && !exists(hpath) && h.targetId == bid && h.reason == 'restoreCheckpoint'
-        && historicalSource(source,h.sourceCheckpointId,old,bid,next)
-        && activeChain5(uid,rc,rid,old.pageId);
-    }
-    function restoreContentCheckpoint(uid,rc,rid,hid,h) {
-      let path = /databases/$(database)/documents/users/$(uid)/$(rc)/$(rid)/wsBlocks/$(h.targetId);
-      let before = get(path).data;
-      let after = getAfter(path).data;
-      return after.revision == before.revision + 1
-        && after.lastOperationKind == 'restoreCheckpoint'
-        && after.lastOperationId == hid && before.lastOperationId != hid
-        && checkpointMatches(h,hid,before,h.targetId,'restoreCheckpoint',after.revision);
     }
     // One new free page per root revision. Parent must already exist in
     // the same scope. No activation or template creation through this path.
@@ -297,9 +221,7 @@ service cloud.firestore {
       let before = get(path).data;
       let after = getAfter(path).data;
       return freePage(d) && treeCreationDelta(before,after,pid,personal)
-        && (d.parentPageId == null ||
-          (d.parentPageId != pid
-           && activeChain7(uid,rc,rid,d.parentPageId)));
+        && d.parentPageId == null;
     }
     // Insert exactly an empty canonical text block into an existing
     // root-level page; references and template content need another protocol.
@@ -356,11 +278,9 @@ service cloud.firestore {
           allow update: if ownerWrite(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && (request.resource.data.get('lastOperationKind','') == 'save'
-              ? ordinarySave(resource.data,request.resource.data) && activeChain8(uid,'projects',pid,resource.data.pageId)
-              : (request.resource.data.get('lastOperationKind','') == 'structure'
-                ? structuralBlock(uid,'projects',pid,entryId,resource.data,request.resource.data)
-                : request.resource.data.get('lastOperationKind','') == 'restoreCheckpoint'
-                  && restoreContent(uid,'projects',pid,entryId,resource.data,request.resource.data)));
+              ? ordinarySave(resource.data,request.resource.data) && activeRootPage(uid,'projects',pid,resource.data.pageId)
+              : request.resource.data.get('lastOperationKind','') == 'structure'
+                && structuralBlock(uid,'projects',pid,entryId,resource.data,request.resource.data));
           allow create: if ownerWrite(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && createEmptyBlock(uid,'projects',pid,entryId,request.resource.data);
@@ -383,10 +303,8 @@ service cloud.firestore {
             && safeId(request.resource.data.get('targetId',''))
             && (request.resource.data.get('reason','') == 'named'
               ? namedCheckpoint(uid,'projects',pid,entryId,request.resource.data)
-              : (request.resource.data.get('reason','') in ['archive','restore']
-                ? destructiveCheckpoint(uid,'projects',pid,entryId,request.resource.data)
-                : request.resource.data.get('reason','') == 'restoreCheckpoint'
-                  && restoreContentCheckpoint(uid,'projects',pid,entryId,request.resource.data)));
+              : request.resource.data.get('reason','') in ['archive','restore']
+                && destructiveCheckpoint(uid,'projects',pid,entryId,request.resource.data));
         }
       }
       match /workspace/personal {
@@ -399,11 +317,9 @@ service cloud.firestore {
           allow update: if ownerWrite(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && (request.resource.data.get('lastOperationKind','') == 'save'
-              ? ordinarySave(resource.data,request.resource.data) && activeChain8(uid,'workspace','personal',resource.data.pageId)
-              : (request.resource.data.get('lastOperationKind','') == 'structure'
-                ? structuralBlock(uid,'workspace','personal',entryId,resource.data,request.resource.data)
-                : request.resource.data.get('lastOperationKind','') == 'restoreCheckpoint'
-                  && restoreContent(uid,'workspace','personal',entryId,resource.data,request.resource.data)));
+              ? ordinarySave(resource.data,request.resource.data) && activeRootPage(uid,'workspace','personal',resource.data.pageId)
+              : request.resource.data.get('lastOperationKind','') == 'structure'
+                && structuralBlock(uid,'workspace','personal',entryId,resource.data,request.resource.data));
           allow create: if ownerWrite(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && createEmptyBlock(uid,'workspace','personal',entryId,request.resource.data);
@@ -426,10 +342,8 @@ service cloud.firestore {
             && safeId(request.resource.data.get('targetId',''))
             && (request.resource.data.get('reason','') == 'named'
               ? namedCheckpoint(uid,'workspace','personal',entryId,request.resource.data)
-              : (request.resource.data.get('reason','') in ['archive','restore']
-                ? destructiveCheckpoint(uid,'workspace','personal',entryId,request.resource.data)
-                : request.resource.data.get('reason','') == 'restoreCheckpoint'
-                  && restoreContentCheckpoint(uid,'workspace','personal',entryId,request.resource.data)));
+              : request.resource.data.get('reason','') in ['archive','restore']
+                && destructiveCheckpoint(uid,'workspace','personal',entryId,request.resource.data));
         }
       }
       // Settings and future workspace collections remain denied.

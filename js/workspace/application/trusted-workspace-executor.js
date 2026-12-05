@@ -1,9 +1,10 @@
 import {validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateStructuralOperation,planStructuralOperation} from "./structural-operation.js";
-import {planFirestoreTemplateCreation} from "./firestore-template-plan.js";
+import {planFirestoreTemplateCreation,planFirestoreFreePageCreation} from "./firestore-template-plan.js";
+import {planTrustedSave,planTrustedNamedCheckpoint,validateTrustedSave} from "./firestore-trusted-content-plan.js";
 import {planFirestorePageMovement,planFirestoreBlockMovement} from "./firestore-movement-plan.js";
 import {planFirestoreComplexStructure} from "./firestore-complex-structure-plan.js";
-import {validateRestoreCheckpoint} from "./block-checkpoint.js";
+import {validateRestoreCheckpoint,validateNamedCheckpoint} from "./block-checkpoint.js";
 import {planFirestoreCheckpointRestore} from "./firestore-checkpoint-restore-plan.js";
 import {workspaceDocumentPath,decodePageRecord,decodeBlockRecord,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {repositoryFail as fail,WorkspaceRepositoryError,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
@@ -14,16 +15,20 @@ import {operationReceiptPath,fingerprintOperation,createOperationReceipt,readOpe
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 const routes=Object.freeze({
-  template:planFirestoreTemplateCreation,pageMove:planFirestorePageMovement,
+  template:planFirestoreTemplateCreation,freePage:planFirestoreFreePageCreation,save:planTrustedSave,named:planTrustedNamedCheckpoint,pageMove:planFirestorePageMovement,
   blockMove:planFirestoreBlockMovement,complex:planFirestoreComplexStructure,restoreCheckpoint:planFirestoreCheckpointRestore
 });
 function canonicalRequest(request){
   if(!exact(request,["kind","scope","operation"])||!Object.hasOwn(routes,request.kind))fail("INVALID","Comando no disponible.");
   validateScope(request.scope);
   const op=request.operation;
-  if(request.kind==="template"||request.kind==="pageMove"){
+  if(["template","freePage","pageMove"].includes(request.kind)){
     validatePageTreeOperation(op);
-    if(request.kind==="template"?(op.intent.kind!=="create"||op.intent.templateId==="free"):op.intent.kind!=="move")fail("INVALID","Comando de árbol incompatible.");
+    if(request.kind==="pageMove"?op.intent.kind!=="move":op.intent.kind!=="create"||(op.intent.templateId==="free")!==(request.kind==="freePage"))fail("INVALID","Comando de árbol incompatible.");
+  }else if(request.kind==="save"){
+    validateTrustedSave(op);
+  }else if(request.kind==="named"){
+    validateNamedCheckpoint(op);
   }else if(request.kind==="restoreCheckpoint"){
     validateRestoreCheckpoint(op);
   }else{
@@ -67,9 +72,16 @@ async function observations(tx,actor,request,rootPath,reserve){
   if(!decodeWorkspaceRoot(scope,root).writable)fail("READ_ONLY","Ámbito no editable.");
   const pages=await inventory(tx,[...rootPath,"wsPages"],{});
   const observation={root,pages,complete:true};
-  if(kind==="template"){
+  if(kind==="template"||kind==="freePage"){
     observation.blockExistence=[];
     for(const id of op.intent.blockIds)observation.blockExistence.push({id,exists:(await tx.get(path("wsBlocks",id)))!==null});
+  }
+  if(kind==="save"||kind==="named"){
+    observation.block=await tx.get(path("wsBlocks",op.blockId));
+    if(kind==="named"){
+      const id=reserve(op.blockId);
+      observation.reservation={id,exists:(await tx.get(path("wsRevisions",id)))!==null};
+    }
   }
   if(kind==="restoreCheckpoint"){
     observation.block=await tx.get(path("wsBlocks",op.blockId));
@@ -162,7 +174,7 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
           pageId:plan.pageId,writeCount:plan.writes.length,noOp:plan.writes.length===0,
           ...(Object.hasOwn(plan,"treeRevision")?{treeRevision:plan.treeRevision}:{}),
           ...(Object.hasOwn(plan,"structureRevision")?{structureRevision:plan.structureRevision}:{}),
-          ...(Object.hasOwn(plan,"blockRevision")?{blockId:plan.blockId,blockRevision:plan.blockRevision,checkpointId:plan.checkpointId}:{})});
+          ...(Object.hasOwn(plan,"blockRevision")?{blockId:plan.blockId,blockRevision:plan.blockRevision,...(Object.hasOwn(plan,"checkpointId")?{checkpointId:plan.checkpointId}:{})}:{})});
         const writes=receiptPath?[...plan.writes,createOperationReceipt({actor,request:cmd,fingerprint,summary})]:plan.writes;
         if(writes.length){staged=true;await tx.stageWrites(Object.freeze(writes));}
         attempts.add(summary);
