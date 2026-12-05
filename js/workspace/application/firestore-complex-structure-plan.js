@@ -16,11 +16,11 @@ const supported=new Set(["duplicate","split","join","convertSlash"]);
 // the future trusted executor's single transaction, never browser data.
 // The executor may calculate required checkpoint targets before reading their
 // reserved IDs, but must finish ALL reads before its first write.
-export function planFirestoreComplexStructure({actor,scope,operation,observation}){
+function planStructure({actor,scope,operation,observation},basic){
   if(!actor||actor.emailVerified!==true)fail("UNAUTHENTICATED","Identidad verificada requerida.");
   validateStructuralOperation(operation);
   const i=operation.intent;
-  if(!supported.has(i.kind))fail("INVALID","Comando complejo no disponible.");
+  if(!(basic?["insert","archive","restore"].includes(i.kind):supported.has(i.kind)))fail("INVALID","Comando complejo no disponible.");
   const path=(collection,id)=>workspaceDocumentPath(actor.uid,scope,collection,id);
   path("wsPages",operation.operationId);path("wsPages",operation.pageId);
   if(!exact(observation,["root","pages","complete","blocks","completeBlocks","newBlock","checkpointExistence"])||
@@ -47,7 +47,7 @@ export function planFirestoreComplexStructure({actor,scope,operation,observation
   if(all.some(d=>d.metadata.lastOperationId===operation.operationId))fail("CONFLICT","Identidad operacional ya utilizada.");
   const model=createBlockDocument({pageId:operation.pageId,scope,initial:all.map(d=>d.record)});
   const records=model.snapshot(),target=model.get(i.id);
-  if(!target||target.status!=="active")fail("NOT_FOUND","Bloque no disponible.");
+  if(i.kind!=="insert"&&(!target||target.status!==(i.kind==="restore"?"trashed":"active")))fail("NOT_FOUND","Bloque no disponible.");
   if(i.newId){
     path("wsBlocks",i.newId);
     if(!exact(observation.newBlock,["id","exists"])||observation.newBlock.id!==i.newId||typeof observation.newBlock.exists!=="boolean")fail("INVALID","Falta lectura de existencia del nuevo bloque.");
@@ -71,9 +71,15 @@ export function planFirestoreComplexStructure({actor,scope,operation,observation
   const desired=model.active().map(b=>b.id);
   if(i.kind==="duplicate"||i.kind==="split")desired.splice(desired.indexOf(i.id)+1,0,i.newId);
   if(i.kind==="join")desired.splice(desired.indexOf(i.followingId),1);
+  if(basic){
+    const expected=createBlockDocument({pageId:operation.pageId,scope,initial:records});
+    if(i.kind==="insert")expected.insert({id:i.newId,type:i.type,beforeId:i.beforeId});
+    else if(i.kind==="archive")expected.trash(i.id);else expected.restore(i.id);
+    desired.splice(0,desired.length,...expected.active().map(b=>b.id));
+  }
   if(!equal(final.filter(b=>b.status==="active").sort(order).map(b=>b.id),desired))fail("INVALID","El orden planificado no coincide con el comando.");
   const writes=[],checkpoints=[];
-  if(changes.length)writes.push({method:"update",path:path("wsPages",operation.pageId),fields:{structureRevision:meta.structureRevision+1,lastStructureOperationId:operation.operationId,lastStructureBlockId:i.id},serverTimestampFields:["updatedAt"]});
+  if(changes.length)writes.push({method:"update",path:path("wsPages",operation.pageId),fields:{structureRevision:meta.structureRevision+1,lastStructureOperationId:operation.operationId,lastStructureBlockId:i.id??i.newId},serverTimestampFields:["updatedAt"]});
   for(const {before,after} of changes){
     if(after.pageId!==operation.pageId||before&&(before.id!==after.id||before.revision+1!==after.revision)||!before&&(after.id!==i.newId||after.revision!==1))fail("INVALID","Identidad o revisión incompatible.");
     const encoded=encodeBlockRecord(after,{lastOperationId:operation.operationId,lastOperationKind:"structure",createdAt:stamp,updatedAt:stamp},scope);
@@ -96,3 +102,6 @@ export function planFirestoreComplexStructure({actor,scope,operation,observation
     observedTreeRevision:root.treeRevision,expectedStructureRevision:meta.structureRevision,structureRevision:meta.structureRevision+(changes.length?1:0),
     authorized:false,clientRulesSupported:false,requiresSingleTransaction:true,noOp:!changes.length,changedIds:changes.map(c=>c.after.id),checkpoints,writes});
 }
+
+export const planFirestoreComplexStructure=args=>planStructure(args,false);
+export const planFirestoreBasicStructure=args=>planStructure(args,true);

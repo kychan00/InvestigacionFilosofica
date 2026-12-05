@@ -91,3 +91,19 @@ export function planFirestoreBlockMovement({actor,scope,operation,observation}){
   const writes=changed.length?[write(path("wsPages",operation.pageId),{structureRevision:meta.structureRevision+1,lastStructureOperationId:operation.operationId,lastStructureBlockId:i.id}),...changed]:[];
   return result("block",scope,operation,writes,{pageId:operation.pageId,observedTreeRevision:root.treeRevision,expectedStructureRevision:meta.structureRevision,structureRevision:meta.structureRevision+(changed.length?1:0),changedIds:changes.map(c=>c.after.id)});
 }
+
+export function planFirestorePageMetadata({actor,scope,operation,observation}){
+  validatePageTreeOperation(operation);
+  const i=operation.intent,fields={rename:"title",favorite:"favorite",icon:"icon",archive:"status",restore:"status"};
+  if(!Object.hasOwn(fields,i.kind))fail("INVALID","Comando de metadatos incompatible.");
+  const {path,rootPath,root,pages}=observe({actor,scope,operation,observation,blockMove:false});
+  if(root.treeRevision!==operation.expectedTreeRevision||root.lastTreeOperationId===operation.operationId)fail("CONFLICT","El árbol cambió.");
+  const prev=pages.get(i.id);
+  if(!prev)fail("NOT_FOUND","Página no disponible.");
+  const p=planPageTreeOperation({op:operation,scope,pages,treeRevision:root.treeRevision,hasBlockId:()=>true});
+  if(p.blocks.length||p.changed.length>1)fail("INVALID","Cambio de metadatos incompatible.");
+  const next=p.changed[0],field=fields[i.kind];
+  if(next&&(next.id!==i.id||next.revision!==prev.revision+1||!equal(omit(prev,[field,"revision"]),omit(next,[field,"revision"]))))fail("INVALID","Cambio de metadatos fuera de alcance.");
+  const writes=next?[write(rootPath,{treeRevision:root.treeRevision+1,lastTreeOperationId:operation.operationId,lastTreePageId:i.id}),write(path("wsPages",i.id),{[field]:next[field],revision:next.revision})]:[];
+  return result("metadata",scope,operation,writes,{pageId:i.id,expectedTreeRevision:root.treeRevision,treeRevision:root.treeRevision+(next?1:0),changedIds:next?[i.id]:[]});
+}

@@ -105,10 +105,42 @@ export function createFirestoreWorkspaceSession({emulatorOnly,actor,scope,readTr
    return freeze({status:"confirmed",block:b,checkpoint,replayed:ack.replayed===true});
   }));
  }
- // Initial editor bridge deliberately does not claim full repository parity.
- // Unavailable commands fail before writes; a later cut will hydrate their
- // exact changed-record sets, not infer them from historical counters.
- function mutateTree(op){current();validatePageTreeOperation(op);fail("READ_ONLY","Mutación de árbol aún no conectada al editor.");}
- function mutateStructure(op){current();validateStructuralOperation(op);fail("READ_ONLY","Mutación estructural aún no conectada al editor.");}
+ // Hydrate exact changed records from receipt vectors, never from a
+ // whole current snapshot masquerading as the historical result.
+ function checkedVector(v){
+  if(!Array.isArray(v)||v.length>16||new Set(v.map(x=>x?.id)).size!==v.length||v.some(x=>!exact(x,["id","revision"])||!Number.isSafeInteger(x.revision)||x.revision<1))unknown();
+  return v;
+ }
+ function mutateTree(op){
+  current();validatePageTreeOperation(op);
+  const kind=op.intent.kind==="create"?(op.intent.templateId==="free"?"freePage":"template"):op.intent.kind==="move"?"pageMove":"pageMetadata";
+  return command(kind,op,(ack,request)=>read(async(tx,root,tree)=>{
+   if(!root.writable||root.treeRevision!==ack.treeRevision||ack.treeRevision!==request.expectedTreeRevision+(ack.noOp?0:1))unknown();
+   const pages=checkedVector(ack.changedPages).map(v=>{const p=tree.get(v.id);if(!p||p.revision!==v.revision)unknown();return p;});
+   const blocks=[];
+   for(const v of checkedVector(ack.changedBlocks)){
+    const data=await tx.get(path("wsBlocks",v.id));if(!data)unknown();
+    const d=decodeBlockRecord(v.id,data,owner);
+    if(d.record.revision!==v.revision||d.record.pageId!==request.intent.id||d.metadata.lastOperationId!==request.operationId)unknown();
+    blocks.push(publicBlock(d));
+   }
+   if(ack.noOp?(pages.length||blocks.length):(!pages.length||root.lastTreeOperationId!==request.operationId||root.lastTreePageId!==request.intent.id))unknown();
+   return freeze({status:"confirmed",treeRevision:ack.treeRevision,pages,blocks,replayed:ack.replayed===true});
+  }));
+ }
+ function mutateStructure(op){
+  current();validateStructuralOperation(op);
+  const kind=op.intent.kind==="move"?"blockMove":["insert","archive","restore"].includes(op.intent.kind)?"basicStructure":"complex";
+  return command(kind,op,(ack,request)=>read(async(tx,root,tree,decoded)=>{
+   const p=await pageFrom(tx,root,tree,decoded,request.pageId),meta=decoded.find(d=>d.record.id===request.pageId).metadata;
+   if(!p.writable||p.structureRevision!==ack.structureRevision||ack.structureRevision!==request.expectedStructureRevision+(ack.noOp?0:1))unknown();
+   const blocks=checkedVector(ack.changedBlocks).map(v=>{const b=p.blocks.find(b=>b.id===v.id);if(!b||b.revision!==v.revision||b.lastOperationId!==request.operationId)unknown();return b;});
+   if(ack.noOp?blocks.length:(!blocks.length||meta.lastStructureOperationId!==request.operationId))unknown();
+   const expected=new Map(request.expectedRevisions.map(v=>[v.id,v.revision]));
+   for(const b of blocks)expected.set(b.id,b.revision);
+   if(expected.size!==p.blocks.length||p.blocks.some(b=>expected.get(b.id)!==b.revision))unknown();
+   return freeze({status:"confirmed",structureRevision:ack.structureRevision,blocks,replayed:ack.replayed===true});
+  }));
+ }
  return Object.freeze({readTree,readPage,listCheckpoints,saveBlock,createCheckpoint,restoreCheckpoint,mutateTree,mutateStructure,close(){closed=true;}});
 }
