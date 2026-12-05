@@ -26,7 +26,8 @@ function decodeAccount(raw,uid){
   if(raw===null)return {schemaVersion:1,uid,entries:[]};
   if(typeof raw!=="string"||bytes(raw)>DRAFT_JOURNAL_BYTES)fail("INVALID","Registro local no legible.");
   let data;try{data=JSON.parse(raw);}catch{fail("INVALID","Registro local no legible.");}
-  if(!shape(data,["schemaVersion","uid","entries"])||data.schemaVersion!==1||data.uid!==uid||!Array.isArray(data.entries)||data.entries.length>500)fail("INVALID","Registro local incompatible.");
+  if(!(shape(data,["schemaVersion","uid","entries"])||shape(data,["schemaVersion","uid","entries","policy"]))||data.schemaVersion!==1||data.uid!==uid||!Array.isArray(data.entries)||data.entries.length>500)fail("INVALID","Registro local incompatible.");
+  if(Object.hasOwn(data,"policy")&&(!shape(data.policy,["epoch","enabled"])||!validBlockId(data.policy.epoch)||typeof data.policy.enabled!=="boolean"))fail("INVALID","Política local incompatible.");
   const keys=new Set();
   for(const e of data.entries){
     if(!shape(e,["scope","pageId","sessionId","revision","versionId","updatedAt","snapshot"])||!rev(e.revision)||!validBlockId(e.versionId)||!time(e.updatedAt))fail("INVALID","Entrada local inválida.");
@@ -37,24 +38,29 @@ function decodeAccount(raw,uid){
   }
   return data;
 }
+function packAccount(data,result){
+  const next=JSON.stringify(data);
+  if(bytes(next)>DRAFT_JOURNAL_BYTES||data.entries.length>500)fail("LIMIT","Límite local alcanzado; conserve o exporte su borrador.");
+  return {next,result};
+}
 // Port transact(uid, decide) must atomically read and replace one account.
 // decide(raw|null) is synchronous and returns {next: string|null, result}.
 // The port resolves only after commit. No cross-account enumeration.
-export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,isAuthorized,now=()=>Date.now(),allocateVersionId=()=>globalThis.crypto.randomUUID()}){
+export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,isAuthorized,now=()=>Date.now(),allocateVersionId=()=>globalThis.crypto.randomUUID(),consentEpoch=null}){
   checkId(uid);checkId(sessionId);
   const owner=freeze({...validateScope(scope)});
-  if(typeof enabled!=="boolean"||typeof isAuthorized!=="function"||typeof now!=="function"||typeof allocateVersionId!=="function"||typeof port?.transact!=="function")fail("INVALID","Configuración local inválida.");
+  if((consentEpoch!==null&&!validBlockId(consentEpoch))||typeof enabled!=="boolean"||typeof isAuthorized!=="function"||typeof now!=="function"||typeof allocateVersionId!=="function"||typeof port?.transact!=="function")fail("INVALID","Configuración local inválida.");
   let closed=false;
   function guard(){if(closed||!enabled||isAuthorized(uid,owner)!==true)fail("READ_ONLY","Recuperación local no autorizada.");}
   function run(decide){
     guard();
-    return port.transact(uid,raw=>{guard();return decide(decodeAccount(raw,uid),raw);});
+    return port.transact(uid,raw=>{
+      guard();const data=decodeAccount(raw,uid);
+      if(data.policy?(!data.policy.enabled||data.policy.epoch!==consentEpoch):consentEpoch!==null)fail("READ_ONLY","Consentimiento local revocado o no vigente.");
+      return decide(data,raw);
+    });
   }
-  const pack=(data,result)=>{
-    const next=JSON.stringify(data);
-    if(bytes(next)>DRAFT_JOURNAL_BYTES||data.entries.length>500)fail("LIMIT","Límite local alcanzado; conserve o exporte su borrador.");
-    return {next,result};
-  };
+  const pack=packAccount;
   function save(snapshot,{expectedRevision=0,expectedVersionId=null}={}){
     guard();
     if(!validBlockId(snapshot?.pageId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(expectedRevision===0?expectedVersionId!==null:!validBlockId(expectedVersionId)))fail("INVALID","Revisión local inválida.");
@@ -91,8 +97,86 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
       const k=keyOf(owner,pageId,sourceSessionId),i=data.entries.findIndex(e=>keyOf(e.scope,e.pageId,e.sessionId)===k);
       if(i<0||data.entries[i].revision!==expectedRevision||data.entries[i].versionId!==expectedVersionId)fail("CONFLICT","El borrador local cambió.");
       data.entries.splice(i,1);
-      return data.entries.length?pack(data,true):{next:null,result:true};
+      return data.entries.length||data.policy?pack(data,true):{next:null,result:true};
     });
   }
   return Object.freeze({save,list,remove,close(){closed=true;}});
+}
+
+// Account-local consent and deletion controller. This port is intentionally
+// independent of Firebase Auth; the host must supply a current authorization
+// decision for the exact UID and target (including recent auth for cleanup).
+// The persisted epoch fences every cooperative journal on this origin.
+export function createLocalDraftLifecycle({port,uid,isAuthorized,allocateEpoch=()=>globalThis.crypto.randomUUID()}){
+  checkId(uid);
+  if(typeof port?.transact!=="function"||typeof isAuthorized!=="function"||typeof allocateEpoch!=="function")fail("INVALID","Ciclo local inválido.");
+  let closed=false;
+  const account=Object.freeze({kind:"account"});
+  function normalizeTarget(target){
+    if(shape(target,["kind"])&&target.kind==="account")return account;
+    if(shape(target,["kind","scope"])&&target.kind==="scope")return freeze({kind:"scope",scope:{...validateScope(target.scope)}});
+    fail("INVALID","Ámbito de limpieza inválido.");
+  }
+  function guard(target){if(closed||isAuthorized(uid,target)!==true)fail("READ_ONLY","Gestión local no autorizada.");}
+  function run(target,decide){
+    guard(target);
+    return port.transact(uid,raw=>{guard(target);return decide(decodeAccount(raw,uid),raw);});
+  }
+  function nextPolicy(data,enabled){
+    const epoch=allocateEpoch();checkId(epoch);
+    if(epoch===data.policy?.epoch)fail("INVALID","Identidad de consentimiento repetida.");
+    return {epoch,enabled};
+  }
+  function policy(data){return Object.freeze({enabled:data.policy?.enabled??false,epoch:data.policy?.epoch??null});}
+  const matches=(entry,target)=>target.kind==="account"||equal(entry.scope,target.scope);
+  function manifest(data,target){
+    const entries=data.entries.filter(e=>matches(e,target)).map(e=>({
+      scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,blocks:e.snapshot.blocks.length
+    }));
+    return freeze({target,policy:policy(data),entries});
+  }
+  function inspect(){
+    return run(account,(data,raw)=>({next:raw,result:policy(data)}));
+  }
+  function activate({expectedEpoch=null,confirmed=false}={}){
+    if(confirmed!==true||(expectedEpoch!==null&&!validBlockId(expectedEpoch)))fail("INVALID","Confirme la recuperación en este dispositivo.");
+    return run(account,data=>{
+      if((data.policy?.epoch??null)!==expectedEpoch)fail("CONFLICT","El consentimiento local cambió.");
+      // Explicit opt-in may join the current epoch; a revoked epoch is never reused.
+      if(!data.policy?.enabled)data.policy=nextPolicy(data,true);
+      return packAccount(data,policy(data));
+    });
+  }
+  function preview(target){
+    const normalized=normalizeTarget(target);
+    return run(normalized,(data,raw)=>{
+      const plan=manifest(data,normalized);
+      // Evidence is returned only for the authorized target, not other scopes.
+      const evidence=freeze(data.entries.filter(e=>matches(e,normalized)).map(e=>({
+        scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,
+        evidence:decodePending(e.snapshot,e.scope,e.pageId)
+      })));
+      return {next:raw,result:freeze({plan,evidence})};
+    });
+  }
+  // Retain is a device/account-wide opt-out. Purge always revokes the account
+  // epoch too, so an old writer cannot recreate a purged project on this origin.
+  // The caller must quiesce in-memory controllers and offer export first.
+  function finalize(plan,{choice,confirmed=false}={}){
+    if(confirmed!==true||!["retain","purge"].includes(choice))fail("INVALID","Confirme la decisión sobre las copias locales.");
+    const target=normalizeTarget(plan?.target);
+    if(choice==="retain"&&target.kind!=="account")fail("INVALID","Desactive la recuperación para toda la cuenta.");
+    // Scope cleanup revokes the global epoch; require account authorization too.
+    guard(account);
+    const approved=JSON.parse(JSON.stringify(plan));
+    return run(target,data=>{
+      guard(account);
+      if(!equal(approved,manifest(data,target)))fail("CONFLICT","Las copias cambiaron; revise nuevamente.");
+      const count=data.entries.filter(e=>matches(e,target)).length;
+      if(choice==="purge")data.entries=data.entries.filter(e=>!matches(e,target));
+      data.policy=nextPolicy(data,false);
+      return packAccount(data,Object.freeze({status:"confirmed",removed:choice==="purge"?count:0,retained:data.entries.length,policy:policy(data)}));
+    });
+  }
+  return Object.freeze({inspect,activate,preview,finalize,close(){closed=true;}});
 }
