@@ -20,6 +20,8 @@ try{
   const db=ctx.firestore();
   await setDoc(doc(db,...basePath),{workspaceVersion:1,status:"active",treeRevision:1});
   await setDoc(doc(db,...basePath,"wsPages","a"),{schemaVersion:1,title:"P",parentPageId:null,rank:1024,status:"active",revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[],structureRevision:1,createdAt:t,updatedAt:t});
+  await setDoc(doc(db,...basePath,"wsPages","b"),{schemaVersion:1,title:"Hipótesis",parentPageId:"a",rank:1024,status:"active",revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[],structureRevision:1,createdAt:t,updatedAt:t});
+  await setDoc(doc(db,...basePath,"wsBlocks","y"),{schemaVersion:1,pageId:"b",rank:1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text:"Hipótesis inicial"}]},lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t});
   await setDoc(doc(db,...basePath,"wsBlocks","x"),{schemaVersion:1,pageId:"a",rank:1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text:"Texto inicial"}]},lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t});
  });
  server=await createRichLabServer({persistence:{emulatorOnly:true,readPage:session.readPage,saveBlock:session.saveBlock}});server.listen(0,"127.0.0.1");await once(server,"listening");
@@ -31,13 +33,22 @@ try{
  await page.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}return route.continue();});
  await page.goto(base+"/persistent");const editor=page.locator(".if-ws-rich-document .tiptap");
  await editor.getByText("Texto inicial",{exact:true}).waitFor();await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" y reflexión");
+ const nav=page.getByLabel("Página de investigación",{exact:true});
+ const draftIdentity=await editor.elementHandle();
+ await nav.selectOption("b");await page.getByText("Guarde o recupere el borrador antes de cambiar de página.",{exact:true}).waitFor();
+ assert.equal(await nav.inputValue(),"a");assert.equal(await editor.evaluate((node,previous)=>node===previous,draftIdentity),true);
  await page.getByRole("button",{name:"Guardar contenido",exact:true}).click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
+ await nav.selectOption("b");await editor.getByText("Hipótesis inicial",{exact:true}).waitFor();assert.equal(await editor.count(),1);
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" revisada");
+ await page.getByRole("button",{name:"Guardar contenido",exact:true}).click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),"Hipótesis inicial revisada");
+ await nav.selectOption("a");await editor.getByText("Texto inicial y reflexión",{exact:true}).waitFor();assert.equal(await editor.count(),1);
  assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Texto inicial y reflexión");
  assert.equal((await session.readPage("a")).blocks[0].revision,2);
  await page.reload();await editor.getByText("Texto inicial y reflexión",{exact:true}).waitFor();
  const identity=await editor.elementHandle();
- for(const theme of ["default","territory","marginalia","observatory"])for(const width of [390,768,1440]){
-  await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.setViewportSize({width,height:900});
+ for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [390,768,1440]){
+  await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);await page.setViewportSize({width,height:900});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
   assert.equal(await editor.evaluate((node,previous)=>node===previous,identity),true);
  }
@@ -47,5 +58,6 @@ try{
  await page.getByText("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.",{exact:true}).waitFor();
  assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/borrador/);
  assert.equal((await session.readPage("a")).blocks[0].payload.content[0].text,"Cambio externo");
+ await nav.selectOption("b");await page.getByText("Guarde o recupere el borrador antes de cambiar de página.",{exact:true}).waitFor();assert.equal(await nav.inputValue(),"a");assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/borrador/);
  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistent content, reload, responsive continuity, conflict"}));
 }finally{await context?.close();await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}session.close();await trusted.close();await env.cleanup();}
