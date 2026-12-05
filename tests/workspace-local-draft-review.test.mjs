@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {previewJournalRecovery,sameJournalRecovery} from "../js/workspace/application/local-draft-review.js";
+const scope={scopeKind:"personal"},payload=text=>({content:[{text}]});
+const d={sourcePageId:"p",sourceBlockId:"b",pageId:"p",blockId:"b",type:"paragraph",typeVersion:1,baseRevision:1,confirmed:payload("base"),draft:payload("draft"),originalOperation:{operationId:"old",blockId:"b",expectedRevision:1,payload:payload("sent")},originalState:"error"};
+const entry={pageId:"p",sessionId:"old-tab",revision:1,versionId:"version",evidence:{sourceScope:scope,targetScope:scope,requiresReview:true,uncertain:null,drafts:[d]}};
+const page={page:{id:"p"},visible:true,writable:true,structureRevision:1,blocks:[{id:"b",pageId:"p",status:"active",type:"paragraph",typeVersion:1,revision:1,payload:payload("base")}]};
+const preview=(e=entry,p=page)=>previewJournalRecovery({entry:e,blockId:"b",page:p,scope});
+test("journal review preserves original operation as evidence, not command",()=>{const p=preview();assert.equal(p.comparison.state,"sameBase");assert.equal(p.comparison.source.originalOperation.operationId,"old");assert.equal(p.comparison.canStage,true);});
+test("remote and journal revisions invalidate reviewed identity",()=>{const p=preview();assert.equal(sameJournalRecovery(p,preview()),true);assert.equal(sameJournalRecovery(p,preview({...entry,versionId:"next"})),false);assert.equal(sameJournalRecovery(p,preview(entry,{...page,structureRevision:2})),false);assert.equal(sameJournalRecovery(p,preview(entry,{...page,blocks:[{...page.blocks[0],revision:2,payload:payload("other")}]})),false);});
+test("already present and inaccessible blocks cannot be staged",()=>{assert.equal(preview(entry,{...page,blocks:[{...page.blocks[0],payload:payload("draft")}]}).comparison.canStage,false);assert.equal(preview(entry,{...page,writable:false}).comparison.canStage,false);assert.equal(preview(entry,{...page,blocks:[]}).comparison.canStage,false);});
+test("reject mismatched page and duplicate records",()=>{assert.throws(()=>preview({...entry,pageId:"other"}),{code:"INVALID"});assert.throws(()=>preview(entry,{...page,blocks:[...page.blocks,...page.blocks]}),{code:"INVALID"});});

@@ -244,7 +244,24 @@ try{
  const evidence=second.getByLabel("Evidencia local recuperable",{exact:true});await evidence.waitFor();
  assert.match(await evidence.inputValue(),/borrador local/);assert.equal(recoveryWrites,0);
  assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Versión definitiva");
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and IndexedDB evidence"}));
+ const secondBtn=name=>second.getByRole("button",{name,exact:true});
+ const recoveredPanel=second.getByRole("region",{name:"Comparación de recuperación local"});
+ await secondBtn("Comparar borrador recuperado").click();await recoveredPanel.waitFor();
+ assert.match(await recoveredPanel.getByLabel("Borrador recuperado",{exact:true}).textContent(),/borrador local/);
+ assert.equal(await recoveredPanel.getByLabel("Versión remota actual",{exact:true}).textContent(),"Versión definitiva");
+ // Stale remote comparison is displayed again, never silently accepted.
+ await session.saveBlock({operationId:"recovery-external",blockId:"x",expectedRevision:6,payload:{content:[{text:"Versión posterior"}]}});
+ await secondBtn("Incorporar borrador al editor").click();await recoveredPanel.getByText(/Las versiones cambiaron/).waitFor();
+ assert.equal(recoveryWrites,0);assert.equal(await recoveredPanel.getByLabel("Versión remota actual",{exact:true}).textContent(),"Versión posterior");
+ await secondBtn("Incorporar borrador al editor").click();
+ await second.locator(".if-ws-rich-document .tiptap").getByText("Versión definitiva borrador local",{exact:true}).waitFor();
+ await second.getByText("Borrador incorporado al editor. Confirme el guardado o cancele.",{exact:true}).waitFor();
+ assert.equal(recoveryWrites,0);assert.equal((await session.readPage("a")).blocks[0].revision,7);
+ await secondBtn("Guardar borrador recuperado").click();
+ await second.getByText("Borrador recuperado guardado. La copia original se conserva para revisión.",{exact:true}).waitFor();
+ assert.equal(recoveryWrites,1);const recoveredBlock=(await session.readPage("a")).blocks[0];
+ assert.equal(recoveredBlock.revision,8);assert.equal(recoveredBlock.payload.content.map(s=>s.text).join(""),"Versión definitiva borrador local");
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
