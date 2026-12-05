@@ -18,7 +18,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStatus=()=>{}}){
+export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
@@ -191,7 +191,12 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }finally{syncing=false;}
   }
   function execute(intent){
-    if(contentOnly&&!["listEdit","listKind","headingLevel","toggleTodo","undo","redo"].includes(intent.kind)){notify("Este laboratorio solo guarda contenido de bloques existentes.");return false;}
+    if(contentOnly&&!["listEdit","listKind","headingLevel","toggleTodo","undo","redo"].includes(intent.kind)){
+      if(onStructure&&!viewFailed&&!controller.pending&&!controller.composing&&["insert","move","duplicate","split","join","archive","restore","convertSlash"].includes(intent.kind)){
+        onStructure(intent);return false; // No speculative local structure.
+      }
+      notify("Operación estructural no disponible.");return false;
+    }
     if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
     let applied=false;
     try{const point=listPoint(),saved=point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
@@ -209,7 +214,14 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,selection,listPoint,setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
+  return {editor,controller,execute,selection,listPoint,focusBlock(id,offset=0){
+    let point=null;
+    editor.state.doc.forEach((n,pos)=>{if(n.attrs.blockId===id)point={n,pos};});
+    if(!point)return false;
+    const {n,pos}=point,state=editor.state;
+    const sel=n.isTextblock?TextSelection.create(state.doc,pos+1+Math.min(offset,n.content.size)):Selection.near(state.doc.resolve(pos),1);
+    editor.view.dispatch(state.tr.setSelection(sel));editor.view.focus();return true;
+  },setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
     get compositionCanFinish(){return compositionEnded&&controller.composing;},
     finishComposition(){if(!compositionEnded||!controller.composing)return false;clearTimeout(compositionTimer);scheduleCompositionFinish(++compositionGeneration);return true;},
     resync(){if(controller.pending||controller.composing)return false;try{sync(controller.resyncCanonical(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},

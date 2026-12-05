@@ -24,7 +24,7 @@ try{
   await setDoc(doc(db,...basePath,"wsBlocks","y"),{schemaVersion:1,pageId:"b",rank:1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text:"Hipótesis inicial"}]},lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t});
   await setDoc(doc(db,...basePath,"wsBlocks","x"),{schemaVersion:1,pageId:"a",rank:1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[{text:"Texto inicial"}]},lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t});
  });
- server=await createRichLabServer({persistence:{emulatorOnly:true,readPage:session.readPage,saveBlock:session.saveBlock}});server.listen(0,"127.0.0.1");await once(server,"listening");
+ server=await createRichLabServer({persistence:{emulatorOnly:true,readPage:session.readPage,saveBlock:session.saveBlock,mutateStructure:session.mutateStructure}});server.listen(0,"127.0.0.1");await once(server,"listening");
  const base="http://127.0.0.1:"+server.address().port;
  assert.equal((await fetch(base+"/api/page")).status,403);
  browser=await require("playwright")[engine].launch({headless:true});
@@ -114,5 +114,41 @@ try{
  assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/pendiente/);
  await btn("Comparar versiones").click();await panel.waitFor();await btn("Usar versión guardada").click();
  await editor.getByText("Cambio de otra sesión",{exact:true}).waitFor();
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, conflict review and nonblocking autosave"}));
+ // Structural editing uses only confirmed snapshots; no optimistic
+ // structure or local undo of a committed remote operation.
+ await auto.uncheck();
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" texto");
+ await btn("Insertar bloque").click();await page.getByText("Guarde el contenido antes de modificar los bloques.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks.length,1);
+ await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.press("ArrowLeft");
+ await page.keyboard.press("Enter");await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ let snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,2);assert.equal(snap.structureRevision,2);
+ const created=snap.blocks.find(b=>b.id!=="y");assert.equal(created.payload.content[0].text,"o");
+ assert.equal(await editor.count(),1);
+ // New generated block accepts content saves.
+ await page.keyboard.insertText("Nuevo ");
+ await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
+ snap=await session.readPage("b");assert.equal(snap.blocks.find(b=>b.id===created.id).payload.content.map(x=>x.text).join(""),"Nuevo o");
+ await btn("Acciones del bloque").click();await btn("Duplicar").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,3);
+ await btn("Acciones del bloque").click();await btn("Subir").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ snap=await session.readPage("b");assert.equal(snap.structureRevision,4);
+ await btn("Acciones del bloque").click();await btn("Archivar").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks.filter(b=>b.status==="trashed").length,1);
+ await btn("Restaurar bloque").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks.filter(b=>b.status==="active").length,3);
+ await btn("Insertar bloque").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks.length,4);
+ // Simulate a committed write with a lost response, require explicit read.
+ let committed=false;
+ await page.route(base+"/api/structure",async route=>{const response=await route.fetch();assert.equal(response.ok(),true);committed=true;await route.abort();});
+ await btn("Insertar bloque").click();await page.getByText("Estructura no confirmada. Consulte la versión guardada antes de continuar.",{exact:true}).waitFor();
+ assert.equal(committed,true);assert.equal((await session.readPage("b")).blocks.length,5);
+ assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/operationId/);
+ await page.unroute(base+"/api/structure");
+ await btn("Consultar estructura guardada").click();await page.getByText("Estructura guardada consultada. Revise los bloques antes de continuar.",{exact:true}).waitFor();
+ assert.equal(await editor.count(),1);assert.equal((await session.readPage("b")).blocks.length,5);
+ await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await nav.selectOption("b");await editor.getByText("Nuevo o",{exact:true}).first().waitFor();
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave and confirmed structural editing"}));
 }finally{await context?.close();await browser?.close();if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}session.close();await trusted.close();await env.cleanup();}

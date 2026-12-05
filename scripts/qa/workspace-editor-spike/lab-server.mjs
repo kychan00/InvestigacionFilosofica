@@ -2,6 +2,7 @@
 import {build} from "esbuild";
 import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
+import {validateStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 const here=new URL(".",import.meta.url),root=new URL("../../../",here);
@@ -24,16 +25,25 @@ const server=createServer(async(req,res)=>{
     return send(200,"text/html; charset=utf-8",html.replace('<title>Tiptap · laboratorio local</title>','<title>Persistencia · laboratorio local</title><meta name="workspace-capability" content="'+capability+'">').replace('src="/client.js"','src="/persistent-client.js"'));
   }
   if(persistence&&req.url==="/persistent-client.js"&&req.method==="GET")return send(200,"text/javascript; charset=utf-8",persistentBundle.outputFiles[0].contents);
-  if(persistence&&["/api/page","/api/page/a","/api/page/b","/api/save"].includes(req.url)){
+  if(persistence&&["/api/page","/api/page/a","/api/page/b","/api/save","/api/structure"].includes(req.url)){
     if(req.headers["x-workspace-lab"]!==capability||(req.headers.origin&&req.headers.origin!==origin)||req.headers["sec-fetch-site"]==="cross-site")return send(403,"text/plain","Local capability required");
     try{
       let data;
       if(["/api/page","/api/page/a","/api/page/b"].includes(req.url)&&req.method==="GET")data=await persistence.readPage(req.url.endsWith("/b")?"b":"a");
-      else if(req.url==="/api/save"&&req.method==="POST"&&req.headers["content-type"]==="application/json"){
+      else if(["/api/save","/api/structure"].includes(req.url)&&req.method==="POST"&&req.headers["content-type"]==="application/json"){
         const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536)return send(413,"text/plain","Too large");chunks.push(chunk);}
         const op=JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if(!op||!["x","y"].includes(op.blockId))return send(400,"text/plain","Fixture block only");
-        data=await persistence.saveBlock(op);
+        if(req.url==="/api/structure"){
+          if(typeof persistence.mutateStructure!=="function"||!op||!["a","b"].includes(op.pageId))return send(400,"text/plain","Fixture page only");
+          validateStructuralOperation(op);
+          if(op.intent.newId&&!/^lab-[a-f0-9-]{36}$/.test(op.intent.newId))return send(400,"text/plain","Fixture block identity required");
+          data=await persistence.mutateStructure(op);
+        }else{
+          if(!op||!(["x","y"].includes(op.blockId)||/^lab-[a-f0-9-]{36}$/.test(op.blockId)))return send(400,"text/plain","Fixture block only");
+          const pages=await Promise.all(["a","b"].map(id=>persistence.readPage(id)));
+          if(!pages.some(p=>p.writable&&p.blocks.some(b=>b.id===op.blockId)))return send(400,"text/plain","Fixture block only");
+          data=await persistence.saveBlock(op);
+        }
       }else return send(405,"text/plain","Method denied");
       return send(200,"application/json",JSON.stringify(data));
     }catch(e){const code=["CONFLICT","ACK_UNKNOWN","INVALID","READ_ONLY","NOT_FOUND","SESSION_ENDED","OFFLINE"].includes(e?.code)?e.code:"ACK_UNKNOWN";return send(409,"application/json",JSON.stringify({code}));}

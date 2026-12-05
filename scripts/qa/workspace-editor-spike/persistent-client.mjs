@@ -3,6 +3,7 @@ import {createBlockSaveController} from "../../../js/workspace/application/block
 import {equalRepositoryPayload as equal} from "../../../js/workspace/application/workspace-repository-contract.js";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {createButton} from "../../../js/shared/ui/button.js";
+import {planStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
 const root=document.getElementById("spike"),feedback=document.getElementById("consult");
 const capability=document.querySelector('meta[name="workspace-capability"]').content;
 const scope={scopeKind:"project",projectId:"p"};
@@ -16,18 +17,18 @@ for(const [id,label] of [["a","Reflexión"],["b","Hipótesis"]]){const option=do
 const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textContent="Página ";nav.append(selector);root.insertBefore(nav,feedback);
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
-let active=null,busy=false,review=null;
+let active=null,busy=false,review=null,structuralRecovery=null;
 const automatic=document.createElement("input");automatic.type="checkbox";automatic.checked=true;automatic.id="persistent-autosave";automatic.setAttribute("aria-label","Guardado automático");
 const autoLabel=document.createElement("label");autoLabel.htmlFor=automatic.id;autoLabel.append(automatic," Guardado automático");root.insertBefore(autoLabel,feedback);
 const saveStatus=document.createElement("p");saveStatus.className="if-ws-kicker";saveStatus.setAttribute("role","status");saveStatus.setAttribute("aria-label","Estado de guardado");root.insertBefore(saveStatus,host);
 function build(initial){
  if(!initial.writable||!["a","b"].includes(initial.page.id))throw Error("Fixture not editable");
  const pageId=initial.page.id,model=createBlockDocument({pageId,scope,initial:initial.blocks.map(canonical)});
- const state={pageId,model,baseline:new Map(initial.blocks.map(b=>[b.id,b])),controller:null,ui:null,stagingFailed:false};
+ const state={pageId,model,structureRevision:initial.structureRevision,baseline:new Map(initial.blocks.map(b=>[b.id,b])),controller:null,ui:null,stagingFailed:false};
  state.controller=createBlockSaveController({session:{saveBlock:op=>api("/api/save",op),close(){}},scope,pageId,confirmed:initial.blocks,allocateOperationId:()=>crypto.randomUUID(),
   onChange:status=>onSaveState(state,status)});
  state.controller.setAutoSaveEnabled(false);
- state.ui=createTiptapEditorUI({model,allocateId:()=>crypto.randomUUID(),contentOnly:true,onEditorStatus:()=>onEditorChange(state)});
+ state.ui=createTiptapEditorUI({model,allocateId:()=>crypto.randomUUID(),contentOnly:true,onStructure:intent=>void structure(state,intent),onEditorStatus:()=>onEditorChange(state)});
  return state;
 }
 function diff(state){
@@ -45,12 +46,12 @@ function dirty(state){if(!state)return false;try{return state.stagingFailed||!!s
 function reconcileScheduling(){
  if(!active)return;
  const ready=active.ui.isReady();
- active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!review&&ready&&!active.stagingFailed);
+ active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!review&&!structuralRecovery&&ready&&!active.stagingFailed);
 }
 function onSaveState(state,status){
  if(active!==state)return;
  updateBases(state);updateReviewButton();
- save.update({disabled:busy||status.saving});
+ save.update({disabled:busy||!!structuralRecovery||status.saving});
  if(status.saving){saveStatus.textContent="Guardando…";return;}
  if(status.blocks.some(b=>["conflict","offline","error"].includes(b.state))){
   saveStatus.textContent="Guardado pendiente de revisión.";
@@ -60,7 +61,7 @@ function onSaveState(state,status){
  else saveStatus.textContent="Sin cambios pendientes.";
 }
 function onEditorChange(state){
- if(active!==state||busy)return;
+ if(active!==state||busy||structuralRecovery)return;
  // Pause before staging. During IME or rejected projection, the last
  // accepted content remains pending; do not start a new network request.
  if(!state.ui.isReady()){state.controller.setAutoSaveEnabled(false);return;}
@@ -76,9 +77,72 @@ function onEditorChange(state){
  onSaveState(state,state.controller.status());
 }
 function showDraft(message){feedback.textContent=message;copy.value=JSON.stringify(active.model.snapshot(),null,2);copy.hidden=false;}
-function setBusy(value){busy=value;save.update({disabled:value||!!active?.controller.status().saving});selector.disabled=value;compare.update({disabled:value});keep.update({disabled:value});remoteButton.update({disabled:value});automatic.disabled=value;if(active)active.ui.element.inert=value;reconcileScheduling();}
+function setBusy(value){
+ busy=value;const locked=value||!!structuralRecovery;
+ save.update({disabled:locked||!!active?.controller.status().saving});selector.disabled=locked;compare.update({disabled:locked});keep.update({disabled:locked});remoteButton.update({disabled:locked});automatic.disabled=locked;if(active)active.ui.element.inert=locked;
+ reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});reconcileScheduling();
+}
 const save=createButton({label:"Guardar contenido",variant:"primary",onPress:()=>void saveContent()});
 root.insertBefore(save.element,host);
+const reloadStructure=createButton({label:"Consultar estructura guardada",onPress:()=>void recoverStructure()});
+reloadStructure.element.hidden=true;root.insertBefore(reloadStructure.element,host);
+function structuralIntent(intent){
+ switch(intent.kind){
+  case "insert":return {kind:"insert",newId:"lab-"+crypto.randomUUID(),type:intent.type,beforeId:intent.beforeId??null};
+  case "duplicate":return {kind:"duplicate",id:intent.id,newId:"lab-"+crypto.randomUUID()};
+  case "split":return {kind:"split",id:intent.id,newId:"lab-"+crypto.randomUUID(),offset:intent.offset};
+  case "join":return {kind:"join",id:intent.id,followingId:intent.followingId};
+  case "move":return {kind:"move",id:intent.id,beforeId:intent.beforeId??null};
+  case "archive":case "restore":return {kind:intent.kind,id:intent.id};
+  case "convertSlash":return {kind:"convertSlash",id:intent.id,type:intent.type};
+  default:throw Error("Operación incompatible");
+ }
+}
+async function structure(state,intent){
+ if(active!==state||busy||structuralRecovery||!state.ui.isReady())return;
+ if(dirty(state)||state.controller.status().saving){showDraft("Guarde el contenido antes de modificar los bloques.");return;}
+ const records=[...state.baseline.values()].map(canonical);
+ let op,changes;
+ try{
+  op={operationId:crypto.randomUUID(),pageId:state.pageId,expectedStructureRevision:state.structureRevision,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent:structuralIntent(intent)};
+  changes=planStructuralOperation({op,scope,records,structureRevision:state.structureRevision,hasId:id=>state.baseline.has(id)});
+ }catch{feedback.textContent="Operación estructural no disponible.";return;}
+ setBusy(true);clearReview();let dispatched=false;
+ try{
+  dispatched=true;
+  const ack=await api("/api/structure",op);
+  const expected=new Map(records.map(b=>[b.id,b]));
+  for(const change of changes)expected.set(change.after.id,change.after);
+  const revision=state.structureRevision+(changes.length?1:0);
+  if(ack.status!=="confirmed"||ack.structureRevision!==revision||!Array.isArray(ack.blocks)||ack.blocks.length!==changes.length||
+   new Set(ack.blocks.map(b=>b.id)).size!==changes.length||ack.blocks.some(b=>b.lastOperationId!==op.operationId||!changes.some(c=>equal(c.after,canonical(b)))))throw Error("Confirmación no verificable");
+  const page=await api("/api/page/"+state.pageId);
+  if(!page.writable||page.page.id!==state.pageId||page.structureRevision!==revision||page.blocks.length!==expected.size||page.blocks.some(b=>!equal(expected.get(b.id),canonical(b))))throw Error("Estructura posterior distinta");
+  if(changes.length){
+   const next=build(page);mount(next);
+   const focus=op.intent.newId??op.intent.id;
+   if(focus&&next.model.get(focus)?.status==="active")next.ui.focusBlock(focus,intent.kind==="join"?(intent.offset??0):0);
+  }
+  feedback.textContent="Estructura guardada en el emulador.";
+ }catch(error){
+  if(dispatched){
+   structuralRecovery={op,pageId:state.pageId};
+   copy.value=JSON.stringify({operation:op,blocks:state.model.snapshot()},null,2);copy.hidden=false;
+   feedback.textContent="Estructura no confirmada. Consulte la versión guardada antes de continuar.";
+  }
+ }finally{setBusy(false);}
+}
+async function recoverStructure(){
+ if(!structuralRecovery||busy||!active||dirty(active))return;
+ const pending=structuralRecovery;setBusy(true);
+ try{
+  const page=await api("/api/page/"+pending.pageId);
+  if(page.page.id!==pending.pageId||!page.writable)throw Error("Página no disponible");
+  const next=build(page);mount(next);structuralRecovery=null;
+  feedback.textContent="Estructura guardada consultada. Revise los bloques antes de continuar.";
+ }catch{feedback.textContent="No se pudo consultar la estructura. Se conserva la solicitud.";}
+ finally{setBusy(false);}
+}
 const panel=document.createElement("section");panel.hidden=true;panel.className="if-ws-editor-recovery if-ws-persistent-review";panel.setAttribute("aria-label","Comparación de conflicto");
 const title=document.createElement("h2");title.textContent="Comparar versiones";
 const note=document.createElement("p");note.setAttribute("role","status");
@@ -158,7 +222,7 @@ function mount(next){
  active=next;selector.value=next.pageId;copy.hidden=true;clearReview();updateReviewButton();onSaveState(next,next.controller.status());
 }
 async function saveContent(){
- if(busy||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ if(busy||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  const state=active;setBusy(true);clearReview();
  try{
   diff(state);
@@ -176,7 +240,7 @@ async function saveContent(){
  finally{updateReviewButton();setBusy(false);}
 }
 async function navigate(pageId){
- if(!active||busy||pageId===active.pageId)return;
+ if(!active||busy||structuralRecovery||pageId===active.pageId)return;
  selector.value=active.pageId;
  if(!active.ui.canSuspend()||dirty(active)){showDraft("Guarde o recupere el borrador antes de cambiar de página.");return;}
  setBusy(true);
@@ -191,7 +255,7 @@ async function navigate(pageId){
 }
 automatic.addEventListener("change",()=>{if(active)onEditorChange(active);});
 selector.addEventListener("change",()=>void navigate(selector.value));
-window.addEventListener("beforeunload",e=>{if(busy||dirty(active)||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
+window.addEventListener("beforeunload",e=>{if(busy||structuralRecovery||dirty(active)||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);
 document.getElementById("light").addEventListener("change",e=>root.dataset.theme=e.target.value);
 setBusy(true);
