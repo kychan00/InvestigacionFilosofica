@@ -23,7 +23,7 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     entries.set(base.id,{base,draft:null,sent:null,first:null,last:null,state:"clean",failure:null});
   }
   let timer=null,inFlight=null,closed=false,generation=0,autoEnabled=true;
-  const issued=new Set();
+  const issued=new Set(),observers=new Set();
   const current=()=>{if(closed)fail("SESSION_ENDED","Sesión de guardado finalizada.");};
   const find=id=>{current();const entry=entries.get(id);if(!entry)fail("NOT_FOUND","Bloque fuera de la página activa.");return entry;};
   function clearTimer(){if(timer!==null){scheduler.clear(timer);timer=null;}}
@@ -33,7 +33,8 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     return Object.freeze({closed,pending:blocks.filter(b=>b.pending).length,saving:inFlight!==null,blocks:Object.freeze(blocks)});
   }
   // Observers may fail; acknowledgement semantics must not depend on rendering.
-  function notify(){if(!closed){try{onChange(status());}catch{/* UI failure is not a repository failure. */}}}
+  function notify(){if(!closed){const next=status();for(const observer of [...observers]){try{observer(next);}catch{/* Recovery observer failure must not alter remote acknowledgement. */}}try{onChange(next);}catch{/* UI failure is not a repository failure. */}}}
+  function subscribe(observer){current();if(typeof observer!=="function")fail("INVALID","Observador inválido.");observers.add(observer);return ()=>observers.delete(observer);}
   function deadline(e){return Math.min(e.last+debounceMs,e.first+maxWaitMs);}
   function schedule(){
     clearTimer();if(closed||inFlight||!autoEnabled)return;
@@ -167,8 +168,8 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
   function close({discardPending=false}={}){
     if(closed)return true;
     if((inFlight||status().pending)&&discardPending!==true)return false;
-    generation++;closed=true;clearTimer();inFlight=null;entries.clear();issued.clear();
+    generation++;closed=true;clearTimer();inFlight=null;entries.clear();issued.clear();observers.clear();
     session.close();return true;
   }
-  return Object.freeze({stage,setAutoSaveEnabled,flush,flushAll,retry,comparison,resolveConflict,stageReviewed,discardReviewed,applyReviewed,pendingSnapshot,status,close});
+  return Object.freeze({stage,setAutoSaveEnabled,flush,flushAll,retry,comparison,resolveConflict,stageReviewed,discardReviewed,applyReviewed,pendingSnapshot,subscribe,status,close});
 }
