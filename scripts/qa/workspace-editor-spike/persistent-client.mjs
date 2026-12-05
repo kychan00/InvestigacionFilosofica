@@ -23,7 +23,7 @@ const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textConten
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
 let active=null,busy=false,review=null,structuralRecovery=null;
-let localPort=null,localLifecycle=null,localEpoch=null,localEnabled=false,localEntries=[],localPreview=null,stagedRecovery=null,discardPreview=null,privacyReview=null;
+let localPort=null,localLifecycle=null,localEpoch=null,localEnabled=false,localEntries=[],localPreview=null,stagedRecovery=null,discardPreview=null,privacyReview=null,revocationEvidence=null,checkingConsent=false;
 const localStatus=document.createElement("p");localStatus.setAttribute("role","status");localStatus.setAttribute("aria-label","Estado de recuperación local");localStatus.className="if-ws-kicker";localStatus.textContent="Recuperación local desactivada.";
 const localPanel=document.createElement("section");localPanel.className="if-ws-editor-recovery";localPanel.setAttribute("aria-label","Recuperación local de prueba");
 const localNotice=document.createElement("p");localNotice.textContent="Opcional, solo datos ficticios. Guarda borradores en este navegador; no lo active en equipos compartidos. La gestión de privacidad permite conservar o eliminar copias tras revisar su contenido.";
@@ -33,6 +33,22 @@ const enableLocal=createButton({label:"Activar recuperación local",onPress:()=>
 const consultLocal=createButton({label:"Consultar borradores locales",disabled:true,onPress:()=>void listLocal()});
 const retryLocal=createButton({label:"Reintentar copia local",disabled:true,onPress:()=>void retryLocalCopy()});
 const privacyButton=createButton({label:"Privacidad de copias locales",onPress:()=>void openPrivacy()});
+const revokedPanel=document.createElement("section");revokedPanel.hidden=true;revokedPanel.setAttribute("aria-label","Salida de recuperación revocada");revokedPanel.className="if-ws-persistent-review";
+const revokedNotice=document.createElement("p");revokedNotice.textContent="La copia puede haber sido eliminada en otra pestaña. Esta evidencia solo está en memoria. Copie el JSON antes de continuar; no se garantiza que sobreviva al cierre.";
+const revokedExport=document.createElement("textarea");revokedExport.readOnly=true;revokedExport.rows=6;revokedExport.className="if-ui-input";revokedExport.setAttribute("aria-label","Evidencia de emergencia");
+const revokedConsent=document.createElement("input");revokedConsent.type="checkbox";revokedConsent.id="revoked-consent";revokedConsent.setAttribute("aria-label","He revisado la evidencia de emergencia");
+const revokedLabel=document.createElement("label");revokedLabel.htmlFor=revokedConsent.id;revokedLabel.append(revokedConsent," He revisado la evidencia; entiendo que continuar liberará esta copia de emergencia.");
+const continueRevoked=createButton({label:"Continuar sin recuperación local",disabled:true,onPress:()=>resumeWithoutLocal()});
+revokedConsent.addEventListener("change",()=>refreshLocalControls());
+revokedPanel.append(revokedNotice,revokedExport,revokedLabel,continueRevoked.element);
+function resumeWithoutLocal(){
+ if(busy||!revocationEvidence||!revokedConsent.checked)return;
+ revocationEvidence=null;revokedExport.value="";revokedConsent.checked=false;revokedPanel.hidden=true;
+ localStatus.textContent="Recuperación local desactivada. Los cambios del editor se conservan.";
+ localMessage.textContent="Puede guardar explícitamente o activar de nuevo la recuperación local.";
+ // Do not resume remote autosave automatically after emergency review.
+ automatic.checked=false;setBusy(false);
+}
 const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element,privacyButton.element);
 const privacyPanel=document.createElement("section");privacyPanel.hidden=true;privacyPanel.className="if-ws-persistent-review";privacyPanel.setAttribute("aria-label","Privacidad de recuperación local");
 const privacyHeading=document.createElement("h3");privacyHeading.textContent="Copias de esta cuenta en este navegador";
@@ -58,7 +74,7 @@ async function openLocalPort(){
 function releaseLocalPort(){
  localLifecycle?.close();localLifecycle=null;localPort?.close();localPort=null;localEpoch=null;
 }
-function privacyAvailable(){return !!active&&!busy&&!structuralRecovery&&!stagedRecovery&&!review&&!active.controller.status().saving&&!dirty(active)&&active.ui.isReady();}
+function privacyAvailable(){return !!active&&!busy&&!revocationEvidence&&!structuralRecovery&&!stagedRecovery&&!review&&!active.controller.status().saving&&!dirty(active)&&active.ui.isReady();}
 function targetPrivacy(){return privacyTarget.value==="scope"?{kind:"scope",scope}:{kind:"account"};}
 function presentPrivacy(result){
  privacyReview=result;privacyConsent.checked=false;privacyPanel.hidden=false;
@@ -108,24 +124,29 @@ async function finishPrivacy(choice){
  finally{setBusy(false);}
 }
 async function checkLocalConsent(){
- if(!localEnabled||!localLifecycle||busy||privacyReview)return;
- const lifecycle=localLifecycle,state=active;
+ if(checkingConsent||!localEnabled||!localLifecycle||busy||privacyReview||stagedRecovery||structuralRecovery)return;
+ const lifecycle=localLifecycle,state=active;checkingConsent=true;
  try{
   const policy=await lifecycle.inspect();
-  if(lifecycle!==localLifecycle||state!==active||busy)return;
+  if(lifecycle!==localLifecycle||state!==active||busy||stagedRecovery||structuralRecovery)return;
   if(!policy.enabled||policy.epoch!==localEpoch){
-   clearLocalEvidence();localStatus.textContent="Autorización local revocada. La captura anterior no puede escribir.";
-   // A clean, settled session can detach. If there is uncertain local
-   // evidence, keep it and expose it for manual copying instead.
-   if(state.local?.detachSettled()){
-    state.journal?.close();state.journal=null;state.local=null;localEnabled=false;releaseLocalPort();
-   }else if(state.local){
-    evidenceBox.value=JSON.stringify(state.local.recoverySnapshot(),null,2);evidenceBox.hidden=false;
-    localMessage.textContent="Conserve la evidencia en memoria. Resuelva los cambios antes de cerrar.";
-   }
-   refreshLocalControls();
+   // Do not interrupt a composition or an in-flight remote acknowledgement.
+   // The journal's epoch check already denies stale transactions.
+   if(!state.ui.isReady()||state.controller.status().saving)return;
+   setBusy(true);
+   try{
+    const evidence=state.local?await state.local.suspendRevoked():state.controller.pendingSnapshot();
+    const emergency={schemaVersion:1,kind:"revoked-local-session",pageId:state.pageId,pending:evidence,editor:dirty(state)?state.model.snapshot():null};
+    state.journal?.close();state.journal=null;state.local=null;localEnabled=false;releaseLocalPort();clearLocalEvidence();
+    localStatus.textContent="Autorización local revocada. La captura anterior no puede escribir.";
+    if(evidence.blocks.length||emergency.editor){
+     revocationEvidence=emergency;revokedExport.value=JSON.stringify(emergency,null,2);revokedConsent.checked=false;revokedPanel.hidden=false;
+     automatic.checked=false;localMessage.textContent="Revise la evidencia de emergencia antes de continuar.";
+    }
+   }finally{setBusy(false);}
   }
  }catch{/* A failed policy read is not evidence of revocation. */}
+ finally{checkingConsent=false;}
 }
 const recoveryPick=document.createElement("select");recoveryPick.className="if-ui-input";recoveryPick.setAttribute("aria-label","Borrador de sesión anterior");recoveryPick.hidden=true;
 const reviewLocal=createButton({label:"Comparar borrador recuperado",disabled:true,onPress:()=>void previewLocal()});
@@ -155,7 +176,7 @@ const confirmDiscard=createButton({label:"Eliminar copia local",disabled:true,on
 const cancelDiscard=createButton({label:"Conservar copia local",onPress:()=>{if(!busy){clearDiscardPreview();refreshLocalControls();}}});
 const discardActions=document.createElement("div");discardActions.className="if-ws-editor-tools";discardActions.append(confirmDiscard.element,cancelDiscard.element);
 discardPanel.append(discardTitle,discardNote,discardBlocks,discardExact,consentLabel,discardActions);
-localActions.append(recoveryPick,reviewLocal.element,reviewDiscard.element);localPanel.append(localNotice,localActions,localStatus,localMessage,comparisonLocal,discardPanel,privacyPanel,evidenceBox);root.insertBefore(localPanel,host);
+localActions.append(recoveryPick,reviewLocal.element,reviewDiscard.element);localPanel.append(localNotice,localActions,localStatus,localMessage,comparisonLocal,discardPanel,privacyPanel,revokedPanel,evidenceBox);root.insertBefore(localPanel,host);
 consentDiscard.addEventListener("change",refreshLocalControls);
 recoveryPick.addEventListener("change",()=>{if(!stagedRecovery){clearLocalPreview();clearDiscardPreview();refreshLocalControls();}});
 function clearDiscardPreview(){
@@ -284,7 +305,7 @@ async function cancelLocal(){
 }
 function localState(state,status){
  if(active!==state||!localEnabled)return;
- const messages={empty:"Sin borradores locales pendientes.",pending:"Preparando copia local…",protected:"Borrador conservado en este dispositivo.",error:"Copia local no confirmada. Conserve o copie su borrador.",closed:"Copia local cerrada."};
+ const messages={empty:"Sin borradores locales pendientes.",pending:"Preparando copia local…",protected:"Borrador conservado en este dispositivo.",error:"Copia local no confirmada. Conserve o copie su borrador.",closed:"Copia local cerrada.",revoking:"Suspendiendo captura local…"};
  localStatus.textContent=messages[status.state]+(status.retainedBlocks?" Hay evidencia pendiente de revisión.":"");
  retryLocal.update({disabled:busy||status.state!=="error"});
 }
@@ -297,7 +318,9 @@ function refreshLocalControls(){
  cancelPrivacy.update({disabled:busy});
  consultLocal.update({disabled:busy||!!structuralRecovery||!localEnabled||!active?.journal});
  retryLocal.update({disabled:busy||!localEnabled||active?.local?.status().state!=="error"});
- const locked=!!stagedRecovery||!!privacyReview;
+ const locked=!!stagedRecovery||!!privacyReview||!!revocationEvidence;
+ continueRevoked.update({disabled:busy||!revocationEvidence||!revokedConsent.checked});revokedConsent.disabled=busy;
+ if(revocationEvidence){retryLocal.update({disabled:true});privacyButton.update({disabled:true});}
  if(locked){enableLocal.update({disabled:true});consultLocal.update({disabled:true});}
  recoveryPick.disabled=busy||locked;
  reviewLocal.update({disabled:locked||!chosenLocal()||!canReviewLocal()});
@@ -327,7 +350,7 @@ async function closeLocal(state){
 }
 function clearLocalEvidence(){evidenceBox.value="";evidenceBox.hidden=true;localMessage.textContent="";localEntries=[];recoveryPick.replaceChildren();recoveryPick.hidden=true;clearLocalPreview();clearDiscardPreview();}
 async function toggleLocal(){
- if(busy||privacyReview||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ if(busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  if(localEnabled){await openPrivacy();return;}
  const state=active;setBusy(true);
  try{
@@ -395,13 +418,13 @@ function dirty(state){if(!state)return false;try{return state.stagingFailed||!!s
 function reconcileScheduling(){
  if(!active)return;
  const ready=active.ui.isReady();
- active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!privacyReview&&!review&&!stagedRecovery&&!structuralRecovery&&ready&&!active.stagingFailed);
+ active.controller.setAutoSaveEnabled(automatic.checked&&!busy&&!revocationEvidence&&!privacyReview&&!review&&!stagedRecovery&&!structuralRecovery&&ready&&!active.stagingFailed);
 }
 function refreshStructureGuard(){if(active)active.ui.setStructureBlocked(dirty(active)||active.controller.status().saving);}
 function onSaveState(state,status){
  if(active!==state)return;
  updateBases(state);updateReviewButton();refreshStructureGuard();refreshLocalControls();
- save.update({disabled:busy||!!privacyReview||!!stagedRecovery||!!structuralRecovery||status.saving});
+ save.update({disabled:busy||!!revocationEvidence||!!privacyReview||!!stagedRecovery||!!structuralRecovery||status.saving});
  if(status.saving){saveStatus.textContent="Guardando…";return;}
  if(status.blocks.some(b=>["conflict","offline","error"].includes(b.state))){
   saveStatus.textContent="Guardado pendiente de revisión.";
@@ -428,7 +451,7 @@ function onEditorChange(state){
 }
 function showDraft(message){feedback.textContent=message;copy.value=JSON.stringify(active.model.snapshot(),null,2);copy.hidden=false;}
 function setBusy(value){
- busy=value;const locked=value||!!privacyReview||!!structuralRecovery||!!stagedRecovery;
+ busy=value;const locked=value||!!revocationEvidence||!!privacyReview||!!structuralRecovery||!!stagedRecovery;
  save.update({disabled:locked||!!active?.controller.status().saving});selector.disabled=locked;compare.update({disabled:locked});keep.update({disabled:locked});remoteButton.update({disabled:locked});automatic.disabled=locked;if(active)active.ui.element.inert=locked;
  reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});refreshStructureGuard();reconcileScheduling();refreshLocalControls();
 }
@@ -613,7 +636,7 @@ async function saveContent(){
  finally{updateReviewButton();setBusy(false);}
 }
 async function navigate(pageId){
- if(!active||busy||privacyReview||stagedRecovery||structuralRecovery||pageId===active.pageId)return;
+ if(!active||busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||pageId===active.pageId)return;
  selector.value=active.pageId;
  if(!active.ui.canSuspend()||dirty(active)){showDraft("Guarde o recupere el borrador antes de cambiar de página.");return;}
  setBusy(true);
@@ -630,7 +653,7 @@ automatic.addEventListener("change",()=>{if(active)onEditorChange(active);});
 selector.addEventListener("change",()=>void navigate(selector.value));
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&active?.local)void active.local.flush();else if(document.visibilityState==="visible")void checkLocalConsent();});
 window.addEventListener("focus",()=>void checkLocalConsent());
-window.addEventListener("beforeunload",e=>{if(busy||structuralRecovery||dirty(active)||active?.local?.status().state==="pending"||active?.local?.status().state==="error"||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
+window.addEventListener("beforeunload",e=>{if(busy||revocationEvidence||structuralRecovery||dirty(active)||active?.local?.status().state==="pending"||active?.local?.status().state==="error"||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);
 document.getElementById("light").addEventListener("change",e=>root.dataset.theme=e.target.value);
 setBusy(true);

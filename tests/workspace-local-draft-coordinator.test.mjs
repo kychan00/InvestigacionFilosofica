@@ -77,3 +77,20 @@ test("unsettled coordinator exposes immutable recovery evidence and refuses deta
  const evidence=s.coordinator.recoverySnapshot();assert.equal(evidence.blocks[0].draft.content[0].text,"pending");assert.equal(Object.isFrozen(evidence.blocks[0].draft),true);
  assert.equal(await s.coordinator.flush(),true);assert.equal(s.coordinator.detachSettled(),true);
 });
+
+test("revoked coordinator returns even previously protected evidence without writing again",async()=>{
+ const s=setup();s.c.stage("a",payload("protected"));await s.coordinator.flush();const before=s.writes.length;
+ const e=await s.coordinator.suspendRevoked();assert.equal(e.blocks[0].draft.content[0].text,"protected");
+ assert.equal(s.coordinator.status().state,"closed");assert.equal(await s.coordinator.flush(),false);
+ s.c.stage("a",payload("later"));assert.equal(s.writes.length,before);assert.equal(s.remote.length,0);
+});
+test("revocation stops serial drain after in-flight commit and preserves latest edit",async()=>{
+ const s=setup({delayLocal:true});s.c.stage("a",payload("one"));const pending=s.coordinator.flush();await Promise.resolve();
+ s.c.stage("a",payload("two"));const revoked=s.coordinator.suspendRevoked();s.local[0].resolve();
+ assert.equal(await pending,false);const e=await revoked;assert.equal(e.blocks[0].draft.content[0].text,"two");
+ assert.equal(s.local.length,1);assert.equal(s.coordinator.status().state,"closed");
+});
+test("revocation can detach a failed writer with evidence",async()=>{
+ const s=setup();s.c.stage("a",payload("failed"));s.setError(true);assert.equal(await s.coordinator.flush(),false);
+ const e=await s.coordinator.suspendRevoked();assert.equal(e.blocks[0].draft.content[0].text,"failed");assert.equal(await s.coordinator.retry(),false);
+});

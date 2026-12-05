@@ -19,14 +19,14 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
   if(enabled!==true||!validBlockId(sessionId)||!controller||["pendingSnapshot","comparison","subscribe"].some(k=>typeof controller[k]!=="function")||
     !journal||["save","remove"].some(k=>typeof journal[k]!=="function")||!scheduler||["now","set","clear"].some(k=>typeof scheduler[k]!=="function")||typeof onChange!=="function")fail("INVALID","Coordinador local no autorizado o inválido.");
   const initial=controller.pendingSnapshot(),pageId=initial.pageId,scope=initial.scope;
-  let desired=immutable(JSON.parse(JSON.stringify(initial))),persisted=null,receipt=null,task=null,timer=null,first=null,error=null,closed=false,closing=false,retained=0;
-  const status=()=>Object.freeze({state:closed?"closed":error?"error":task||timer!==null||!settled()?"pending":desired.blocks.length?"protected":"empty",
+  let desired=immutable(JSON.parse(JSON.stringify(initial))),persisted=null,receipt=null,task=null,timer=null,first=null,error=null,closed=false,closing=false,revoking=false,retained=0;
+  const status=()=>Object.freeze({state:closed?"closed":revoking?"revoking":error?"error":task||timer!==null||!settled()?"pending":desired.blocks.length?"protected":"empty",
     pendingBlocks:desired.blocks.length,retainedBlocks:retained,hasLocalCopy:!!receipt});
   function notify(){try{onChange(status());}catch{/* rendering cannot change local storage outcome */}}
   function settled(){return desired.blocks.length?!!receipt&&equal(desired,persisted):!receipt;}
   function clearTimer(){if(timer!==null){scheduler.clear(timer);timer=null;}first=null;}
   function schedule(urgent=false){
-    if(closed||error||task)return;
+    if(closed||revoking||error||task)return;
     if(settled()){clearTimer();notify();return;}
     const now=scheduler.now();first??=now;
     if(timer!==null)scheduler.clear(timer);
@@ -52,7 +52,7 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
     }catch{error="CAPTURE";clearTimer();notify();return false;}
   }
   async function drain(){
-    while(!closed&&!error&&!settled()){
+    while(!closed&&!revoking&&!error&&!settled()){
       const snapshot=desired,old=receipt;
       try{
         if(snapshot.blocks.length){
@@ -67,10 +67,10 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
       }catch(e){error=e?.code==="CONFLICT"?"CONFLICT":e?.code==="LIMIT"?"LIMIT":"STORAGE";}
       notify();
     }
-    return !closed&&!error&&settled();
+    return !closed&&!revoking&&!error&&settled();
   }
   function flush(){
-    if(closed||error)return Promise.resolve(false);
+    if(closed||revoking||error)return Promise.resolve(false);
     clearTimer();
     if(task)return task;
     // Deferral ensures task is installed before a synchronous port can fail.
@@ -78,7 +78,7 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
     notify();return task;
   }
   function retry(){
-    if(closed||closing||task||!error||error==="CONFLICT")return Promise.resolve(false);
+    if(closed||revoking||closing||task||!error||error==="CONFLICT")return Promise.resolve(false);
     error=null;if(!capture())return Promise.resolve(false);
     return flush();
   }
@@ -88,7 +88,7 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
   // If an edit arrives during drain, continue until that exact state is stored.
   async function close(){
     if(closed)return true;
-    if(closing)return false;
+    if(closing||revoking)return false;
     closing=true;
     try{
       if(!capture()||!await flush()||!settled()||error)return false;
@@ -99,11 +99,24 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
   // start. A settled writer can detach without touching the revoked epoch.
   function detachSettled(){
     if(closed)return true;
-    if(task||closing||error||!settled())return false;
+    if(task||closing||revoking||error||!settled())return false;
     unsubscribe();clearTimer();closed=true;notify();return true;
   }
   // Revocation or storage failure may leave evidence only in memory.
   // Export is not a claim that a file was saved.
   function recoverySnapshot(){return immutable(JSON.parse(JSON.stringify(desired)));}
-  return Object.freeze({status,flush,retry,close,detachSettled,recoverySnapshot});
+  // Host calls only after verifying that the persisted lease was revoked.
+  // Stop scheduling immediately, wait for any in-flight transaction, then
+  // capture the latest controller state without any further journal writes.
+  // Even a previously protected draft may have been purged by another tab.
+  async function suspendRevoked(){
+    if(closing||revoking)fail("CONFLICT","Cierre local en curso.");
+    if(closed)return recoverySnapshot();
+    revoking=true;clearTimer();notify();
+    if(task)await task;
+    capture();
+    unsubscribe();clearTimer();closed=true;revoking=false;notify();
+    return recoverySnapshot();
+  }
+  return Object.freeze({status,flush,retry,close,detachSettled,recoverySnapshot,suspendRevoked});
 }

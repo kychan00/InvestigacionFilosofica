@@ -299,7 +299,29 @@ try{
  await third.getByRole("button",{name:"Eliminar copias del alcance",exact:true}).click();
  await third.getByText(/Copias del alcance eliminadas:/).waitFor();
  assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and reviewed IndexedDB recovery, discard and consent"}));
+ // Revocation while another tab holds a protected draft must not lose
+ // the in-memory candidate or silently enable remote autosave.
+ await secondBtn("Activar recuperación local").click();
+ await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
+ await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await third.getByLabel("Guardado automático",{exact:true}).uncheck();
+ const thirdEditor=third.locator(".if-ws-rich-document .tiptap");
+ await thirdEditor.click();await third.keyboard.press("ControlOrMeta+End");await third.keyboard.insertText(" pendiente revocado");
+ await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
+ await secondBtn("Privacidad de copias locales").click();await privacy.waitFor();
+ await privacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
+ await secondBtn("Eliminar copias del alcance").click();await second.getByText(/Copias del alcance eliminadas:/).waitFor();
+ await third.evaluate(()=>window.dispatchEvent(new Event("focus")));
+ const emergency=third.getByRole("region",{name:"Salida de recuperación revocada"});await emergency.waitFor();
+ assert.match(await emergency.getByLabel("Evidencia de emergencia",{exact:true}).inputValue(),/pendiente revocado/);
+ assert.equal(await third.getByRole("button",{name:"Continuar sin recuperación local",exact:true}).isDisabled(),true);
+ await emergency.getByLabel("He revisado la evidencia de emergencia",{exact:true}).check();
+ await third.getByRole("button",{name:"Continuar sin recuperación local",exact:true}).click();
+ await emergency.waitFor({state:"hidden"});assert.equal(await third.getByLabel("Guardado automático",{exact:true}).isChecked(),false);
+ await thirdEditor.getByText("Versión definitiva borrador local pendiente revocado",{exact:true}).waitFor();
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, discard, consent and revoked draft exit"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
