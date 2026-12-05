@@ -5,6 +5,9 @@ import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {createButton} from "../../../js/shared/ui/button.js";
 import {planStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
 import {structuralFocusTarget} from "../../../js/workspace/application/rich-editor-actions.js";
+import {createLocalDraftJournal} from "../../../js/workspace/application/local-draft-journal.js";
+import {openIndexedDraftJournalPort} from "../../../js/workspace/application/indexed-draft-journal-port.js";
+import {createLocalDraftCoordinator} from "../../../js/workspace/application/local-draft-coordinator.js";
 const root=document.getElementById("spike"),feedback=document.getElementById("consult");
 const capability=document.querySelector('meta[name="workspace-capability"]').content;
 const scope={scopeKind:"project",projectId:"p"};
@@ -19,13 +22,84 @@ const nav=document.createElement("label");nav.htmlFor=selector.id;nav.textConten
 const copy=document.createElement("textarea");copy.hidden=true;copy.readOnly=true;copy.setAttribute("aria-label","Borrador para recuperar");copy.className="if-ui-input";root.append(copy);
 const host=document.createElement("div");root.insertBefore(host,copy);
 let active=null,busy=false,review=null,structuralRecovery=null;
+let localPort=null,localEnabled=false;
+const localStatus=document.createElement("p");localStatus.setAttribute("role","status");localStatus.setAttribute("aria-label","Estado de recuperación local");localStatus.className="if-ws-kicker";localStatus.textContent="Recuperación local desactivada.";
+const localPanel=document.createElement("section");localPanel.className="if-ws-editor-recovery";localPanel.setAttribute("aria-label","Recuperación local de prueba");
+const localNotice=document.createElement("p");localNotice.textContent="Opcional, solo datos ficticios. Guarda borradores en este navegador; no lo active en equipos compartidos. Desactivar conserva las copias anteriores para revisión.";
+const evidenceBox=document.createElement("textarea");evidenceBox.readOnly=true;evidenceBox.hidden=true;evidenceBox.rows=6;evidenceBox.className="if-ui-input";evidenceBox.setAttribute("aria-label","Evidencia local recuperable");
+const localMessage=document.createElement("p");localMessage.setAttribute("role","status");
+const enableLocal=createButton({label:"Activar recuperación local",onPress:()=>void toggleLocal()});
+const consultLocal=createButton({label:"Consultar borradores locales",disabled:true,onPress:()=>void listLocal()});
+const retryLocal=createButton({label:"Reintentar copia local",disabled:true,onPress:()=>void retryLocalCopy()});
+const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element);
+localPanel.append(localNotice,localActions,localStatus,localMessage,evidenceBox);root.insertBefore(localPanel,host);
+function localState(state,status){
+ if(active!==state||!localEnabled)return;
+ const messages={empty:"Sin borradores locales pendientes.",pending:"Preparando copia local…",protected:"Borrador conservado en este dispositivo.",error:"Copia local no confirmada. Conserve o copie su borrador.",closed:"Copia local cerrada."};
+ localStatus.textContent=messages[status.state]+(status.retainedBlocks?" Hay evidencia pendiente de revisión.":"");
+ retryLocal.update({disabled:busy||status.state!=="error"});
+}
+function refreshLocalControls(){
+ enableLocal.update({label:localEnabled?"Desactivar y conservar copias":"Activar recuperación local",disabled:busy||!!structuralRecovery||!active||!!active.controller.status().saving});
+ consultLocal.update({disabled:busy||!!structuralRecovery||!localEnabled||!active?.journal});
+ retryLocal.update({disabled:busy||!localEnabled||active?.local?.status().state!=="error"});
+}
+function attachLocal(state){
+ if(!localEnabled||!localPort||state.local)return;
+ const sessionId=crypto.randomUUID();
+ // The loopback lab uses a fixed fixture identity, not real authentication.
+ const journal=createLocalDraftJournal({port:localPort,uid:"alice-fixture",scope,sessionId,enabled:true,isAuthorized:(uid,owner)=>localEnabled&&uid==="alice-fixture"&&equal(owner,scope)&&active===state});
+ state.journal=journal;
+ try{state.local=createLocalDraftCoordinator({controller:state.controller,journal,sessionId,enabled:true,onChange:status=>localState(state,status)});}
+ catch(error){journal.close();state.journal=null;throw error;}
+ localState(state,state.local.status());
+}
+async function closeLocal(state){
+ if(!state?.local)return true;
+ if(!await state.local.close())return false;
+ state.journal.close();state.journal=null;state.local=null;return true;
+}
+function clearLocalEvidence(){evidenceBox.value="";evidenceBox.hidden=true;localMessage.textContent="";}
+async function toggleLocal(){
+ if(busy||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ const state=active;setBusy(true);
+ try{
+  if(localEnabled){
+   if(!await closeLocal(state))throw Error("Copia local pendiente.");
+   localEnabled=false;localPort?.close();localPort=null;clearLocalEvidence();localStatus.textContent="Recuperación local desactivada. Las copias anteriores se conservan.";
+  }else{
+   localPort=await openIndexedDraftJournalPort();
+   localEnabled=true;
+   try{attachLocal(state);}catch(error){localEnabled=false;localPort.close();localPort=null;throw error;}
+   localMessage.textContent="Recuperación activada para esta sesión del laboratorio.";
+  }
+ }catch{localMessage.textContent="No se pudo cambiar la recuperación local. Conserve o copie su borrador.";}
+ finally{setBusy(false);}
+}
+async function listLocal(){
+ if(busy||structuralRecovery||!localEnabled||!active?.journal)return;
+ const state=active;setBusy(true);clearLocalEvidence();
+ try{
+  const entries=await state.journal.list(state.pageId);
+  if(active!==state)return;
+  evidenceBox.value=JSON.stringify(entries,null,2);evidenceBox.hidden=!entries.length;
+  localMessage.textContent=entries.length?"Copias locales encontradas: "+entries.length+". Consulte y copie la evidencia; no se ha aplicado ningún cambio.":"No hay copias locales en esta página.";
+ }catch{localMessage.textContent="No se pudieron consultar las copias locales. No se modificó la evidencia.";}
+ finally{setBusy(false);}
+}
+async function retryLocalCopy(){
+ if(busy||!active?.local)return;
+ setBusy(true);
+ try{if(!await active.local.retry())localMessage.textContent="Copia local no confirmada. Conserve el borrador.";}
+ finally{setBusy(false);}
+}
 const automatic=document.createElement("input");automatic.type="checkbox";automatic.checked=true;automatic.id="persistent-autosave";automatic.setAttribute("aria-label","Guardado automático");
 const autoLabel=document.createElement("label");autoLabel.htmlFor=automatic.id;autoLabel.append(automatic," Guardado automático");root.insertBefore(autoLabel,feedback);
 const saveStatus=document.createElement("p");saveStatus.className="if-ws-kicker";saveStatus.setAttribute("role","status");saveStatus.setAttribute("aria-label","Estado de guardado");root.insertBefore(saveStatus,host);
 function build(initial){
  if(!initial.writable||!["a","b"].includes(initial.page.id))throw Error("Fixture not editable");
  const pageId=initial.page.id,model=createBlockDocument({pageId,scope,initial:initial.blocks.map(canonical)});
- const state={pageId,model,structureRevision:initial.structureRevision,baseline:new Map(initial.blocks.map(b=>[b.id,b])),controller:null,ui:null,stagingFailed:false};
+ const state={pageId,model,structureRevision:initial.structureRevision,baseline:new Map(initial.blocks.map(b=>[b.id,b])),controller:null,ui:null,stagingFailed:false,local:null,journal:null};
  state.controller=createBlockSaveController({session:{saveBlock:op=>api("/api/save",op),close(){}},scope,pageId,confirmed:initial.blocks,allocateOperationId:()=>crypto.randomUUID(),
   onChange:status=>onSaveState(state,status)});
  state.controller.setAutoSaveEnabled(false);
@@ -52,7 +126,7 @@ function reconcileScheduling(){
 function refreshStructureGuard(){if(active)active.ui.setStructureBlocked(dirty(active)||active.controller.status().saving);}
 function onSaveState(state,status){
  if(active!==state)return;
- updateBases(state);updateReviewButton();refreshStructureGuard();
+ updateBases(state);updateReviewButton();refreshStructureGuard();refreshLocalControls();
  save.update({disabled:busy||!!structuralRecovery||status.saving});
  if(status.saving){saveStatus.textContent="Guardando…";return;}
  if(status.blocks.some(b=>["conflict","offline","error"].includes(b.state))){
@@ -82,7 +156,7 @@ function showDraft(message){feedback.textContent=message;copy.value=JSON.stringi
 function setBusy(value){
  busy=value;const locked=value||!!structuralRecovery;
  save.update({disabled:locked||!!active?.controller.status().saving});selector.disabled=locked;compare.update({disabled:locked});keep.update({disabled:locked});remoteButton.update({disabled:locked});automatic.disabled=locked;if(active)active.ui.element.inert=locked;
- reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});refreshStructureGuard();reconcileScheduling();
+ reloadStructure.element.hidden=!structuralRecovery;reloadStructure.update({disabled:value});refreshStructureGuard();reconcileScheduling();refreshLocalControls();
 }
 const save=createButton({label:"Guardar contenido",variant:"primary",onPress:()=>void saveContent()});
 root.insertBefore(save.element,host);
@@ -122,7 +196,7 @@ async function structure(state,intent){
   const page=await api("/api/page/"+state.pageId);
   if(!page.writable||page.page.id!==state.pageId||page.structureRevision!==revision||page.blocks.length!==expected.size||new Set(page.blocks.map(b=>b.id)).size!==expected.size||page.blocks.some(b=>!equal(expected.get(b.id),canonical(b))))throw Error("Estructura posterior distinta");
   if(changes.length){
-   const next=build(page);mount(next);
+   const next=build(page);await mount(next);
    const target=structuralFocusTarget(records,next.model.active(),op.intent);
    if(target)focusAfter={state:next,...target};
   }
@@ -151,7 +225,7 @@ async function recoverStructure(){
  try{
   const page=await api("/api/page/"+pending.pageId);
   if(page.page.id!==pending.pageId||!page.writable)throw Error("Página no disponible");
-  const next=build(page);mount(next);structuralRecovery=null;
+  const next=build(page);await mount(next);structuralRecovery=null;
   feedback.textContent="Estructura guardada consultada. Revise los bloques antes de continuar.";
  }catch{feedback.textContent="No se pudo consultar la estructura. Se conserva la solicitud.";}
  finally{setBusy(false);}
@@ -226,14 +300,25 @@ async function resolve(choice){
  }catch{clearReview();showDraft("No se pudo resolver el conflicto. Borrador conservado.");}
  finally{updateReviewButton();setBusy(false);}
 }
-function mount(next){
- next.ui.element.inert=busy||!!structuralRecovery;
+async function mount(next){
+ // Flush local evidence before replacing the active controller. Keep the
+ // old editor if storage fails; no speculative remote or local recovery.
+ const previous=active;
+ if(previous?.local&&!await previous.local.flush()){
+  next.ui.destroy();next.controller.close();throw Error("Copia local pendiente.");
+ }
+ next.ui.element.inert=busy||!!structuralRecovery;next.ui.element.hidden=true;
  host.append(next.ui.element);
- try{if(!next.ui.mount())throw Error("Editor no disponible.");}catch(e){next.ui.destroy();next.controller.close();throw e;}
- // Mount verified next editor before disposing previous, but hide the
- // previous one during this synchronous handoff; only one remains mounted.
- if(active){active.ui.destroy();active.controller.close();}
- active=next;selector.value=next.pageId;copy.hidden=true;clearReview();updateReviewButton();onSaveState(next,next.controller.status());
+ try{
+  if(!next.ui.mount())throw Error("Editor no disponible.");
+  if(previous&&!await closeLocal(previous))throw Error("Copia local pendiente.");
+ }catch(e){next.ui.destroy();next.controller.close();throw e;}
+ if(previous){previous.ui.destroy();previous.controller.close();}
+ active=next;next.ui.element.hidden=false;selector.value=next.pageId;copy.hidden=true;clearLocalEvidence();
+ if(localEnabled){
+  try{attachLocal(next);}catch{localEnabled=false;localPort?.close();localPort=null;localStatus.textContent="Recuperación local no disponible. Copias anteriores conservadas.";}
+ }
+ clearReview();updateReviewButton();onSaveState(next,next.controller.status());
 }
 async function saveContent(){
  if(busy||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
@@ -263,14 +348,15 @@ async function navigate(pageId){
   if(initial.page.id!==pageId)throw Error("Página inesperada.");
   // Guard again before replacing the clean editor.
   if(dirty(active)||!active.ui.canSuspend())throw Error("Borrador pendiente.");
-  const next=build(initial);mount(next);feedback.textContent="Página abierta.";
+  const next=build(initial);await mount(next);feedback.textContent="Página abierta.";
  }catch(e){feedback.textContent="No se pudo abrir la página; se conserva el editor actual.";}
  finally{setBusy(false);}
 }
 automatic.addEventListener("change",()=>{if(active)onEditorChange(active);});
 selector.addEventListener("change",()=>void navigate(selector.value));
-window.addEventListener("beforeunload",e=>{if(busy||structuralRecovery||dirty(active)||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden"&&active?.local)void active.local.flush();});
+window.addEventListener("beforeunload",e=>{if(busy||structuralRecovery||dirty(active)||active?.local?.status().state==="pending"||active?.local?.status().state==="error"||active&&!active.ui.canSuspend()){e.preventDefault();e.returnValue="";}});
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);
 document.getElementById("light").addEventListener("change",e=>root.dataset.theme=e.target.value);
 setBusy(true);
-try{mount(build(await api("/api/page/a")));}catch{feedback.textContent="No se pudo abrir el documento de prueba.";}finally{setBusy(!active);}
+try{await mount(build(await api("/api/page/a")));}catch{feedback.textContent="No se pudo abrir el documento de prueba.";}finally{setBusy(!active);}

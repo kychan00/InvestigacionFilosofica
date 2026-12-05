@@ -220,7 +220,31 @@ try{
  await btn("Consultar estructura guardada").click();await page.getByText("Estructura guardada consultada. Revise los bloques antes de continuar.",{exact:true}).waitFor();
  assert.equal(await editor.count(),1);assert.equal((await session.readPage("b")).blocks.length,5);
  await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await nav.selectOption("b");await editor.getByText("Nuevo o",{exact:true}).first().waitFor();
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave and confirmed structural editing"}));
+ // Recovery is opt-in and local only. A second page on this origin can
+ // inspect a prior session without applying or sending its contents.
+ await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await auto.uncheck();
+ await btn("Activar recuperación local").click();
+ await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" borrador local");
+ await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Versión definitiva");
+ const second=await context.newPage();let recoveryWrites=0;
+ second.on("pageerror",e=>errors.push(e.message));
+ await second.route("**/*",route=>{
+  if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}
+  if(route.request().method()==="POST")recoveryWrites++;
+  return route.continue();
+ });
+ await page.close({runBeforeUnload:false});
+ await second.goto(base+"/persistent");
+ await second.locator(".if-ws-rich-document .tiptap").getByText("Versión definitiva",{exact:true}).waitFor();
+ assert.equal(await second.getByLabel("Estado de recuperación local",{exact:true}).textContent(),"Recuperación local desactivada.");
+ await second.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
+ await second.getByRole("button",{name:"Consultar borradores locales",exact:true}).click();
+ const evidence=second.getByLabel("Evidencia local recuperable",{exact:true});await evidence.waitFor();
+ assert.match(await evidence.inputValue(),/borrador local/);assert.equal(recoveryWrites,0);
+ assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Versión definitiva");
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, navigation, autosave, confirmed structural editing and IndexedDB evidence"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}
