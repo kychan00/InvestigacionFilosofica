@@ -1,5 +1,6 @@
 import {validBlockId,validateScope} from "../domain/block-schema.js";
 import {readRecoveryDraft} from "./draft-recovery.js";
+import {readLocalStructure} from "./local-structure-recovery.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
 export const DRAFT_JOURNAL_BYTES=5*1024*1024;
 export const DRAFT_REVIEW_AGE_MS=7*24*60*60*1000;
@@ -34,7 +35,8 @@ function decodeAccount(raw,uid){
     validateScope(e.scope);checkId(e.pageId);checkId(e.sessionId);
     const k=keyOf(e.scope,e.pageId,e.sessionId);
     if(keys.has(k))fail("INVALID","Entrada local duplicada.");keys.add(k);
-    decodePending(e.snapshot,e.scope,e.pageId);
+    if(e.snapshot?.kind==="structure")readLocalStructure(e.snapshot,e.scope,e.pageId);
+    else decodePending(e.snapshot,e.scope,e.pageId);
   }
   return data;
 }
@@ -61,16 +63,15 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
     });
   }
   const pack=packAccount;
-  function save(snapshot,{expectedRevision=0,expectedVersionId=null}={}){
+  function saveSnapshot(snapshot,{expectedRevision=0,expectedVersionId=null}={},structural=false){
     guard();
     if(!validBlockId(snapshot?.pageId)||!Number.isSafeInteger(expectedRevision)||expectedRevision<0||(expectedRevision===0?expectedVersionId!==null:!validBlockId(expectedVersionId)))fail("INVALID","Revisión local inválida.");
     const pageId=snapshot.pageId;
     // Copy at invocation, so a later edit cannot mutate queued evidence.
-    decodePending(snapshot,owner,pageId);
-    const copy=JSON.parse(JSON.stringify(snapshot));
+    const copy=structural?readLocalStructure(snapshot,owner,pageId):(decodePending(snapshot,owner,pageId),JSON.parse(JSON.stringify(snapshot)));
     return run(data=>{
       const k=keyOf(owner,pageId,sessionId),index=data.entries.findIndex(e=>keyOf(e.scope,e.pageId,e.sessionId)===k),old=data.entries[index];
-      if((old?.revision??0)!==expectedRevision||(old?.versionId??null)!==expectedVersionId)fail("CONFLICT","El borrador local cambió.");
+      if((old?.revision??0)!==expectedRevision||(old?.versionId??null)!==expectedVersionId||old&&((old.snapshot.kind==="structure")!==structural))fail("CONFLICT","El borrador local cambió.");
       if(expectedRevision===Number.MAX_SAFE_INTEGER)fail("LIMIT","Revisión local agotada.");
       const updatedAt=now();if(!time(updatedAt))fail("INVALID","Fecha local inválida.");
       const versionId=allocateVersionId();checkId(versionId);
@@ -80,27 +81,40 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
       return pack(data,freeze({pageId,sessionId,revision:entry.revision,versionId,updatedAt}));
     });
   }
+  function save(snapshot,options){return saveSnapshot(snapshot,options,false);}
+  // Structural operations have a dedicated session ID and are immutable.
+  // Never store one under the text coordinator's session identity.
+  function saveStructure(snapshot){return saveSnapshot(snapshot,{},true);}
   function list(pageId){
     checkId(pageId);
     return run((data,raw)=>{
       const at=now();if(!time(at))fail("INVALID","Fecha local inválida.");
-      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId).map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decodePending(e.snapshot,owner,pageId)}));
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&e.snapshot.kind!=="structure").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decodePending(e.snapshot,owner,pageId)}));
+      return {next:raw,result:freeze(entries)};
+    });
+  }
+  function listStructures(pageId){
+    checkId(pageId);
+    return run((data,raw)=>{
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&e.snapshot.kind==="structure").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,evidence:readLocalStructure(e.snapshot,owner,pageId)}));
       return {next:raw,result:freeze(entries)};
     });
   }
   // Explicitly reviewed deletion only, or caller-verified confirmation.
   // CAS prevents a late acknowledgement from deleting a newer draft.
-  function remove({pageId,sourceSessionId,expectedRevision,expectedVersionId,reason}){
+  function removeSnapshot({pageId,sourceSessionId,expectedRevision,expectedVersionId,reason},structural=false){
     checkId(pageId);checkId(sourceSessionId);
     if(!rev(expectedRevision)||!validBlockId(expectedVersionId)||!["discardReviewed","confirmedByCaller"].includes(reason))fail("INVALID","Eliminación local no autorizada.");
     return run(data=>{
       const k=keyOf(owner,pageId,sourceSessionId),i=data.entries.findIndex(e=>keyOf(e.scope,e.pageId,e.sessionId)===k);
-      if(i<0||data.entries[i].revision!==expectedRevision||data.entries[i].versionId!==expectedVersionId)fail("CONFLICT","El borrador local cambió.");
+      if(i<0||data.entries[i].revision!==expectedRevision||data.entries[i].versionId!==expectedVersionId||((data.entries[i].snapshot.kind==="structure")!==structural))fail("CONFLICT","El borrador local cambió.");
       data.entries.splice(i,1);
       return data.entries.length||data.policy?pack(data,true):{next:null,result:true};
     });
   }
-  return Object.freeze({save,list,remove,close(){closed=true;}});
+  function remove(command){return removeSnapshot(command,false);}
+  function removeStructure(command){return removeSnapshot(command,true);}
+  return Object.freeze({save,list,remove,saveStructure,listStructures,removeStructure,close(){closed=true;}});
 }
 
 // Account-local consent and deletion controller. This port is intentionally
@@ -131,7 +145,7 @@ export function createLocalDraftLifecycle({port,uid,isAuthorized,allocateEpoch=(
   const matches=(entry,target)=>target.kind==="account"||equal(entry.scope,target.scope);
   function manifest(data,target){
     const entries=data.entries.filter(e=>matches(e,target)).map(e=>({
-      scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,blocks:e.snapshot.blocks.length
+      scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,...(e.snapshot.kind==="structure"?{kind:"structure",blocks:e.snapshot.changes.length}: {blocks:e.snapshot.blocks.length})
     }));
     return freeze({target,policy:policy(data),entries});
   }
@@ -154,7 +168,7 @@ export function createLocalDraftLifecycle({port,uid,isAuthorized,allocateEpoch=(
       // Evidence is returned only for the authorized target, not other scopes.
       const evidence=freeze(data.entries.filter(e=>matches(e,normalized)).map(e=>({
         scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,
-        evidence:decodePending(e.snapshot,e.scope,e.pageId)
+        evidence:e.snapshot.kind==="structure"?readLocalStructure(e.snapshot,e.scope,e.pageId):decodePending(e.snapshot,e.scope,e.pageId)
       })));
       return {next:raw,result:freeze({plan,evidence})};
     });
