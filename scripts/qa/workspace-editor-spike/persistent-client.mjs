@@ -107,7 +107,7 @@ async function structure(state,intent){
   op={operationId:crypto.randomUUID(),pageId:state.pageId,expectedStructureRevision:state.structureRevision,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent:structuralIntent(intent)};
   changes=planStructuralOperation({op,scope,records,structureRevision:state.structureRevision,hasId:id=>state.baseline.has(id)});
  }catch{feedback.textContent="Operación estructural no disponible.";return;}
- setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false;
+ setBusy(true);clearReview();feedback.textContent="Guardando estructura…";let dispatched=false,focusAfter=null;
  try{
   dispatched=true;
   const ack=await api("/api/structure",op);
@@ -121,7 +121,7 @@ async function structure(state,intent){
   if(changes.length){
    const next=build(page);mount(next);
    const focus=op.intent.newId??op.intent.id;
-   if(focus&&next.model.get(focus)?.status==="active")next.ui.focusBlock(focus,intent.kind==="join"?(intent.offset??0):0);
+   if(focus&&next.model.get(focus)?.status==="active")focusAfter={state:next,id:focus,offset:intent.kind==="join"?(intent.offset??0):0};
   }
   feedback.textContent="Estructura guardada en el emulador.";
  }catch(error){
@@ -130,7 +130,12 @@ async function structure(state,intent){
    copy.value=JSON.stringify({operation:op,blocks:state.model.snapshot()},null,2);copy.hidden=false;
    feedback.textContent="Estructura no confirmada. Consulte la versión guardada antes de continuar.";
   }
- }finally{setBusy(false);}
+ }finally{
+  setBusy(false);
+  // Focus only after the editor becomes interactive again. WebKit can
+  // ignore a focus request while the replacement surface is inert.
+  if(focusAfter&&!structuralRecovery&&active===focusAfter.state)active.ui.focusBlock(focusAfter.id,focusAfter.offset);
+ }
 }
 async function recoverStructure(){
  if(!structuralRecovery||busy||!active||dirty(active))return;

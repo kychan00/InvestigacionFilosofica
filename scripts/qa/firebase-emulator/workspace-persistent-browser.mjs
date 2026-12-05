@@ -116,18 +116,54 @@ try{
  await editor.getByText("Cambio de otra sesión",{exact:true}).waitFor();
  // Structural editing uses only confirmed snapshots; no optimistic
  // structure or local undo of a committed remote operation.
- await auto.uncheck();
- await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" texto");
+ await auto.uncheck();assert.equal(await auto.isChecked(),false);
+ // Set an actual DOM caret, not platform-specific document-end/arrow
+ // shortcuts. Let ProseMirror observe the selection before key input.
+ async function caret(text,offset){
+  const p=editor.locator("p").filter({hasText:text});
+  assert.equal(await p.count(),1,"Expected unique paragraph for caret");
+  await p.evaluate(async(node,{text,offset})=>{
+   if(node.textContent!==text)throw Error("Unexpected paragraph: "+node.textContent);
+   node.closest("[contenteditable=true]").focus();
+   const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT);
+   let part,left=offset,placed=false;
+   while((part=walker.nextNode())){
+    if(left<=part.length){const range=document.createRange();range.setStart(part,left);range.collapse(true);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);placed=true;break;}
+    left-=part.length;
+   }
+   if(!placed)throw Error("Caret offset outside paragraph");
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   const selection=getSelection(),check=document.createRange();
+   check.selectNodeContents(node);check.setEnd(selection.anchorNode,selection.anchorOffset);
+   if(!selection.isCollapsed||check.toString().length!==offset)throw Error("Caret did not settle at requested offset");
+  },{text,offset});
+ }
+ const baseText="Cambio de otra sesión",draftText=baseText+" texto",splitOffset=draftText.length-1;
+ await caret(baseText,baseText.length);await page.keyboard.insertText(" texto");
+ await editor.getByText(draftText,{exact:true}).waitFor();
+ await status.getByText("Cambios pendientes.",{exact:true}).waitFor();
+ let structuralRequests=0;
+ await page.route(base+"/api/structure",async route=>{structuralRequests++;await route.continue();});
  await btn("Insertar bloque").click();await page.getByText("Guarde el contenido antes de modificar los bloques.",{exact:true}).waitFor();
+ assert.equal(structuralRequests,0);
  assert.equal((await session.readPage("b")).blocks.length,1);
  await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
- await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.press("ArrowLeft");
- await page.keyboard.press("Enter");await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
+ assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),draftText);
+ await caret(draftText,splitOffset);
+ await page.unroute(base+"/api/structure");
+ const splitRequest=page.waitForRequest(req=>req.url()===base+"/api/structure"&&req.method()==="POST");
+ await page.keyboard.press("Enter");
+ const splitOp=(await splitRequest).postDataJSON();assert.equal(splitOp.intent.kind,"split");assert.equal(splitOp.intent.offset,splitOffset);
+ await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
  let snap=await session.readPage("b");assert.equal(snap.blocks.filter(b=>b.status==="active").length,2);assert.equal(snap.structureRevision,2);
- const created=snap.blocks.find(b=>b.id!=="y");assert.equal(created.payload.content[0].text,"o");
+ const created=snap.blocks.find(b=>b.id!=="y");assert.equal(created.payload.content.map(s=>s.text).join(""),"o");assert.equal(snap.blocks.find(b=>b.id==="y").payload.content.map(s=>s.text).join(""),draftText.slice(0,-1));
  assert.equal(await editor.count(),1);
- // New generated block accepts content saves.
+ // New generated block accepts content saves. Verify that the
+ // structural confirmation restored focus before typing.
+ await editor.getByText("o",{exact:true}).waitFor();
+ assert.equal(await editor.evaluate(node=>node.contains(document.activeElement)||node===document.activeElement),true);
  await page.keyboard.insertText("Nuevo ");
+ await editor.getByText("Nuevo o",{exact:true}).waitFor();
  await btn("Guardar contenido").click();await page.getByText("Contenido guardado en el emulador.",{exact:true}).waitFor();
  snap=await session.readPage("b");assert.equal(snap.blocks.find(b=>b.id===created.id).payload.content.map(x=>x.text).join(""),"Nuevo o");
  await btn("Acciones del bloque").click();await btn("Duplicar").click();await page.getByText("Estructura guardada en el emulador.",{exact:true}).waitFor();
