@@ -7,7 +7,7 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -94,10 +94,11 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado explícito en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,c=context(),s=mounted.editor.state.selection;
+    insertion.hidden=contentOnly;
     for(const {type,b} of markButtons){b.update({disabled:blocked||s.empty});b.element.setAttribute("aria-pressed",String(mounted.editor.isActive(type)));}
     for(const b of [link,unlink,linkToggle])b.update({disabled:blocked||s.empty});
     resume.update({disabled:blocked});select.disabled=blocked;insert.update({disabled:blocked});convertSlot.hidden=!c.canConvertSlash||blocked;
@@ -123,11 +124,11 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       archived.replaceChildren(...items.map(b=>E("option",{text:b.type+" · "+b.id,attrs:{value:b.id}})));
       if(items.some(b=>b.id===previous))archived.value=previous;
     }
-    archiveSlot.hidden=!items.length;restore.update({disabled:blocked||!items.length});
+    archiveSlot.hidden=contentOnly||!items.length;restore.update({disabled:blocked||!items.length});
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
-    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,onStatus:state=>report(state.message)});
+    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,contentOnly,onStatus:state=>report(state.message)});
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});

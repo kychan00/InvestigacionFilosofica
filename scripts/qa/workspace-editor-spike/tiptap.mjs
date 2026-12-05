@@ -18,7 +18,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onOpenReference,onStatus=()=>{}}){
+export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStatus=()=>{}}){
   const controller=createRichEditorController({model,allocateId,references});
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
@@ -191,6 +191,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }finally{syncing=false;}
   }
   function execute(intent){
+    if(contentOnly&&!["listEdit","listKind","headingLevel","toggleTodo","undo","redo"].includes(intent.kind)){notify("Este laboratorio solo guarda contenido de bloques existentes.");return false;}
     if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
     let applied=false;
     try{const point=listPoint(),saved=point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;

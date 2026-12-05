@@ -1,12 +1,15 @@
 // Explicit manual invocation only; loopback with exact resource allowlist.
 import {build} from "esbuild";
 import {createServer} from "node:http";
+import {randomBytes} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 const here=new URL(".",import.meta.url),root=new URL("../../../",here);
-export async function createRichLabServer(){
+export async function createRichLabServer({persistence=null}={}){
+if(persistence!==null&&(persistence.emulatorOnly!==true||typeof persistence.readPage!=="function"||typeof persistence.saveBlock!=="function"))throw Error("Emulator persistence required");
+const capability=persistence?randomBytes(32).toString("hex"):null;
 const buildEntry=entry=>build({absWorkingDir:fileURLToPath(here),entryPoints:[entry],bundle:true,format:"esm",platform:"browser",write:false});
-const [bundle,shellBundle]=await Promise.all([buildEntry("lab-client.mjs"),buildEntry("shell-client.mjs")]);
+const [bundle,shellBundle,persistentBundle]=await Promise.all([buildEntry("lab-client.mjs"),buildEntry("shell-client.mjs"),persistence?buildEntry("persistent-client.mjs"):null]);
 const html='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tiptap · laboratorio local</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/shell.css"><link rel="stylesheet" href="/editor.css"><link rel="stylesheet" href="/lab.css"></head><body><main id="spike" class="if-ui-root if-ws-shell" data-profile-shell="marginalia" data-theme="light"><h1>Laboratorio Tiptap</h1><label>Apariencia <select id="theme"><option value="default">Predeterminado</option><option value="territory">Territorio</option><option value="marginalia" selected>Marginalia</option><option value="observatory">Observatorio</option></select></label> <label>Luminosidad <select id="light"><option value="light">Claro</option><option value="dark">Oscuro</option></select></label><p id="consult" role="status"></p></main><script type="module" src="/client.js"></script></body></html>';
 const shellHtml='<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mesa Tiptap · laboratorio local</title><link rel="stylesheet" href="/tokens.css"><link rel="stylesheet" href="/components.css"><link rel="stylesheet" href="/surfaces.css"><link rel="stylesheet" href="/presentation.css"><link rel="stylesheet" href="/shell.css"><link rel="stylesheet" href="/editor.css"><link rel="stylesheet" href="/shell-lab.css"></head><body><div id="shell-mount"></div><script type="module" src="/shell-client.js"></script></body></html>';
 const paths=new Map([["/tokens.css",new URL("css/shared/tokens.css",root)],["/components.css",new URL("css/shared/components.css",root)],["/shell.css",new URL("css/workspace/shell.css",root)],["/editor.css",new URL("editor-ui.css",here)],["/surfaces.css",new URL("css/shared/surfaces.css",root)],["/presentation.css",new URL("css/shared/presentation.css",root)],["/shell-lab.css",new URL("../workspace-ui-lab/lab.css",here)]]);
@@ -14,7 +17,28 @@ const server=createServer(async(req,res)=>{
   res.setHeader("Cache-Control","no-store");res.setHeader("X-Content-Type-Options","nosniff");
   res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
   const send=(code,type,body)=>{res.writeHead(code,{"Content-Type":type});res.end(body);};
-  if(req.headers.host!=="127.0.0.1:"+server.address()?.port||req.method!=="GET")return send(403,"text/plain","Local only");
+  const origin="http://127.0.0.1:"+server.address()?.port;
+  if(req.headers.host!=="127.0.0.1:"+server.address()?.port)return send(403,"text/plain","Local only");
+  if(persistence&&req.url==="/persistent"&&req.method==="GET"){
+    res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+    return send(200,"text/html; charset=utf-8",html.replace('<title>Tiptap · laboratorio local</title>','<title>Persistencia · laboratorio local</title><meta name="workspace-capability" content="'+capability+'">').replace('src="/client.js"','src="/persistent-client.js"'));
+  }
+  if(persistence&&req.url==="/persistent-client.js"&&req.method==="GET")return send(200,"text/javascript; charset=utf-8",persistentBundle.outputFiles[0].contents);
+  if(persistence&&["/api/page","/api/save"].includes(req.url)){
+    if(req.headers["x-workspace-lab"]!==capability||(req.headers.origin&&req.headers.origin!==origin)||req.headers["sec-fetch-site"]==="cross-site")return send(403,"text/plain","Local capability required");
+    try{
+      let data;
+      if(req.url==="/api/page"&&req.method==="GET")data=await persistence.readPage("a");
+      else if(req.url==="/api/save"&&req.method==="POST"&&req.headers["content-type"]==="application/json"){
+        const chunks=[];let size=0;for await(const chunk of req){size+=chunk.length;if(size>65536)return send(413,"text/plain","Too large");chunks.push(chunk);}
+        const op=JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if(!op||!["x","y"].includes(op.blockId))return send(400,"text/plain","Fixture block only");
+        data=await persistence.saveBlock(op);
+      }else return send(405,"text/plain","Method denied");
+      return send(200,"application/json",JSON.stringify(data));
+    }catch(e){const code=["CONFLICT","ACK_UNKNOWN","INVALID","READ_ONLY","NOT_FOUND","SESSION_ENDED","OFFLINE"].includes(e?.code)?e.code:"ACK_UNKNOWN";return send(409,"application/json",JSON.stringify({code}));}
+  }
+  if(req.method!=="GET")return send(403,"text/plain","Local only");
   if(req.url==="/")return send(200,"text/html; charset=utf-8",html);
   if(req.url==="/performance")return send(200,"text/html; charset=utf-8",html.replace('<html lang="es">','<html lang="es" data-performance="true">'));
   if(req.url==="/shell")return send(200,"text/html; charset=utf-8",shellHtml);

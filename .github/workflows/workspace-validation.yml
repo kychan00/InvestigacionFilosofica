@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/workspace-validation.yml'
       - 'scripts/qa/firebase-emulator/**'
+      - 'scripts/qa/workspace-editor-spike/**'
       - 'tests/workspace-*.test.mjs'
       - 'js/workspace/**'
   workflow_dispatch:
@@ -101,4 +102,43 @@ jobs:
             scripts/qa/workspace-editor-spike/package-lock.json
             scripts/qa/workspace-editor-spike/.output/dependencies.json
             scripts/qa/workspace-editor-spike/.output/audit.json
+          retention-days: 14
+  persistent-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated tooling
+        run: |
+          npm install --prefix scripts/qa/firebase-emulator --no-package-lock --no-audit --no-fund
+          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/workspace-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/workspace-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - name: Exercise persistent Tiptap against local emulator
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+          CI: 'true'
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-validation"
+          scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-persistent-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/persistent-browser.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-persistent-${{ matrix.browser }}
+          path: ${{ runner.temp }}/workspace-validation/
           retention-days: 14
