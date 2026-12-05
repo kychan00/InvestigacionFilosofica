@@ -70,12 +70,24 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     if(c.id&&!structureBlocked&&!mounted?.blocked)actionAnchor=c.id;
     refresh();
   }));
-  life.listen(doc,"pointerdown",()=>{pointerActionTarget=null;},{capture:true});
+  life.listen(doc,"pointerdown",()=>{
+    if(pointerActionTarget!==null){pointerActionTarget=null;refresh();}
+  },{capture:true});
   life.listen(actionToggle.element,"pointerdown",event=>{
-    if(event.isPrimary&&event.button===0)pointerActionTarget={id:context().id};
+    if(event.isPrimary&&event.button===0){
+      pointerActionTarget={id:context().id,pointerId:event.pointerId};
+      refresh();
+    }
   });
-  life.listen(doc,"pointercancel",()=>{pointerActionTarget=null;},{capture:true});
-  life.listen(actionToggle.element,"keydown",()=>{pointerActionTarget=null;});
+  life.listen(doc,"pointercancel",event=>{
+    if(pointerActionTarget?.pointerId===event.pointerId){pointerActionTarget=null;refresh();}
+  },{capture:true});
+  life.listen(doc,"pointerup",event=>{
+    if(pointerActionTarget?.pointerId===event.pointerId&&!actionToggle.element.contains(event.target)){
+      pointerActionTarget=null;refresh();
+    }
+  },{capture:true});
+  life.listen(actionToggle.element,"keydown",()=>{pointerActionTarget=null;refresh();});
   actionToggle.element.setAttribute("aria-expanded","false");
   const actionTarget=E("p",{className:"if-ws-kicker",attrs:{hidden:true,"aria-label":"Bloque de las acciones"}});
   const blockActions=[
@@ -140,7 +152,8 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     const target=actionContext();
     if(actionAnchor!==null&&!target.id)closeActions();
     const menuOpen=actionAnchor!==null&&!!target.id&&!structuralBlocked;
-    actionToggle.update({disabled:structuralBlocked||(!c.id&&!menuOpen)});
+    const captured=pointerActionTarget&&richBlockContext(model,{anchorId:pointerActionTarget.id,headId:pointerActionTarget.id});
+    actionToggle.update({disabled:structuralBlocked||(!c.id&&!menuOpen&&!captured?.id)});
     const expandedValue=String(menuOpen);
     if(actionToggle.element.getAttribute("aria-expanded")!==expandedValue)actionToggle.element.setAttribute("aria-expanded",expandedValue);
     if(actions.hidden===menuOpen)actions.hidden=!menuOpen;
@@ -186,5 +199,5 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&!mounted.blocked){event.preventDefault();select.focus();}
     });
     refresh();return true;
-  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;if(structureBlocked)closeActions();refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;if(structureBlocked){closeActions();pointerActionTarget=null;}refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }
