@@ -372,6 +372,26 @@ try{
  await fifthBtn("Consultar candidatos de edición").click();
  const candidates=fifth.getByRole("region",{name:"Candidatos de edición locales"});await candidates.waitFor();
  assert.match(await candidates.getByLabel("Texto de candidato recuperado",{exact:true}).inputValue(),/ἐπιστήμη/);
+ // A3: open review must fit narrow phones, tablet and desktop across
+ // profile palettes. Keep exact evidence copyable and controls accessible.
+ const layoutSamples=[];
+ for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,390,768,1440]){
+  await fifth.getByLabel("Apariencia",{exact:true}).selectOption(theme);
+  await fifth.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+  await fifth.setViewportSize({width,height:900});
+  const geometry=await fifth.evaluate(()=>{
+   const panel=document.querySelector('[aria-label="Candidatos de edición locales"]');
+   const box=panel.getBoundingClientRect(),bad=[...panel.querySelectorAll("button,select,textarea, label")].filter(el=>el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();return r.left<box.left-1||r.right>box.right+1;});
+   return {overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,bad:bad.length};
+  });
+  assert.equal(geometry.overflow,false,theme+" "+light+" "+width);assert.equal(geometry.bad,0,theme+" "+light+" "+width);
+  assert.ok(await fifthBtn("Retirar candidato local").isVisible());layoutSamples.push({theme,light,width});
+ }
+ assert.equal(layoutSamples.length,32);
+ await fifth.setViewportSize({width:390,height:844});
+ await fifthBtn("Cerrar candidatos").click();await candidates.waitFor({state:"hidden"});
+ await fifthBtn("Consultar candidatos de edición").click();await candidates.waitFor();
+ assert.match(await candidates.getByLabel("Texto de candidato recuperado",{exact:true}).inputValue(),/ἐπιστήμη/);
  assert.equal(await fifthBtn("Retirar candidato local").isDisabled(),true);
  await candidates.getByLabel("Confirmo retirar el candidato local",{exact:true}).check();
  await fifthBtn("Retirar candidato local").click();
