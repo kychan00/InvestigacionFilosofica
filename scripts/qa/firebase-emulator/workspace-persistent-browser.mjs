@@ -414,12 +414,16 @@ try{
   await fifth.getByLabel("Apariencia",{exact:true}).selectOption(theme);
   await fifth.getByLabel("Luminosidad",{exact:true}).selectOption(light);
   await fifth.setViewportSize({width,height:900});
-  const geometry=await fifth.evaluate(()=>{
+  const geometry=await fifth.evaluate(async()=>{
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
    const panel=document.querySelector('[aria-label="Candidatos de edición locales"]');
-   const box=panel.getBoundingClientRect(),bad=[...panel.querySelectorAll("button,select,textarea, label")].filter(el=>el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();return r.left<box.left-1||r.right>box.right+1;});
-   return {overflow:document.documentElement.scrollWidth>document.documentElement.clientWidth+1,bad:bad.length};
+   const box=panel.getBoundingClientRect(),bad=[...panel.querySelectorAll("button,select,textarea,label")].filter(el=>el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();return r.left<box.left-1||r.right>box.right+1;});
+   const viewport=document.documentElement.clientWidth,scroll=document.documentElement.scrollWidth;
+   const offenders=[...document.querySelectorAll("#spike,#spike *")].filter(el=>el.getClientRects().length).map(el=>{const r=el.getBoundingClientRect();return {tag:el.tagName,id:el.id,cls:typeof el.className==="string"?el.className:"",label:el.getAttribute("aria-label"),left:r.left,right:r.right,width:r.width,client:el.clientWidth,scroll:el.scrollWidth};}).filter(r=>r.right>viewport+1||r.left< -1).slice(0,30);
+   return {overflow:scroll>viewport+1,bad:bad.length,viewport,scroll,offenders};
   });
-  assert.equal(geometry.overflow,false,theme+" "+light+" "+width);assert.equal(geometry.bad,0,theme+" "+light+" "+width);
+  const layoutContext=theme+" "+light+" "+width+" "+JSON.stringify(geometry);
+  assert.equal(geometry.overflow,false,layoutContext);assert.equal(geometry.bad,0,layoutContext);
   assert.ok(await fifthBtn("Retirar candidato local").isVisible());layoutSamples.push({theme,light,width});
  }
  assert.equal(layoutSamples.length,32);

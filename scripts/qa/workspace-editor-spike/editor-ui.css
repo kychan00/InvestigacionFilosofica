@@ -73,3 +73,22 @@
 .if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]{scroll-margin-block:1rem;}
 .if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]:focus-visible{outline:2px solid var(--if-ui-focus);outline-offset:3px;}
 .if-ws-persistent-lab .if-ws-persistent-review .if-ui-input{scroll-margin-block:.75rem;}
+
+/* WebKit narrow viewport: bound intrinsic form and grid tracks, not the
+   page's overflow. lab.css loads after editor.css, so scope direct labels
+   with an explicit persistent-root selector. */
+#spike.if-ws-persistent-lab {inline-size:100%;min-inline-size:0;max-inline-size:min(960px,100%);}
+#spike.if-ws-persistent-lab > * {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab > label {box-sizing:border-box;min-inline-size:0;max-inline-size:calc(100% - .5rem);}
+#spike.if-ws-persistent-lab select {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab :is(.if-ws-local-recovery,.if-ws-persistent-review,.if-ws-rich-editor,.if-ws-editor-recovery) {grid-template-columns:minmax(0,1fr);min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+#spike.if-ws-persistent-lab :is(.if-ws-local-recovery,.if-ws-persistent-review,.if-ws-rich-editor,.if-ws-editor-recovery) > * {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools > * {min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools select {inline-size:100%;max-inline-size:100%;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools .if-ui-button-label {flex:0 1 auto;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+@media(max-width:600px){
+ #spike.if-ws-persistent-lab > label {display:flex;flex-wrap:wrap;inline-size:100%;max-inline-size:100%;margin:0 0 .75rem;gap:.35rem;}
+ #spike.if-ws-persistent-lab > label:not(:has(input[type="checkbox"])) {display:grid;grid-template-columns:minmax(0,1fr);}
+ #spike.if-ws-persistent-lab > label select {inline-size:100%;}
+ #spike.if-ws-persistent-lab .if-ws-local-recovery :is(select,textarea) {inline-size:100%;min-inline-size:0;max-inline-size:100%;}
+}
