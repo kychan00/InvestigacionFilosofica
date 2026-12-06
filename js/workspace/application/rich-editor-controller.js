@@ -1,3 +1,4 @@
+import {confirmNotebookCitationBlock} from "./notebook-citation-capture.js";
 import {editList} from "../domain/rich-list-operations.js";
 import {createRichProjection} from "./rich-editor-projection.js";
 import {createNativeEditorSession} from "./native-editor-session.js";
@@ -49,6 +50,11 @@ export function createRichEditorController({model,allocateId,references}){
           const entry=references?.select(intent.type,intent.key);
           if(!entry)throw new Error("Referencia no disponible.");
           return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
+        }
+        case "notebookCitation":{
+          if(typeof model.insertNotebookCitation!=="function")throw new Error("Capturas V2 solo disponibles en el prototipo local.");
+          const descriptor=confirmNotebookCitationBlock({projection:intent.projection,review:intent.review,confirmed:intent.confirmed});
+          return model.insertNotebookCitation({id:allocateId(),descriptor,identity:intent.projection.identity,beforeId});
         }
         case "convertSlash":
           if(!ordinary.has(intent.type))throw new Error("Tipo no disponible.");

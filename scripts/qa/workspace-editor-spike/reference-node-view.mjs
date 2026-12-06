@@ -1,4 +1,5 @@
 import {createElement as el} from "../../../js/shared/dom/elements.js";
+import {notebookCitationDetails} from "../../../js/workspace/application/notebook-citation-details.js";
 import {createButton} from "../../../js/shared/ui/button.js";
 // Reference payload is read from the canonical block, never from DOM or editor attrs.
 export function createRichReferenceNodeView({node,model,references,onOpenReference,canOpen},doc){
@@ -7,6 +8,11 @@ export function createRichReferenceNodeView({node,model,references,onOpenReferen
   dom.contentEditable="false";
   let button=null;
   if(!b||b.status!=="active"||b.type!==node.type.name){dom.append(E("p",{text:"Referencia no disponible."}));}
+  else if(b.type==="citationRef"&&b.typeVersion===2){
+    dom.append(E("strong",{text:"Cita académica histórica"}),E("p",{className:"if-ws-rich-citation",text:b.payload.literal}));
+    for(const {label,value} of notebookCitationDetails(b.payload))dom.append(E("small",{text:label+": "+value}));
+    dom.append(E("small",{text:"Captura local; escritura remota no habilitada."}));
+  }
   else{
     const resolved=references?.describe(b);
     const title=b.type==="citationRef"?b.payload.edition.title:resolved?.title??"Referencia no disponible";

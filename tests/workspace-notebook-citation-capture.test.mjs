@@ -4,7 +4,9 @@ import {newResearchNote} from "../js/research-notes-model.js";
 import {createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
 import {prepareNotebookCitation,confirmNotebookCitation,readNotebookCitationCapture,confirmNotebookCitationBlock} from "../js/workspace/application/notebook-citation-capture.js";
 import {validatePayload,isKnownBlock,isNotebookCitationBlock} from "../js/workspace/domain/block-schema.js";
-import {createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {createBlockDocument,createLocalNotebookBlockDocument} from "../js/workspace/domain/block-document.js";
+import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
+import {createRichProjection} from "../js/workspace/application/rich-editor-projection.js";
 import {decodeBlockRecord,encodeBlockRecord} from "../js/workspace/application/firestore-record-codec.js";
 import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
 import {encodeWorkspaceBackup,decodeWorkspaceBackup} from "../js/workspace/application/workspace-backup.js";
@@ -105,4 +107,51 @@ test("Markdown presents full consulted edition without source-year substitution"
  const b=exportWorkspaceMarkdown(backup()),m=b.files.find(f=>f.path==="page-0001.md").content;
  for(const t of ["λόγος","Traductor ficticio","Segunda edición","2020","1900","Editorial consultada","No registrada","solo lectura"])assert.ok(m.includes(t),t);
  assert.ok(b.report.warnings.includes("citation:v2-read-only"));
+});
+
+const paragraph={id:"p1",pageId:"a",rank:1024,revision:1,schemaVersion:1,status:"active",type:"paragraph",typeVersion:1,payload:{content:[{text:"Antes"}]}};
+const oldCitation={...paragraph,id:"old",rank:2048,type:"citationRef",payload:legacy};
+const local=(uid="alice")=>createLocalNotebookBlockDocument({uid,scope,pageId:"a",initial:[paragraph,oldCitation]});
+const controller=model=>{let n=0;return createRichEditorController({model,allocateId:()=>"new"+(++n)});};
+const intent=(extra={})=>({kind:"notebookCitation",projection:project(),review:review(),confirmed:true,beforeId:"old",...extra});
+test("explicit local insertion preserves V2 and legacy V1 in the same rich document",()=>{
+ const model=local(),ctl=controller(model),{result,json}=ctl.command(intent());
+ assert.equal(result.typeVersion,2);assert.equal(result.payload.literal,literal);assert.equal(model.readOnly,false);
+ assert.deepEqual(json.content.map(n=>n.attrs.blockId),["p1","new1","old"]);
+ assert.deepEqual(json.content[1],{type:"citationRef",attrs:{blockId:"new1"}});
+ assert.equal(model.get("old").typeVersion,1);assert.equal(isKnownBlock(result),false);
+});
+test("local insertion requires opt-in, confirmation, unchanged review and bound account",()=>{
+ const regular=createBlockDocument({pageId:"a",scope,initial:[paragraph,oldCitation]});
+ assert.throws(()=>controller(regular).command(intent()));assert.equal(regular.active().length,2);
+ const model=local(),ctl=controller(model),n=note();n.body="cambio";
+ for(const candidate of [intent({confirmed:false}),intent({projection:project(n)}),intent({projection:project(note(),{uid:"bob"}),review:review(project(note(),{uid:"bob"}))})]){
+  assert.throws(()=>ctl.command(candidate));assert.equal(model.active().length,2);assert.equal(model.structureRevision,1);
+ }
+});
+test("rich edits around V2 retain exact evidence and reject candidate mutation",()=>{
+ const model=local(),ctl=controller(model);ctl.command(intent());
+ const evidence=model.get("new1").payload,stale=createRichProjection(model);
+ const candidate=ctl.json();candidate.content[0].content=[{type:"text",text:"Después"}];
+ assert.equal(ctl.accept(candidate),1);assert.equal(model.get("new1").payload,evidence);
+ assert.throws(()=>stale.read(stale.json));
+ const malicious=ctl.json();malicious.content[1].content=[{type:"text",text:"Otra cita"}];
+ assert.throws(()=>ctl.accept(malicious));assert.equal(model.get("new1").payload,evidence);
+ assert.throws(()=>model.update("new1",{...evidence,literal:"Otra cita"}));
+});
+test("local duplication and undo redo preserve complete versioned evidence",()=>{
+ const model=local(),ctl=controller(model);ctl.command(intent());
+ const original=model.get("new1").payload;
+ const duplicate=ctl.command({kind:"duplicate",id:"new1"}).result;
+ assert.equal(duplicate.typeVersion,2);assert.deepEqual(duplicate.payload,original);
+ ctl.command({kind:"undo"});assert.equal(model.get(duplicate.id),null);
+ ctl.command({kind:"redo"});assert.deepEqual(model.get(duplicate.id).payload,original);
+ ctl.command({kind:"archive",id:"new1"});ctl.command({kind:"restore",id:"new1"});
+ assert.deepEqual(model.get("new1").payload,original);
+});
+test("opt-in does not make unknown future versions editable or enable physical encoding",()=>{
+ const model=createLocalNotebookBlockDocument({uid:"alice",pageId:"a",scope,initial:[{...paragraph,typeVersion:99}]});
+ assert.equal(model.readOnly,true);
+ const m=local(),r=controller(m).command(intent()).result;
+ assert.throws(()=>encodeBlockRecord(r,{},scope),{code:"READ_ONLY"});
 });

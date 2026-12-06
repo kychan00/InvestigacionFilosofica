@@ -1,10 +1,17 @@
-import { validBlockId, validateScope, validatePayload, isKnownBlock, textContent, emptyPayload } from "./block-schema.js";
+import { validBlockId, validateScope, validatePayload, isKnownBlock, isNotebookCitationBlock, textContent, emptyPayload } from "./block-schema.js";
 const MAX_RECORDS=500; // local ceiling includes trash, no silent eviction
 const GAP=1024;
 const ordered=(a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0);
 const nextRev=n=>{if(n>=Number.MAX_SAFE_INTEGER)throw new RangeError("Revisión agotada.");return n+1;};
 const atomicType=t=>["pageRef","workRef","noteRef","citationRef"].includes(t);
-export function createBlockDocument({pageId,scope,initial=[]}){
+export function createBlockDocument(options){return buildBlockDocument(options,null);}
+// Explicitly isolated prototype: never use this factory in a repository session.
+// UID binds a synthetic review to this local document; it is not authentication.
+export function createLocalNotebookBlockDocument({uid,pageId,scope,initial=[]}){
+  if(typeof uid!=="string"||!uid.trim()||scope?.scopeKind!=="project")throw new TypeError("Contexto local de cuaderno inválido.");
+  return buildBlockDocument({pageId,scope,initial},uid);
+}
+function buildBlockDocument({pageId,scope,initial=[]},localNotebookUid){
   if(!validBlockId(pageId))throw new TypeError("Página inválida.");
   const owner=Object.freeze({...validateScope(scope)});
   let records=new Map(),structureRevision=1;
@@ -48,7 +55,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
   commit(new Map(initial.map(b=>[b.id,b])));
   const get=id=>records.get(id)??null;
   const active=()=>[...records.values()].filter(b=>b.status==="active").sort(ordered);
-  const readOnly=()=>[...records.values()].some(b=>!isKnownBlock(b));
+  const readOnly=()=>[...records.values()].some(b=>!isKnownBlock(b)&&!(localNotebookUid!==null&&isNotebookCitationBlock(b)));
   function writable(){if(readOnly())throw new Error("Documento de versión desconocida: solo lectura.");}
   function requireActive(id){const b=get(id);if(!b||b.status!=="active")throw new Error("Bloque no disponible.");return b;}
   function assertNew(id){if(!validBlockId(id)||issued.has(id))throw new Error("ID de bloque inválido o duplicado.");}
@@ -61,10 +68,21 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     const i=beforeId===null?ids.length:ids.indexOf(beforeId);
     if(i<0)throw new Error("Posición no disponible.");ids.splice(i,0,id);return ids;
   }
-  function make(id,type,payload){return {id,pageId,type,typeVersion:1,schemaVersion:1,revision:1,status:"active",rank:1,payload};}
+  function make(id,type,payload,typeVersion=1){return {id,pageId,type,typeVersion,schemaVersion:1,revision:1,status:"active",rank:1,payload};}
   function insert({id,type="paragraph",payload,beforeId=null}){
     writable();assertNew(id);if(!isKnownBlock({type,typeVersion:1}))throw new TypeError("Tipo no disponible.");
     const next=new Map(records);next.set(id,make(id,type,payload===undefined?emptyPayload(type):payload));
+    ranks(next,insertAt(next,active().map(b=>b.id),id,beforeId),new Set([id]));commit(next,true);return get(id);
+  }
+  // Separate local capability; regular insert never accepts a version override.
+  function insertNotebookCitation({id,descriptor,identity,beforeId=null}){
+    writable();
+    if(localNotebookUid===null||identity?.synthetic!==true||identity.uid!==localNotebookUid||
+       identity.scope?.scopeKind!==owner.scopeKind||identity.scope?.projectId!==owner.projectId||
+       !isNotebookCitationBlock(descriptor))throw new Error("Captura local no autorizada para este documento.");
+    assertNew(id);
+    const payload=validatePayload("citationRef",2,descriptor.payload,owner);
+    const next=new Map(records);next.set(id,make(id,"citationRef",payload,2));
     ranks(next,insertAt(next,active().map(b=>b.id),id,beforeId),new Set([id]));commit(next,true);return get(id);
   }
   // Explicit slash command; only a plain unclassified paragraph containing "/" can change type.
@@ -106,6 +124,10 @@ export function createBlockDocument({pageId,scope,initial=[]}){
   }
   function duplicate(id,newId){
     writable();const b=requireActive(id);const ids=active().map(x=>x.id);
+    // Duplicate an existing immutable capture exactly; do not downgrade to V1.
+    if(isNotebookCitationBlock(b)){
+      return insertNotebookCitation({id:newId,descriptor:b,identity:{synthetic:true,uid:localNotebookUid,scope:owner},beforeId:ids[ids.indexOf(id)+1]??null});
+    }
     return insert({id:newId,type:b.type,payload:b.payload,beforeId:ids[ids.indexOf(id)+1]??null});
   }
   function trash(id){writable();requireActive(id);const next=new Map(records);patch(next,id,{status:"trashed"});commit(next,true);return get(id);}
@@ -157,6 +179,7 @@ export function createBlockDocument({pageId,scope,initial=[]}){
     undo:()=>applyHistory(undo,redo,"before"),redo:()=>applyHistory(redo,undo,"after")
   });
   return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,convertSlash,applyRichEdits,localHistory,
+    ...(localNotebookUid===null?{}:{insertNotebookCitation}),
     get readOnly(){return readOnly();},get structureRevision(){return structureRevision;},
     snapshot:()=>Object.freeze([...records.values()].sort(ordered))});
 }
