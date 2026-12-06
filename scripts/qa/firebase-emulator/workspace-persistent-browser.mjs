@@ -415,7 +415,9 @@ try{
   await fifth.getByLabel("Luminosidad",{exact:true}).selectOption(light);
   await fifth.setViewportSize({width,height:900});
   const geometry=await fifth.evaluate(async()=>{
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+   // Allow ResizeObserver delivery and its coalesced layout frame.
+   // Fixed frame count; never poll until the overflow assertion passes.
+   for(let frame=0;frame<4;frame++)await new Promise(resolve=>requestAnimationFrame(resolve));
    const panel=document.querySelector('[aria-label="Candidatos de edición locales"]');
    const box=panel.getBoundingClientRect(),bad=[...panel.querySelectorAll("button,select,textarea,label")].filter(el=>el.getClientRects().length).filter(el=>{const r=el.getBoundingClientRect();return r.left<box.left-1||r.right>box.right+1;});
    const viewport=document.documentElement.clientWidth,scroll=document.documentElement.scrollWidth;
@@ -466,7 +468,21 @@ try{
   assert.ok(await fifthBtn("Retirar candidato local").isVisible());layoutSamples.push({theme,light,width});
  }
  assert.equal(layoutSamples.length,32);
+ // Resize an already-open review with focused evidence and a selected
+ // substring. The layout refresh cannot remount or blur the textarea.
  await fifth.setViewportSize({width:390,height:844});
+ const selectedEvidence=candidates.getByLabel("Texto de candidato recuperado",{exact:true});
+ const exactEvidence=await selectedEvidence.inputValue();
+ await selectedEvidence.evaluate(node=>{node.focus();node.setSelectionRange(0,8);});
+ for(const width of [320,390,320,768,390]){
+  await fifth.setViewportSize({width,height:844});
+  const check=await selectedEvidence.evaluate(async node=>{
+   for(let frame=0;frame<4;frame++)await new Promise(resolve=>requestAnimationFrame(resolve));
+   return {value:node.value,focused:document.activeElement===node,start:node.selectionStart,end:node.selectionEnd,viewport:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth};
+  });
+  assert.equal(check.value,exactEvidence);assert.equal(check.focused,true);assert.equal(check.start,0);assert.equal(check.end,8);
+  assert.ok(check.scroll<=check.viewport+1,"Focused review resize overflow: "+JSON.stringify({width,viewport:check.viewport,scroll:check.scroll}));
+ }
  await fifthBtn("Cerrar candidatos").click();await candidates.waitFor({state:"hidden"});
  await fifthBtn("Consultar candidatos de edición").click();await candidates.waitFor();
  assert.match(await candidates.getByLabel("Texto de candidato recuperado",{exact:true}).inputValue(),/ἐπιστήμη/);

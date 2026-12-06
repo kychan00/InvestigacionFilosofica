@@ -3,6 +3,8 @@ import {createBlockSaveController} from "../../../js/workspace/application/block
 import {equalRepositoryPayload as equal} from "../../../js/workspace/application/workspace-repository-contract.js";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {createButton} from "../../../js/shared/ui/button.js";
+import {observeWidth} from "../../../js/shared/lifecycle/observe-width.js";
+import {createScopeLifecycle} from "../../../js/shared/lifecycle/scope.js";
 import {planStructuralOperation} from "../../../js/workspace/application/structural-operation.js";
 import {prepareLocalStructure,compareLocalStructure} from "../../../js/workspace/application/local-structure-recovery.js";
 import {structuralFocusTarget} from "../../../js/workspace/application/rich-editor-actions.js";
@@ -366,6 +368,29 @@ const revokedHeading=document.createElement("h3");revokedHeading.textContent="Ev
 for(const label of [candidateLabel,structureLabel,privacyLabel,revokedLabel,consentLabel])label.classList.add("if-ws-local-consent");
 localPanel.append(localHeading,localNotice,localActions,localStatus,candidateStatus,localMessage,revokedPanel,failureActions,candidateFallback,recoveryActions,draftPanel,comparisonLocal,discardPanel,privacyPanel,structurePanel,candidatePanel);
 root.insertBefore(localPanel,host);
+// WebKit QA: after a real width change the candidate review may retain
+// its previous scrollable overflow even when every child has been laid
+// out at the new width. The isolation run proved that invalidating an
+// unfocused descriptive child restores the correct overflow. Do this
+// once per width change, only for that symptom, in a coalesced frame.
+// No clipping, scrolling, rebuilding controls, or altering evidence.
+const recoveryLayoutLife=createScopeLifecycle();
+function refreshCandidateOverflow(){
+ if(candidatePanel.hidden||!candidatePanel.isConnected)return;
+ const html=document.documentElement;
+ if(candidatePanel.scrollWidth<=candidatePanel.clientWidth+1)return;
+ const bounds=candidatePanel.getBoundingClientRect();
+ const children=[...candidatePanel.children].filter(el=>el.getClientRects().length);
+ if(children.some(el=>{const r=el.getBoundingClientRect();return r.left<bounds.left-1||r.right>bounds.right+1;}))return;
+ const selection=document.getSelection();
+ const note=[candidateNote,candidateHeading].find(el=>el.getClientRects().length&&!el.contains(document.activeElement)&&!selection?.containsNode(el,true));
+ if(!note)return;
+ const previous=note.style.getPropertyValue("display"),priority=note.style.getPropertyPriority("display");
+ try{note.style.setProperty("display","none","important");void html.scrollWidth;}
+ finally{if(previous)note.style.setProperty("display",previous,priority);else note.style.removeProperty("display");void html.scrollWidth;}
+}
+observeWidth(localPanel,refreshCandidateOverflow,recoveryLayoutLife);
+recoveryLayoutLife.listen(window,"pagehide",event=>{if(!event.persisted)recoveryLayoutLife.dispose();});
 consentDiscard.addEventListener("change",refreshLocalControls);
 recoveryPick.addEventListener("change",()=>{if(!stagedRecovery){clearLocalPreview();clearDiscardPreview();refreshLocalControls();}});
 function clearDiscardPreview(){
