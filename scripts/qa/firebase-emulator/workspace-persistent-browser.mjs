@@ -349,7 +349,29 @@ try{
  await fourthBtn("Retirar evidencia estructural").click();
  await structuralPanel.getByText("No hay operaciones estructurales locales pendientes.",{exact:true}).waitFor();
  assert.equal(reopenedPosts,0);assert.deepEqual(await session.readPage("a"),applied);
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, consent and uncertain structural recovery"}));
+ // Synthetic composition event is a real browser/IndexedDB integration
+ // scenario, not a claim of physical keyboard or OS IME coverage.
+ const fourthEditor=fourth.locator(".if-ws-rich-document .tiptap");
+ await fourthEditor.getByText("Versión definitiva borrador local",{exact:true}).waitFor();
+ await fourthEditor.dispatchEvent("compositionstart",{data:""});
+ await fourthEditor.dispatchEvent("compositionupdate",{data:"ἐπιστήμη"});
+ await fourth.getByLabel("Estado de candidatos locales",{exact:true}).getByText("Candidato conservado localmente.",{exact:true}).waitFor();
+ assert.equal(reopenedPosts,0);
+ await fourth.close({runBeforeUnload:false});
+ const fifth=await context.newPage();fifth.on("pageerror",e=>errors.push(e.message));
+ await fifth.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}if(route.request().method()==="POST")reopenedPosts++;return route.continue();});
+ await fifth.goto(base+"/persistent");
+ const fifthBtn=name=>fifth.getByRole("button",{name,exact:true});
+ await fifthBtn("Activar recuperación local").click();
+ await fifthBtn("Consultar candidatos de edición").click();
+ const candidates=fifth.getByRole("region",{name:"Candidatos de edición locales"});await candidates.waitFor();
+ assert.match(await candidates.getByLabel("Texto de candidato recuperado",{exact:true}).inputValue(),/ἐπιστήμη/);
+ assert.equal(await fifthBtn("Retirar candidato local").isDisabled(),true);
+ await candidates.getByLabel("Confirmo retirar el candidato local",{exact:true}).check();
+ await fifthBtn("Retirar candidato local").click();
+ await candidates.getByText("No hay candidatos locales.",{exact:true}).waitFor();
+ assert.equal(reopenedPosts,0);assert.deepEqual(await session.readPage("a"),applied);
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, consent, uncertain structural and composition recovery"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}

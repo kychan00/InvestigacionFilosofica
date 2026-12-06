@@ -28,3 +28,9 @@ test("revocation stops serial writes and returns latest unsaved evidence",async(
  const s=setup({delay:true});s.writer.offer(1,e("a"));await Promise.resolve();s.writer.offer(1,e("ab"));
  const revoked=s.writer.suspendRevoked();s.waiting[0]();assert.equal((await revoked)[0].compositionText,"ab");assert.equal(s.writes.length,1);assert.equal(s.writer.offer(2,e("c")),false);
 });
+
+test("revocation retains sealed episode whose commit was already in flight",async()=>{
+ const s=setup({delay:true});s.writer.offer(1,e("sealed"));await Promise.resolve();s.writer.finish();
+ const revoked=s.writer.suspendRevoked();s.waiting[0]();
+ assert.equal((await revoked)[0].compositionText,"sealed");assert.equal(s.writes.length,1);
+});

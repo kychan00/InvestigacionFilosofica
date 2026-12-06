@@ -8,7 +8,7 @@ export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,
  const slots=new Map();let current=null,task=null,error=null,stopped=false,closed=false;
  const status=()=>Object.freeze({state:closed?"closed":error?"error":task||[...slots.values()].some(s=>!equal(s.desired,s.persisted))?"pending":slots.size?"protected":"idle"});
  function notify(){try{onChange(status());}catch{}}
- function retire(){for(const [key,s] of slots)if(key!==current&&equal(s.desired,s.persisted)){s.journal.close();slots.delete(key);}}
+ function retire(){if(stopped)return;for(const [key,s] of slots)if(key!==current&&equal(s.desired,s.persisted)){s.journal.close();slots.delete(key);}}
  function finish(){current=null;retire();notify();}
  function offer(key,value){
   if(stopped||closed)return false;
