@@ -92,3 +92,25 @@
  #spike.if-ws-persistent-lab > label select {inline-size:100%;}
  #spike.if-ws-persistent-lab .if-ws-local-recovery :is(select,textarea) {inline-size:100%;min-inline-size:0;max-inline-size:100%;}
 }
+
+/* The WebKit diagnostic localized stale scrollable overflow to the
+   nested recovery review grid after viewport resize. On phones these
+   surfaces are strictly one-dimensional; use flex column flow instead
+   of nested grid track sizing. Do not clip overflow or hide evidence. */
+@media(max-width:600px){
+ #spike.if-ws-persistent-lab .if-ws-local-recovery,
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > .if-ws-persistent-review {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > *,
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > .if-ws-persistent-review > * {
+  flex:0 0 auto;
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+}
