@@ -1,5 +1,6 @@
 import { createElement as el } from "../../shared/dom/elements.js";
-import { isKnownBlock } from "../domain/block-schema.js";
+import { isKnownBlock, isNotebookCitationBlock } from "../domain/block-schema.js";
+import {notebookCitationDetails} from "../application/notebook-citation-details.js";
 // Non-editable projection. References remain unresolved until academic adapters arrive.
 export function createBlockPreview(model,doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc);
@@ -15,6 +16,13 @@ export function createBlockPreview(model,doc=globalThis.document){
   if(model.readOnly)root.appendChild(E("p",{text:"Versión de bloque no compatible. Contenido conservado en modo de solo lectura."}));
   for(const b of model.active()){
     const p=b.payload;
+    if(isNotebookCitationBlock(b)){
+      root.appendChild(E("div",{className:"if-ws-block-quote",children:[
+        E("small",{text:"Captura histórica · solo lectura"}),
+        E("p",{text:p.literal}),
+        E("dl",{children:notebookCitationDetails(p).flatMap(({label,value})=>[E("dt",{text:label}),E("dd",{text:value})])})
+      ]}));continue;
+    }
     if(!isKnownBlock(b)){root.appendChild(E("p",{text:"Bloque no compatible · "+b.type}));continue;}
     let node;
     switch(b.type){

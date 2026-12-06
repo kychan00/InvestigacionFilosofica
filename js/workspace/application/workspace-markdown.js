@@ -1,5 +1,6 @@
 import {decodeWorkspaceBackup} from "./workspace-backup.js";
-import {isKnownBlock} from "../domain/block-schema.js";
+import {isKnownBlock,isNotebookCitationBlock} from "../domain/block-schema.js";
+import {notebookCitationDetails} from "./notebook-citation-details.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
 
 const order=(a,b)=>a.rank-b.rank||(a.id<b.id?-1:a.id>b.id?1:0);
@@ -84,6 +85,10 @@ function list(items,kind,warnings,depth=0){
 const describeRef=ref=>ref.kind+" / "+ref.scopeKind+(ref.projectId?" / "+ref.projectId:"")+" / "+ref.id;
 function renderBlock(b,ctx){
   const {warnings,paths,pages}=ctx,p=b.payload;
+  if(isNotebookCitationBlock(b)){
+    warnings.add("reference:external");warnings.add("citation:v2-read-only");
+    return quote(literal(p.literal))+"\n\n**Captura histórica (solo lectura):**\n\n"+notebookCitationDetails(p).map(({label,value})=>"**"+single(label)+":** "+single(value)).join("\n\n")+"\n\n**Fuente registrada:** "+single(describeRef(p.sourceRef))+"\n\nConsulte el respaldo JSON para la evidencia completa.";
+  }
   if(!isKnownBlock(b)){warnings.add("block:"+b.type+"@"+b.typeVersion);return "**Bloque no compatible con Markdown:** "+single(b.type)+" (versión "+b.typeVersion+"). Consulte el respaldo JSON.";}
   switch(b.type){
     case "paragraph":return (p.semanticRole?"**"+roles[p.semanticRole]+":** ":"")+rich(p.content,warnings);

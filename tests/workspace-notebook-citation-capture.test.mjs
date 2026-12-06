@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {newResearchNote} from "../js/research-notes-model.js";
 import {createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
-import {prepareNotebookCitation,confirmNotebookCitation,readNotebookCitationCapture} from "../js/workspace/application/notebook-citation-capture.js";
+import {prepareNotebookCitation,confirmNotebookCitation,readNotebookCitationCapture,confirmNotebookCitationBlock} from "../js/workspace/application/notebook-citation-capture.js";
+import {validatePayload,isKnownBlock,isNotebookCitationBlock} from "../js/workspace/domain/block-schema.js";
+import {createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {decodeBlockRecord,encodeBlockRecord} from "../js/workspace/application/firestore-record-codec.js";
+import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
+import {encodeWorkspaceBackup,decodeWorkspaceBackup} from "../js/workspace/application/workspace-backup.js";
+import {exportWorkspaceMarkdown} from "../js/workspace/application/workspace-markdown.js";
+import {planWorkspaceImport} from "../js/workspace/application/workspace-import.js";
 const scope={scopeKind:"project",projectId:"p"},ref={kind:"note",...scope,id:"n"};
 const work={id:"w",title:"Obra ficticia",authors:[{name:"Nombre ficticio",sourceName:"Ficticio, Nombre"}],year:1900,type:"book",publisher:"Editorial original",doi:"10.1234/original"};
 const literal="  λόγος — texto ficticio.\n  ";
@@ -58,4 +65,44 @@ test("unsupported metadata and unsafe links fail closed, no silent downgrade",()
 });
 test("oversized UTF-8 capture fails instead of trimming literal",()=>{
  const n=note();n.body="λ".repeat(20000);assert.throws(()=>review(project(n)),{code:"LIMIT"});
+});
+
+const v2=()=>confirmNotebookCitationBlock({projection:project(),review:review(),confirmed:true});
+const record=()=>({id:"c",pageId:"a",rank:1024,revision:1,schemaVersion:1,status:"active",...v2()});
+const legacy={literal:"Cita anterior",sourceRef:{kind:"workProject",...scope,id:"w"},edition:{title:"Edición anterior"},locator:{kind:"page",value:"1"}};
+test("v1 remains supported; v2 validates but deliberately remains outside writable runtime",()=>{
+ assert.equal(isKnownBlock({type:"citationRef",typeVersion:1}),true);
+ assert.equal(validatePayload("citationRef",1,legacy,scope).literal,"Cita anterior");
+ const c=record();assert.equal(isNotebookCitationBlock(c),true);assert.equal(isKnownBlock(c),false);
+ assert.equal(validatePayload(c.type,c.typeVersion,c.payload,scope).literal,literal);
+ assert.throws(()=>validatePayload("citationRef",1,c.payload,scope));
+ assert.throws(()=>validatePayload("citationRef",2,legacy,scope));
+});
+test("canonical local model preserves v2 evidence read-only, forbids mutation",()=>{
+ const c=record(),model=createBlockDocument({scope,pageId:"a",initial:[c]});
+ assert.equal(model.readOnly,true);assert.equal(model.get("c").payload.consultedEdition.translator,"Traductor ficticio");
+ assert.throws(()=>model.update("c",c.payload));assert.throws(()=>model.duplicate("c","d"));
+ assert.throws(()=>createBlockDocument({scope,pageId:"a",initial:[{...c,payload:{...c.payload,literal:""}}]}));
+});
+test("codec recognizes v2 evidence on read but cannot serialize a write",()=>{
+ const c=record(),{id,...data}=c,t={seconds:10,nanoseconds:0};
+ const decoded=decodeBlockRecord(id,{...data,lastOperationId:null,lastOperationKind:null,createdAt:t,updatedAt:t},scope);
+ assert.equal(decoded.readOnly,true);assert.equal(decoded.record.payload.literal,literal);
+ assert.throws(()=>encodeBlockRecord(decoded.record,decoded.metadata,scope),{code:"READ_ONLY"});
+});
+function backup(){
+ const page={id:"a",title:"Página ficticia",parentPageId:null,rank:1024,revision:1,status:"active"};
+ const repo=createMemoryWorkspaceRepository({synthetic:true,roots:[{uid:"alice",scope,status:"active",workspaceVersion:1,pages:[page],blocks:[record()]}],clock:()=>10});
+ return encodeWorkspaceBackup({scope,confirmed:repo.connect({uid:"alice",emailVerified:true},scope).readBackup()});
+}
+test("JSON backup round-trip retains v2 complete evidence and blocks restore until supported",()=>{
+ const text=backup(),b=decodeWorkspaceBackup(text);
+ assert.equal(b.summary.restorable,false);assert.deepEqual(b.summary.unknownBlockIds,["c"]);
+ assert.deepEqual(b.data.confirmed.documents[0].blocks[0].payload,record().payload);
+ assert.throws(()=>planWorkspaceImport({text,targetScope:{scopeKind:"project",projectId:"q"},allocateId:()=>"new"}),{code:"UNSUPPORTED"});
+});
+test("Markdown presents full consulted edition without source-year substitution",()=>{
+ const b=exportWorkspaceMarkdown(backup()),m=b.files.find(f=>f.path==="page-0001.md").content;
+ for(const t of ["λόγος","Traductor ficticio","Segunda edición","2020","1900","Editorial consultada","No registrada","solo lectura"])assert.ok(m.includes(t),t);
+ assert.ok(b.report.warnings.includes("citation:v2-read-only"));
 });

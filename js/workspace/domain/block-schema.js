@@ -1,3 +1,4 @@
+import {validateNotebookCitationEvidence} from "./notebook-citation-evidence.js";
 // Canonical JSON, independent of any editor or persistence adapter.
 export const BLOCK_TYPES=Object.freeze(["paragraph","heading","list","quoteText","divider","todo","pageRef","workRef","noteRef","citationRef"]);
 export const BLOCK_BYTES=32768;
@@ -62,12 +63,17 @@ function items(v,depth=1){
   if(depth>4||!Array.isArray(v)||v.length>100)fail();
   for(const i of v){shape(i,["content"],["children"]);content(i.content);if(i.children!==undefined)items(i.children,depth+1);}
 }
+// isKnownBlock continues to mean supported by the writable V1 runtime.
+// v2 is recognized for evidence validation and read-only presentation
+// only, until every insertion/structure/codec/rules/import path is ready.
+export function isNotebookCitationBlock(block){return block?.type==="citationRef"&&block.typeVersion===2;}
 export function isKnownBlock(block){return block.typeVersion===1&&BLOCK_TYPES.includes(block.type);}
 export function validatePayload(type,typeVersion,payload,scope){
   validateScope(scope);
   if(typeof type!=="string"||!/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(type)||!Number.isSafeInteger(typeVersion)||typeVersion<1||!plain(payload))fail();
   const p=jsonCopy(payload);
   if(new TextEncoder().encode(JSON.stringify(p)).length>BLOCK_BYTES)throw new RangeError("El bloque supera 32 KiB.");
+  if(isNotebookCitationBlock({type,typeVersion}))return validateNotebookCitationEvidence(p,scope,{validateRef:ref,maxBytes:BLOCK_BYTES});
   if(!isKnownBlock({type,typeVersion}))return freeze(p);
   switch(type){
     case "paragraph":shape(p,["content"],["semanticRole"]);content(p.content);
