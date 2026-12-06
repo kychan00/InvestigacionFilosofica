@@ -18,8 +18,8 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onStatus=()=>{},onCandidate=null}){
-  const controller=createRichEditorController({model,allocateId,references});
+export function mountEditable(element,{model,allocateId,references,onOpenReference,unifiedCatalog=null,contentOnly=false,onStructure=null,onStatus=()=>{},onCandidate=null}){
+  const controller=createRichEditorController({model,allocateId,references,unifiedCatalog});
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   let episode=0,candidateSource=null,compositionText=null;
   function evidence(source,json,text=null){
@@ -218,7 +218,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }
     if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
     let applied=false;
-    try{const point=listPoint(),saved=preservedSelection&&intent.kind==="notebookCitation"?preservedSelection:point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
+    try{const point=listPoint(),saved=preservedSelection&&["notebookCitation","unifiedReference"].includes(intent.kind)?preservedSelection:point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
       if(intent.kind==="listEdit"){const point={id:intent.id,...result.result.selection};sync(result.json,{anchor:point,head:point});}
       else if(intent.kind==="join"&&Number.isSafeInteger(intent.offset)){const point={id:intent.id,offset:intent.offset};sync(result.json,{anchor:point,head:point});}
       else if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}

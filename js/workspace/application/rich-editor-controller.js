@@ -5,7 +5,7 @@ import {createNativeEditorSession} from "./native-editor-session.js";
 const ordinary=new Set(["paragraph","heading","list","quoteText","todo","divider"]);
 const copy=json=>JSON.parse(JSON.stringify(json));
 // One controller per mounted page, local-only. No direct write from raw editor JSON.
-export function createRichEditorController({model,allocateId,references}){
+export function createRichEditorController({model,allocateId,references,unifiedCatalog=null}){
   const session=createNativeEditorSession(model);
   let projection=createRichProjection(model),rejected=null,composition=null;
   function clean(){
@@ -49,6 +49,12 @@ export function createRichEditorController({model,allocateId,references}){
         case "reference":{
           const entry=references?.select(intent.type,intent.key);
           if(!entry)throw new Error("Referencia no disponible.");
+          return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
+        }
+        case "unifiedReference":{
+          if(!model.acceptsLocalNotebookIdentity?.(unifiedCatalog?.identity))throw new Error("Catálogo local no autorizado.");
+          const entry=unifiedCatalog.select(intent.key);
+          if(!model.acceptsLocalNotebookIdentity(entry.identity)||entry.action!=="link"||!["pageRef","workRef","noteRef"].includes(entry.type))throw new Error("Seleccione un vínculo vivo; las citas requieren revisión.");
           return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
         }
         case "notebookCitation":{

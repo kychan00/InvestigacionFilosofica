@@ -1,4 +1,5 @@
 import {newResearchNote} from "../../../js/research-notes-model.js";
+import {createUnifiedReferenceCatalog} from "../../../js/workspace/application/unified-reference-catalog.js";
 import {createNotebookProjection} from "../../../js/workspace/application/notebook-projection.js";
 import {createBlockDocument,createLocalNotebookBlockDocument} from "../../../js/workspace/domain/block-document.js";
 import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
@@ -15,11 +16,22 @@ const note={id:"notebook-quote",...newResearchNote(work,{type:"quote",body:"λό
 const notebookCitation=notebookMode?{noteRef:{kind:"note",...scope,id:note.id},read:()=>createNotebookProjection({uid,scope,snapshot:{synthetic:true,uid,projectId:scope.projectId,library:[work],works:[work],notes:[note]}})}:null;
 const pages=createPageTree();pages.create({id:"spike-page",title:"Documento sintético"});pages.create({id:"another-page",title:"Página vinculada"});
 const fixture={synthetic:true,sources:[{id:"fake-work",scopeKind:"library",title:"Obra ficticia",text:"Fuente de laboratorio"}],notes:[{id:"fake-note",projectId:scope.projectId,title:"Nota ficticia",text:"Nota de laboratorio",revision:2,citations:[{id:"fake-citation",synthetic:true,literal:"Cita ficticia inmutable.",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"fake-work"},edition:{title:"Edición ficticia"},locator:{kind:"page",value:"7"}}]}]};
-const references=createLocalReferenceCatalog({scope,pages,fixture,pageId:model.pageId});
+const legacyReferences=createLocalReferenceCatalog({scope,pages,fixture,pageId:model.pageId});
+const unifiedCatalog=notebookMode?createUnifiedReferenceCatalog({uid,scope,pageId:model.pageId,pages,readProjection:notebookCitation.read}):null;
+// Existing V1 fixture references keep their original resolver. New notebook
+// references resolve solely by typed identity in the refreshed projection.
+const legacyRef=ref=>ref?.kind==="page"||ref?.kind==="workLibrary"&&ref.id==="fake-work"||ref?.kind==="note"&&ref.id==="fake-note";
+const references=notebookMode?{
+ resolve(ref){return legacyRef(ref)?legacyReferences.resolve(ref):notebookCitation.read().resolve(ref);},
+ describe(block){const ref=block.type==="citationRef"?block.payload.sourceRef:block.payload.ref;
+  if(legacyRef(ref))return legacyReferences.describe(block);
+  const item=this.resolve(ref);return {ref,item,title:item?.title?.trim()||item?.source?.title||"Referencia no disponible",available:!!item,synthetic:true};
+ }
+}:legacyReferences;
 let sequence=0;
 const root=document.getElementById("spike"),consult=document.getElementById("consult");
-const ui=createTiptapEditorUI({model,notebookCitation,allocateId:()=>"spike-new-"+(++sequence),references,onOpenReference:ref=>{
-  const item=references.resolve(ref);consult.textContent=item?[item.title,item.text].filter(Boolean).join(" · "):"Origen no disponible";
+const ui=createTiptapEditorUI({model,notebookCitation,unifiedCatalog,allocateId:()=>"spike-new-"+(++sequence),references,onOpenReference:ref=>{
+  const item=references.resolve(ref);consult.textContent=item?[item.title?.trim()||item.source?.title,item.text??item.body].filter(Boolean).join(" · "):"Origen no disponible";
 }});
 root.append(ui.element);ui.mount();
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);

@@ -124,3 +124,11 @@
 .if-ws-notebook-review h3:focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:3px;}
 .if-ws-notebook-review .if-ui-button-label {white-space:normal;overflow-wrap:anywhere;}
 @media(max-width:600px){.if-ws-notebook-review .if-ws-editor-tools {display:flex;flex-direction:column;align-items:stretch;}.if-ws-notebook-review .if-ui-button {min-inline-size:0;max-inline-size:100%;}}
+
+/* One local reference surface; bounded tracks and wrapping, not clipping. */
+.if-ws-unified-picker:not([hidden]){display:flex;flex-direction:column;gap:.65rem;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding:.85rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-unified-picker h3,.if-ws-unified-picker p{margin:0;overflow-wrap:anywhere;}
+.if-ws-unified-picker :is(select,input){box-sizing:border-box;min-inline-size:0;max-inline-size:100%;inline-size:100%;}
+.if-ws-unified-picker .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+.if-ws-unified-picker .if-ws-unified-preview{white-space:pre-wrap;overflow-wrap:anywhere;min-inline-size:0;}
+@media(max-width:600px){.if-ws-unified-picker .if-ws-editor-tools{display:flex;flex-direction:column;align-items:stretch;}.if-ws-unified-picker .if-ui-button{min-inline-size:0;max-inline-size:100%;}}

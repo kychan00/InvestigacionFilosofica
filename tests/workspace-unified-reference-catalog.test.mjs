@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createLocalNotebookBlockDocument,createBlockDocument} from "../js/workspace/domain/block-document.js";
+import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
 import {createPageTree} from "../js/workspace/domain/page-tree.js";
 import {newResearchNote} from "../js/research-notes-model.js";
 import {createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
@@ -70,4 +72,20 @@ test("malformed historical evidence cannot be selected as a capture or downgrade
  const {catalog,update}=setup(),bad=quote();bad.edition.extra="unknown";update({notes:[bad]});
  assert.throws(()=>catalog.select("capture:same"),{code:"INVALID"});
  assert.equal(catalog.select("note:same").type,"noteRef");
+});
+
+test("unified controller inserts typed live references only in bound local model",()=>{
+ const {catalog}=setup(),model=createLocalNotebookBlockDocument({uid,scope,pageId:"current"}),ctl=createRichEditorController({model,unifiedCatalog:catalog,allocateId:()=>"link"});
+ const result=ctl.command({kind:"unifiedReference",key:"workProject:same"}).result;
+ assert.equal(result.type,"workRef");assert.equal(result.typeVersion,1);assert.equal(result.payload.ref.kind,"workProject");
+ for(const other of [createBlockDocument({scope,pageId:"current"}),createLocalNotebookBlockDocument({uid:"bob",scope,pageId:"current"})]){
+  const c=createRichEditorController({model:other,unifiedCatalog:catalog,allocateId:()=>"link"});
+  assert.throws(()=>c.command({kind:"unifiedReference",key:"note:same"}));assert.equal(other.active().length,0);
+ }
+});
+test("unified command re-reads selected key and refuses historical capture as live link",()=>{
+ const {catalog,update}=setup(),model=createLocalNotebookBlockDocument({uid,scope,pageId:"current"}),ctl=createRichEditorController({model,unifiedCatalog:catalog,allocateId:()=>"link"});
+ assert.throws(()=>ctl.command({kind:"unifiedReference",key:"capture:same"}));
+ update({notes:[]});assert.throws(()=>ctl.command({kind:"unifiedReference",key:"note:same"}),{code:"NOT_FOUND"});
+ assert.equal(model.active().length,0);
 });

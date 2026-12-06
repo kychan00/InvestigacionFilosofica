@@ -74,12 +74,12 @@ function buildBlockDocument({pageId,scope,initial=[]},localNotebookUid){
     const next=new Map(records);next.set(id,make(id,type,payload===undefined?emptyPayload(type):payload));
     ranks(next,insertAt(next,active().map(b=>b.id),id,beforeId),new Set([id]));commit(next,true);return get(id);
   }
+  const acceptsLocalNotebookIdentity=identity=>localNotebookUid!==null&&identity?.synthetic===true&&identity.uid===localNotebookUid&&
+    identity.scope?.scopeKind===owner.scopeKind&&identity.scope?.projectId===owner.projectId;
   // Separate local capability; regular insert never accepts a version override.
   function insertNotebookCitation({id,descriptor,identity,beforeId=null}){
     writable();
-    if(localNotebookUid===null||identity?.synthetic!==true||identity.uid!==localNotebookUid||
-       identity.scope?.scopeKind!==owner.scopeKind||identity.scope?.projectId!==owner.projectId||
-       !isNotebookCitationBlock(descriptor))throw new Error("Captura local no autorizada para este documento.");
+    if(!acceptsLocalNotebookIdentity(identity)||!isNotebookCitationBlock(descriptor))throw new Error("Captura local no autorizada para este documento.");
     assertNew(id);
     const payload=validatePayload("citationRef",2,descriptor.payload,owner);
     const next=new Map(records);next.set(id,make(id,"citationRef",payload,2));
@@ -179,7 +179,7 @@ function buildBlockDocument({pageId,scope,initial=[]},localNotebookUid){
     undo:()=>applyHistory(undo,redo,"before"),redo:()=>applyHistory(redo,undo,"after")
   });
   return Object.freeze({pageId,scope:owner,get,active,insert,update,move,duplicate,trash,restore,splitParagraph,joinParagraphs,convertSlash,applyRichEdits,localHistory,
-    ...(localNotebookUid===null?{}:{insertNotebookCitation}),
+    ...(localNotebookUid===null?{}:{insertNotebookCitation,acceptsLocalNotebookIdentity}),
     get readOnly(){return readOnly();},get structureRevision(){return structureRevision;},
     snapshot:()=>Object.freeze([...records.values()].sort(ordered))});
 }
