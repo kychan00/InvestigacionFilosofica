@@ -48,3 +48,17 @@ test("no-op is not evidence of applied operation",()=>{
  const e=prepareLocalStructure({op:{...op,intent:{kind:"move",id:"b",beforeId:null}},scope,records:[b],structureRevision:1});
  assert.equal(e.changes.length,0);assert.equal(compareLocalStructure(e,page(),scope).state,"matchesBase");
 });
+
+test("forged subset of split changes cannot match the original base or applied state",()=>{
+ const e=make(),subset={...e,changes:e.changes.filter(c=>c.before===null)};
+ assert.equal(compareLocalStructure(subset,page(),scope).state,"different");
+ const forged=[b,...subset.changes.map(c=>({...c.after,lastOperationId:"op"}))];
+ assert.equal(compareLocalStructure(subset,page(forged,2),scope).state,"different");
+});
+test("operation target must belong to the original revision vector",()=>{
+ const e=make();assert.throws(()=>readLocalStructure({...e,operation:{...op,intent:{...op.intent,id:"missing"}}},scope,"page"),{code:"INVALID"});
+});
+test("malformed or duplicate remote records are unavailable, not matching evidence",()=>{
+ const e=make();assert.equal(compareLocalStructure(e,page([b,b]),scope).state,"unavailable");
+ assert.equal(compareLocalStructure(e,page([null]),scope).state,"unavailable");
+});

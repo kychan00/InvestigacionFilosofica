@@ -295,17 +295,18 @@ function scheduleDeferredConsent(){
 }
 async function checkLocalConsent(){
  if(!localEnabled||!localLifecycle)return;
- if(checkingConsent||!consentSafe()){consentDeferred=true;reconcileScheduling();return;}
+ if(checkingConsent||!consentSafe()){consentDeferred=true;active?.candidate?.holdEvidence(true);reconcileScheduling();return;}
  const lifecycle=localLifecycle,state=active;checkingConsent=true;consentDeferred=false;
+ state.candidate?.holdEvidence(true);reconcileScheduling();
  try{
   const policy=await lifecycle.inspect();
   if(lifecycle!==localLifecycle||!localEnabled)return;
-  if(state!==active||!consentSafe()){consentDeferred=true;return;}
+  if(state!==active||!consentSafe()){consentDeferred=true;active?.candidate?.holdEvidence(true);return;}
   if(!policy.enabled||policy.epoch!==localEpoch){
    setBusy(true);
    try{await suspendCapture(state,true);}
    finally{setBusy(false);}
-  }
+  }else if(!consentDeferred){state.candidate?.holdEvidence(false);}
  }catch{/* A failed policy read is not evidence of revocation. Retry on a new focus or visibility event, not in a loop. */}
  finally{checkingConsent=false;reconcileScheduling();scheduleDeferredConsent();}
 }
@@ -616,7 +617,7 @@ function onSaveState(state,status){
  else saveStatus.textContent="Sin cambios pendientes.";
 }
 function onEditorChange(state){
- if(active!==state||busy||structuralRecovery)return;
+ if(active!==state||busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery)return;
  // Pause before staging. During IME or rejected projection, the last
  // accepted content remains pending; do not start a new network request.
  if(!state.ui.isReady()){state.controller.setAutoSaveEnabled(false);refreshStructureGuard();return;}
@@ -655,6 +656,7 @@ function structuralIntent(intent){
 }
 async function structure(state,intent){
  if(active!==state||busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery)return;
+ if(consentDeferred||checkingConsent){scheduleDeferredConsent();feedback.textContent="Compruebe el consentimiento local antes de modificar la estructura.";return;}
  if(dirty(state)||state.controller.status().saving){refreshStructureGuard();showDraft("Guarde el contenido antes de modificar los bloques.");return;}
  if(!state.ui.isReady())return;
  const records=[...state.baseline.values()].map(canonical);
@@ -843,6 +845,7 @@ async function saveContent(){
 async function navigate(pageId){
  if(!active||busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||pageId===active.pageId)return;
  selector.value=active.pageId;
+ if(consentDeferred||checkingConsent){scheduleDeferredConsent();feedback.textContent="Compruebe el consentimiento local antes de cambiar de página.";return;}
  if(!active.ui.canSuspend()||dirty(active)){showDraft("Guarde o recupere el borrador antes de cambiar de página.");return;}
  setBusy(true);
  try{

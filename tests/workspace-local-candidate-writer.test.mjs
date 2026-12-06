@@ -36,3 +36,14 @@ test("revocation retains sealed episode whose commit was already in flight",asyn
 });
 
 test("preflight does not detach a pending candidate writer",async()=>{const s=setup();s.writer.offer(1,e("one"));assert.equal(s.writer.canDetach(),false);assert.equal(s.writer.detachSettled(),false);s.writer.offer(1,e("two"));await s.writer.flush();assert.equal(s.writer.canDetach(),true);assert.equal(s.writes.at(-1).value.compositionText,"two");});
+
+test("deferred consent holds a completed IME episode until lease verification",async()=>{
+ const s=setup();s.writer.offer(1,e("ἐπιστήμη"));await s.writer.flush();
+ s.writer.holdEvidence(true);s.writer.finish();
+ assert.equal((await s.writer.suspendRevoked())[0].compositionText,"ἐπιστήμη");
+});
+test("verified current lease releases completed held episodes without deleting disk",async()=>{
+ const s=setup();s.writer.offer(1,e("text"));await s.writer.flush();s.writer.holdEvidence(true);s.writer.finish();s.writer.holdEvidence(false);
+ assert.equal(s.writer.status().state,"idle");assert.equal(s.writes.length,1);
+ assert.deepEqual(await s.writer.suspendRevoked(),[]);
+});

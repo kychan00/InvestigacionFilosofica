@@ -5,11 +5,14 @@ import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspac
 // and the active episode remain in memory. No remote port exists here.
 export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,onChange=()=>{}}){
  if(!validBlockId(pageId)||typeof openJournal!=="function"||typeof allocateId!=="function")fail("INVALID","Writer de candidato inválido.");
- const slots=new Map();let current=null,task=null,error=null,stopped=false,closed=false;
+ const slots=new Map();let current=null,task=null,error=null,stopped=false,closed=false,hold=false;
  const status=()=>Object.freeze({state:closed?"closed":error?"error":task||[...slots.values()].some(s=>!equal(s.desired,s.persisted))?"pending":slots.size?"protected":"idle"});
  function notify(){try{onChange(status());}catch{}}
- function retire(){if(stopped)return;for(const [key,s] of slots)if(key!==current&&equal(s.desired,s.persisted)){s.journal.close();slots.delete(key);}}
+ function retire(){if(stopped||hold)return;for(const [key,s] of slots)if(key!==current&&equal(s.desired,s.persisted)){s.journal.close();slots.delete(key);}}
  function finish(){current=null;retire();notify();}
+ // Keep settled episodes in memory while a deferred consent check is
+ // unresolved. The host must release only on a verified current lease.
+ function holdEvidence(value){if(closed||stopped)return;hold=value===true;retire();notify();}
  function offer(key,value){
   if(stopped||closed)return false;
   if(key===null){finish();return true;}
@@ -62,5 +65,5 @@ export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,
   const evidence=[...slots.values()].map(s=>s.desired).filter(Boolean);
   for(const s of slots.values())s.journal.close();slots.clear();closed=true;notify();return Object.freeze(evidence);
  }
- return Object.freeze({offer,finish,flush,retry,status,close,canDetach,detachSettled,suspendRevoked});
+ return Object.freeze({offer,finish,holdEvidence,flush,retry,status,close,canDetach,detachSettled,suspendRevoked});
 }
