@@ -225,7 +225,7 @@ try{
  await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await auto.uncheck();
  await btn("Activar recuperación local").click();
  await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
- await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" borrador local");
+ await caret("Versión definitiva","Versión definitiva".length);await page.keyboard.insertText(" borrador local");
  await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
  assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Versión definitiva");
  const second=await context.newPage();let recoveryWrites=0;
@@ -295,6 +295,8 @@ try{
  await third.getByRole("button",{name:"Privacidad de copias locales",exact:true}).click();
  await third.getByLabel("Alcance de privacidad local",{exact:true}).selectOption("scope");
  const thirdPrivacy=third.getByRole("region",{name:"Privacidad de recuperación local"});
+ await thirdPrivacy.getByRole("checkbox",{name:"Confirmo mi decisión sobre todas las copias indicadas",exact:true}).waitFor();
+ await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check({trial:true});
  await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
  await third.getByRole("button",{name:"Eliminar copias del alcance",exact:true}).click();
  await third.getByText(/Copias del alcance eliminadas:/).waitFor();
@@ -307,7 +309,11 @@ try{
  await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
  await third.getByLabel("Guardado automático",{exact:true}).uncheck();
  const thirdEditor=third.locator(".if-ws-rich-document .tiptap");
- await thirdEditor.click();await third.keyboard.press("ControlOrMeta+End");await third.keyboard.insertText(" pendiente revocado");
+ await thirdEditor.getByText("Versión definitiva borrador local",{exact:true}).evaluate(async node=>{
+  node.closest("[contenteditable=true]").focus();const range=document.createRange();range.selectNodeContents(node);range.collapse(false);const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+ await third.keyboard.insertText(" pendiente revocado");
  await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
  await secondBtn("Privacidad de copias locales").click();await privacy.waitFor();
  await privacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();

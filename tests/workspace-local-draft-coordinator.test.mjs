@@ -94,3 +94,5 @@ test("revocation can detach a failed writer with evidence",async()=>{
  const s=setup();s.c.stage("a",payload("failed"));s.setError(true);assert.equal(await s.coordinator.flush(),false);
  const e=await s.coordinator.suspendRevoked();assert.equal(e.blocks[0].draft.content[0].text,"failed");assert.equal(await s.coordinator.retry(),false);
 });
+
+test("detach preflight leaves a pending coordinator subscribed and writable",async()=>{const s=setup();s.c.stage("a",payload("one"));assert.equal(s.coordinator.canDetach(),false);assert.equal(s.coordinator.detachSettled(),false);s.c.stage("a",payload("two"));await s.coordinator.flush();assert.equal(s.coordinator.canDetach(),true);assert.equal(s.entry().snapshot.blocks[0].draft.content[0].text,"two");});

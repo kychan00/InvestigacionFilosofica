@@ -39,6 +39,7 @@ const candidateStatus=document.createElement("p");candidateStatus.setAttribute("
 const candidateFallback=document.createElement("textarea");candidateFallback.hidden=true;candidateFallback.readOnly=true;candidateFallback.rows=5;candidateFallback.setAttribute("aria-label","Candidato no protegido para copiar");
 const candidateRetry=createButton({label:"Reintentar evidencia de edición",disabled:true,onPress:()=>void retryCandidate()});
 const candidateRelease=createButton({label:"He copiado o revisado el candidato no protegido",disabled:true,onPress:()=>{if(busy||!active?.candidateFallback)return;active.candidateFallback=null;candidateFallback.value="";candidateFallback.hidden=true;refreshLocalControls();}});
+const suspendLocal=createButton({label:"Revisar evidencia y detener captura en esta pestaña",disabled:true,onPress:()=>void stopFailedCapture()});
 const candidateList=createButton({label:"Consultar candidatos de edición",disabled:true,onPress:()=>void listCandidates()});
 const candidatePanel=document.createElement("section");candidatePanel.hidden=true;candidatePanel.setAttribute("aria-label","Candidatos de edición locales");
 const candidatePick=document.createElement("select");candidatePick.setAttribute("aria-label","Candidato recuperado");
@@ -80,6 +81,7 @@ async function removeCandidate(){
 }
 function candidateChanged(state,status){
  if(active!==state||!localEnabled)return;
+ if(state.candidateFallback){candidateStatus.textContent="Candidato no protegido. Revise la evidencia en memoria.";refreshLocalControls();return;}
  const names={idle:"Sin candidatos pendientes de escritura.",pending:"Preparando evidencia de edición…",protected:"Candidato conservado localmente.",error:"Evidencia de edición no confirmada. Revise o reintente.",closed:"Captura de candidatos cerrada."};
  candidateStatus.textContent=names[status.state];refreshLocalControls();
 }
@@ -88,10 +90,10 @@ function captureCandidate(state,event){
  try{
   if(event===null){state.candidate.finish();return;}
   const evidence=prepareLocalEditorCandidate({scope,pageId:state.pageId,...event});
-  state.candidate.offer(event.key,evidence);
+  if(!state.candidate.offer(event.key,evidence))throw Error("Captura cerrada.");
  }catch{
   // Not persisted: retain exact raw candidate for explicit manual copy.
-  if(!state.candidateFallback){state.candidateFallback=event;candidateFallback.value=JSON.stringify(event,null,2);candidateFallback.hidden=false;}
+  if(!state.candidateFallback||state.candidateFallback.key===event.key){state.candidateFallback=event;candidateFallback.value=JSON.stringify(event,null,2);candidateFallback.hidden=false;}
   candidateStatus.textContent="Candidato fuera de los límites o no registrado. Copie la evidencia en memoria.";refreshLocalControls();
  }
 }
@@ -184,7 +186,7 @@ function resumeWithoutLocal(){
  // Do not resume remote autosave automatically after emergency review.
  automatic.checked=false;setBusy(false);
 }
-const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element,privacyButton.element,consultStructures.element,candidateList.element,candidateRetry.element,candidateRelease.element);
+const localActions=document.createElement("div");localActions.className="if-ws-editor-tools";localActions.append(enableLocal.element,consultLocal.element,retryLocal.element,privacyButton.element,consultStructures.element,candidateList.element,candidateRetry.element,candidateRelease.element,suspendLocal.element);
 const privacyPanel=document.createElement("section");privacyPanel.hidden=true;privacyPanel.className="if-ws-persistent-review";privacyPanel.setAttribute("aria-label","Privacidad de recuperación local");
 const privacyHeading=document.createElement("h3");privacyHeading.textContent="Copias de esta cuenta en este navegador";
 const privacyTarget=document.createElement("select");privacyTarget.className="if-ui-input";privacyTarget.setAttribute("aria-label","Alcance de privacidad local");
@@ -243,13 +245,14 @@ function closePrivacy(){
  clearPrivacy();if(!localEnabled)releaseLocalPort();setBusy(false);
 }
 async function finishPrivacy(choice){
- if(busy||!privacyReview||!privacyConsent.checked||!localLifecycle||!active||dirty(active)||active.controller.status().saving)return;
+ if(busy||!privacyReview||!privacyConsent.checked||!localLifecycle||!active||active.candidateFallback||dirty(active)||active.controller.status().saving)return;
  const previous=privacyReview,state=active;setBusy(true);
  try{
   if(state.local&&!await state.local.flush())throw Error("Copia pendiente.");
   if(state.candidate&&!await state.candidate.flush())throw Error("Candidato pendiente.");
   const fresh=await localLifecycle.preview(previous.plan.target);
   if(!equal(previous.plan,fresh.plan)){presentPrivacy(fresh);privacyNote.textContent="Las copias cambiaron. Revise nuevamente. "+privacyNote.textContent;return;}
+  if(state.candidate&&!state.candidate.canDetach()||state.local&&!state.local.canDetach())throw Error("Captura no asentada.");
   const result=await localLifecycle.finalize(previous.plan,{choice,confirmed:true});
   if(result.status!=="confirmed")throw Error("Decisión no confirmada.");
   // The epoch is now invalid. Never attempt to flush into it.
@@ -261,6 +264,26 @@ async function finishPrivacy(choice){
   localMessage.textContent=choice==="purge"?"Copias del alcance eliminadas: "+result.removed+". No se modificó Firestore.":"Copias conservadas. Captura local desactivada.";
  }catch{privacyConsent.checked=false;privacyNote.textContent="No se confirmó el cierre completo. Revise las copias nuevamente; no se realizará un reintento automático.";}
  finally{setBusy(false);}
+}
+function captureFailed(state){return !!state&&(!!state.candidateFallback||state.candidate?.status().state==="error"||state.local?.status().state==="error");}
+async function stopFailedCapture(){
+ if(busy||!localEnabled||!captureFailed(active)||privacyReview||revocationEvidence||structuralRecovery||stagedRecovery||review||!active.ui.isReady()||active.controller.status().saving)return;
+ const state=active;setBusy(true);
+ try{await suspendCapture(state,false);}
+ catch{localMessage.textContent="No se pudo cerrar la captura. Conserve la evidencia y vuelva a revisar.";}
+ finally{setBusy(false);}
+}
+async function suspendCapture(state,revoked){
+ const evidence=state.local?await state.local.suspendRevoked():state.controller.pendingSnapshot();
+ const candidates=state.candidate?await state.candidate.suspendRevoked():[];
+ const emergency={schemaVersion:1,kind:revoked?"revoked-local-session":"failed-local-session",pageId:state.pageId,pending:evidence,editor:dirty(state)?state.model.snapshot():null,candidates,candidateFallback:state.candidateFallback??null};
+ state.candidate=null;state.candidateFallback=null;candidateFallback.value="";candidateFallback.hidden=true;candidateStatus.textContent="Captura de candidatos desactivada.";
+ state.journal?.close();state.journal=null;state.local=null;localEnabled=false;releaseLocalPort();clearLocalEvidence();
+ localStatus.textContent=revoked?"Autorización local revocada. La captura anterior no puede escribir.":"Captura detenida en esta pestaña. No se revocaron otras sesiones.";
+ if(evidence.blocks.length||emergency.editor||candidates.length||emergency.candidateFallback){
+  revocationEvidence=emergency;revokedExport.value=JSON.stringify(emergency,null,2);revokedConsent.checked=false;revokedPanel.hidden=false;
+  automatic.checked=false;localMessage.textContent="Revise la evidencia de emergencia antes de continuar.";
+ }
 }
 async function checkLocalConsent(){
  if(checkingConsent||!localEnabled||!localLifecycle||busy||privacyReview||stagedRecovery||structuralRecovery)return;
@@ -274,16 +297,7 @@ async function checkLocalConsent(){
    if(!state.ui.isReady()||state.controller.status().saving)return;
    setBusy(true);
    try{
-    const evidence=state.local?await state.local.suspendRevoked():state.controller.pendingSnapshot();
-    const candidates=state.candidate?await state.candidate.suspendRevoked():[];
-    const emergency={schemaVersion:1,kind:"revoked-local-session",pageId:state.pageId,pending:evidence,editor:dirty(state)?state.model.snapshot():null,candidates,candidateFallback:state.candidateFallback??null};
-    state.candidate=null;state.candidateFallback=null;candidateFallback.value="";candidateFallback.hidden=true;candidateStatus.textContent="Captura de candidatos desactivada.";
-    state.journal?.close();state.journal=null;state.local=null;localEnabled=false;releaseLocalPort();clearLocalEvidence();
-    localStatus.textContent="Autorización local revocada. La captura anterior no puede escribir.";
-    if(evidence.blocks.length||emergency.editor||candidates.length||emergency.candidateFallback){
-     revocationEvidence=emergency;revokedExport.value=JSON.stringify(emergency,null,2);revokedConsent.checked=false;revokedPanel.hidden=false;
-     automatic.checked=false;localMessage.textContent="Revise la evidencia de emergencia antes de continuar.";
-    }
+    await suspendCapture(state,true);
    }finally{setBusy(false);}
   }
  }catch{/* A failed policy read is not evidence of revocation. */}
@@ -378,7 +392,7 @@ function showLocalPreview(preview,message){
  reviewNote.textContent=(message?message+" ":"")+labels[preview.comparison.state]+" No se escribirá nada hasta confirmar el guardado.";
 }
 function chosenLocal(){return localEntries[Number(recoveryPick.value)]??null;}
-function canReviewLocal(){return !!active&&localEnabled&&!!active.journal&&!busy&&!privacyReview&&!structuralRecovery&&!review&&!active.controller.status().saving&&!dirty(active)&&active.ui.isReady();}
+function canReviewLocal(){return !!active&&localEnabled&&!!active.journal&&!busy&&!revocationEvidence&&!stagedRecovery&&!privacyReview&&!structuralRecovery&&!review&&!active.controller.status().saving&&!dirty(active)&&active.ui.isReady();}
 async function freshLocal(state,selection){
  const entries=await state.journal.list(state.pageId);
  const source=entries.find(e=>e.sessionId===selection.sessionId&&e.versionId===selection.versionId&&e.revision===selection.revision);
@@ -483,6 +497,7 @@ function refreshLocalControls(){
  candidateRemove.update({disabled:!canInspectStructure()||!candidateConsent.checked||!candidateEntries[Number(candidatePick.value)]});
  candidateRetry.update({disabled:busy||!localEnabled||active?.candidate?.status().state!=="error"});
  candidateRelease.update({disabled:busy||!active?.candidateFallback});
+ suspendLocal.update({disabled:busy||!localEnabled||!captureFailed(active)||!!privacyReview||!!revocationEvidence||!!stagedRecovery||!!structuralRecovery||!!review||!active?.ui.isReady()||!!active?.controller.status().saving});
 }
 function attachLocal(state){
  if(!localEnabled||!localPort||state.local)return;
@@ -499,11 +514,14 @@ function attachLocal(state){
 }
 async function closeLocal(state){
  if(state?.candidateFallback)return false;
- if(state?.candidate&&!await state.candidate.close())return false;
- if(state)state.candidate=null;
- if(!state?.local)return true;
- if(!await state.local.close())return false;
- state.journal.close();state.journal=null;state.local=null;return true;
+ if(!state)return true;
+ // The caller has already made the editor inert and paused remote saves.
+ // Flush both before detaching either; no await between the two detaches.
+ if(state.candidate&&!await state.candidate.flush())return false;
+ if(state.local&&!await state.local.flush())return false;
+ if(state.candidate&&!state.candidate.canDetach()||state.local&&!state.local.canDetach())return false;
+ state.candidate?.detachSettled();state.local?.detachSettled();
+ state.candidate=null;state.journal?.close();state.journal=null;state.local=null;return true;
 }
 function clearLocalEvidence(){clearCandidates();clearStructuralEvidence();evidenceBox.value="";evidenceBox.hidden=true;localMessage.textContent="";localEntries=[];recoveryPick.replaceChildren();recoveryPick.hidden=true;clearLocalPreview();clearDiscardPreview();}
 async function toggleLocal(){
@@ -629,7 +647,7 @@ function structuralIntent(intent){
  }
 }
 async function structure(state,intent){
- if(active!==state||busy||structuralRecovery)return;
+ if(active!==state||busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery)return;
  if(dirty(state)||state.controller.status().saving){refreshStructureGuard();showDraft("Guarde el contenido antes de modificar los bloques.");return;}
  if(!state.ui.isReady())return;
  const records=[...state.baseline.values()].map(canonical);
@@ -744,7 +762,7 @@ function presentReview(next,message="Compare el contenido antes de elegir. Guard
  review=next;reconcileScheduling();present(localVersion,next.local);present(remoteVersion,next.remote.payload);note.textContent=message+" Revisión guardada: "+next.remote.revision+".";panel.hidden=false;
 }
 async function compareConflict(){
- if(busy||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ if(busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  const state=active,id=conflicts()[0]?.id;if(!id)return;
  setBusy(true);
  try{presentReview(capture(state,await api("/api/page/"+state.pageId),id));}
@@ -752,7 +770,7 @@ async function compareConflict(){
  finally{setBusy(false);}
 }
 async function resolve(choice){
- if(busy||!review||review.state!==active||active.controller.status().saving||!active.ui.canSuspend())return;
+ if(busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||!review||review.state!==active||active.controller.status().saving||!active.ui.canSuspend())return;
  const previous=review,state=active;setBusy(true);
  try{
   const next=capture(state,await api("/api/page/"+state.pageId),previous.id);
@@ -798,7 +816,7 @@ async function mount(next){
  clearReview();updateReviewButton();onSaveState(next,next.controller.status());
 }
 async function saveContent(){
- if(busy||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
+ if(busy||revocationEvidence||privacyReview||stagedRecovery||structuralRecovery||!active||active.controller.status().saving||!active.ui.canSuspend())return;
  const state=active;setBusy(true);clearReview();
  try{
   diff(state);

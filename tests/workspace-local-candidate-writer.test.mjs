@@ -34,3 +34,5 @@ test("revocation retains sealed episode whose commit was already in flight",asyn
  const revoked=s.writer.suspendRevoked();s.waiting[0]();
  assert.equal((await revoked)[0].compositionText,"sealed");assert.equal(s.writes.length,1);
 });
+
+test("preflight does not detach a pending candidate writer",async()=>{const s=setup();s.writer.offer(1,e("one"));assert.equal(s.writer.canDetach(),false);assert.equal(s.writer.detachSettled(),false);s.writer.offer(1,e("two"));await s.writer.flush();assert.equal(s.writer.canDetach(),true);assert.equal(s.writes.at(-1).value.compositionText,"two");});

@@ -42,11 +42,18 @@ export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,
  function flush(){
   if(stopped||closed||error)return Promise.resolve(false);
   if(task)return task;
-  task=Promise.resolve().then(drain).finally(()=>{task=null;notify();});notify();return task;
+  task=Promise.resolve().then(drain).finally(()=>{
+   task=null;
+   // An offer can arrive between drain's last check and promise settlement.
+   if(!stopped&&!closed&&!error&&[...slots.values()].some(s=>!equal(s.desired,s.persisted)))void flush();
+   notify();
+  });notify();return task;
  }
  function retry(){if(stopped||closed||!error||error==="CONFLICT"||task)return Promise.resolve(false);error=null;return flush();}
+ function canDetach(){return closed||!task&&!error&&[...slots.values()].every(s=>equal(s.desired,s.persisted));}
  function detachSettled(){
-  if(task||error||[...slots.values()].some(s=>!equal(s.desired,s.persisted)))return false;
+  if(closed)return true;
+  if(!canDetach())return false;
   stopped=true;closed=true;for(const s of slots.values())s.journal.close();slots.clear();notify();return true;
  }
  async function close(){if(closed)return true;if(!await flush())return false;return detachSettled();}
@@ -55,5 +62,5 @@ export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,
   const evidence=[...slots.values()].map(s=>s.desired).filter(Boolean);
   for(const s of slots.values())s.journal.close();slots.clear();closed=true;notify();return Object.freeze(evidence);
  }
- return Object.freeze({offer,finish,flush,retry,status,close,detachSettled,suspendRevoked});
+ return Object.freeze({offer,finish,flush,retry,status,close,canDetach,detachSettled,suspendRevoked});
 }

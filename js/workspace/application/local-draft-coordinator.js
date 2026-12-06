@@ -97,9 +97,10 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
   }
   // After a caller-confirmed policy change, no new local transaction may
   // start. A settled writer can detach without touching the revoked epoch.
+  function canDetach(){return closed||!task&&!closing&&!revoking&&!error&&settled();}
   function detachSettled(){
     if(closed)return true;
-    if(task||closing||revoking||error||!settled())return false;
+    if(!canDetach())return false;
     unsubscribe();clearTimer();closed=true;notify();return true;
   }
   // Revocation or storage failure may leave evidence only in memory.
@@ -118,5 +119,5 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
     unsubscribe();clearTimer();closed=true;revoking=false;notify();
     return recoverySnapshot();
   }
-  return Object.freeze({status,flush,retry,close,detachSettled,recoverySnapshot,suspendRevoked});
+  return Object.freeze({status,flush,retry,close,canDetach,detachSettled,recoverySnapshot,suspendRevoked});
 }
