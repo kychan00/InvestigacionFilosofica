@@ -7,7 +7,7 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onEditorStatus=()=>{}},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -186,7 +186,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
-    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,contentOnly,onStructure,onStatus:state=>{report(state.message);onEditorStatus(state);}});
+    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,contentOnly,onStructure,onCandidate,onStatus:state=>{report(state.message);onEditorStatus(state);}});
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});

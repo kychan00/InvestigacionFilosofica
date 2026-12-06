@@ -18,10 +18,24 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onStatus=()=>{}}){
+export function mountEditable(element,{model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onStatus=()=>{},onCandidate=null}){
   const controller=createRichEditorController({model,allocateId,references});
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
-  const notify=(message)=>onStatus({message,pending:controller.pending,composing:controller.composing});
+  let episode=0,candidateSource=null,compositionText=null;
+  function evidence(source,json,text=null){
+    if(!onCandidate)return;
+    if(candidateSource!==source){candidateSource=source;episode++;}
+    try{onCandidate({key:episode,source,baseJson:controller.json(),candidateJson:json,compositionText:text});}catch{/* evidence cannot change editor transaction */}
+  }
+  function finishEvidence(){if(!candidateSource)return;candidateSource=null;compositionText=null;try{onCandidate?.(null);}catch{}}
+  const notify=(message)=>{
+    if(onCandidate){
+      const rejected=controller.rejected;
+      if(rejected)evidence("rejected",rejected.json);
+      else if(!controller.composing)finishEvidence();
+    }
+    onStatus({message,pending:controller.pending,composing:controller.composing});
+  };
   const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
     return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
       if(syncing||!tr.docChanged)return true;
@@ -90,11 +104,16 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
           return true;
         },
         compositionstart(){
-          clearTimeout(compositionTimer);compositionGeneration++;compositionEnded=false;
+          clearTimeout(compositionTimer);compositionGeneration++;compositionEnded=false;compositionText=null;
           try{controller.startComposition();notify("Componiendo texto…");}catch(error){notify(error.message);}
           return false;
         },
-        compositionend(){
+        compositionupdate(view,event){
+          if(onCandidate&&controller.composing&&!controller.rejected){compositionText=typeof event.data==="string"?event.data:null;evidence("composition",view.state.doc.toJSON(),compositionText);}
+          return false;
+        },
+        compositionend(view,event){
+          if(onCandidate&&controller.composing&&!controller.rejected){compositionText=typeof event.data==="string"?event.data:compositionText;evidence("composition",view.state.doc.toJSON(),compositionText);}
           compositionEnded=true;const generation=++compositionGeneration;
           clearTimeout(compositionTimer);scheduleCompositionFinish(generation);return false;
         }
@@ -102,7 +121,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     },
     onTransaction({editor,transaction}){
       if(syncing||!transaction.docChanged)return;
-      try{controller.accept(editor.getJSON());notify("Contenido local actualizado.");}
+      try{controller.accept(editor.getJSON());if(onCandidate&&controller.composing&&!controller.rejected)evidence("composition",editor.getJSON(),compositionText);notify("Contenido local actualizado.");}
       catch(error){viewFailed=true;notify(error.message);}
     }
   });
