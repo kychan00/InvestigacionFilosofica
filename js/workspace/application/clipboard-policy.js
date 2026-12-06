@@ -1,3 +1,4 @@
+import {notebookCitationDetails} from "./notebook-citation-details.js";
 import {validatePayload} from "../domain/block-schema.js";
 const limit=256*1024;
 const byteLength=s=>new TextEncoder().encode(s).length;
@@ -61,7 +62,9 @@ export function readClipboard({plain="",html="",forcePlain=false},doc){
 export function clipboardReferenceText(block,resolved){
   if(!block||block.status!=="active")return "Referencia no disponible";
   if(block.type==="citationRef"){
-    const p=block.payload,e=p.edition;
+    const p=block.payload;
+    if(block.typeVersion===2)return [p.literal,...notebookCitationDetails(p).filter(({label})=>label!=="Nota de origen").map(({label,value})=>label+": "+value)].join("\n");
+    const e=p.edition;
     return [p.literal,[e.author,e.title,e.year,p.locator.kind+": "+p.locator.value].filter(Boolean).join(" · ")].join("\n");
   }
   if(["pageRef","workRef","noteRef"].includes(block.type))return resolved?.available&&resolved.title?resolved.title:"Referencia no disponible";

@@ -209,7 +209,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       if(!editor.state.doc.eq(doc))throw new Error("No se pudo sincronizar la vista experimental.");
     }finally{syncing=false;}
   }
-  function execute(intent){
+  function execute(intent,preservedSelection=null){
     if(contentOnly&&!["listEdit","listKind","headingLevel","toggleTodo","undo","redo"].includes(intent.kind)){
       if(onStructure&&!viewFailed&&!controller.pending&&!controller.composing&&["insert","move","duplicate","split","join","archive","restore","convertSlash"].includes(intent.kind)){
         onStructure(intent);return false; // No speculative local structure.
@@ -218,7 +218,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }
     if(viewFailed){notify("Vista desincronizada; vuelva a sincronizar antes de continuar.");return false;}
     let applied=false;
-    try{const point=listPoint(),saved=point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
+    try{const point=listPoint(),saved=preservedSelection&&intent.kind==="notebookCitation"?preservedSelection:point?{anchor:point,head:point}:selection(),result=controller.command(intent);applied=true;
       if(intent.kind==="listEdit"){const point={id:intent.id,...result.result.selection};sync(result.json,{anchor:point,head:point});}
       else if(intent.kind==="join"&&Number.isSafeInteger(intent.offset)){const point={id:intent.id,offset:intent.offset};sync(result.json,{anchor:point,head:point});}
       else if(intent.kind==="split"&&Array.isArray(result.result)){const point={id:result.result[1].id,offset:0};sync(result.json,{anchor:point,head:point});}
@@ -233,7 +233,18 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       notify("Operación local aplicada.");return true;
     }catch(error){if(applied)viewFailed=true;notify(applied?"Cambio canónico aplicado; vista desincronizada. "+error.message:error.message);return false;}
   }
-  return {editor,controller,execute,selection,listPoint,focusBlock(id,offset=0){
+  return {editor,controller,execute,selection,listPoint,
+    captureSelection(){
+      const s=editor.state.selection,points=selection();
+      if(!(s instanceof TextSelection)||!points.anchor||!points.head||points.anchor.id!==points.head.id)return null;
+      return {points,json:s.toJSON(),doc:editor.state.doc};
+    },
+    restoreCapturedSelection(saved){
+      if(!saved||!editor.state.doc.eq(saved.doc)||viewFailed||controller.pending||controller.composing)return false;
+      editor.view.focus();
+      editor.view.dispatch(editor.state.tr.setSelection(Selection.fromJSON(editor.state.doc,saved.json)));
+      return true;
+    },focusBlock(id,offset=0){
     let point=null;
     editor.state.doc.forEach((n,pos)=>{if(n.attrs.blockId===id)point={n,pos};});
     if(!point)return false;

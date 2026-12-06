@@ -3,11 +3,13 @@ import {createScopeLifecycle} from "../../../js/shared/lifecycle/scope.js";
 import {createButton} from "../../../js/shared/ui/button.js";
 import {createField} from "../../../js/shared/ui/field.js";
 import {createReferencePicker} from "../../../js/workspace/components/reference-picker.js";
+import {prepareNotebookCitation} from "../../../js/workspace/application/notebook-citation-capture.js";
+import {notebookCitationDetails} from "../../../js/workspace/application/notebook-citation-details.js";
 import {richBlockContext} from "../../../js/workspace/application/rich-editor-actions.js";
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,notebookCitation=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -128,6 +130,56 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     },onClose:focus=>{referenceTrigger.element.setAttribute("aria-expanded","false");if(focus)referenceTrigger.element.focus();}},doc));
     insertion.append(referenceTrigger.element);
   }
+  // Local review is deliberately separate from the legacy reference picker.
+  // A confirmed capture uses a fresh projection, not the displayed DOM.
+  let citationReview=null,citationTrigger=null,citationPanel=null,citationConfirm=null;
+  const version=()=>JSON.stringify([model.structureRevision,model.active().map(b=>[b.id,b.revision])]);
+  if(notebookCitation&&!contentOnly&&!onStructure&&typeof model.insertNotebookCitation==="function"){
+    const title=E("h3",{text:"Revisar cita académica",attrs:{tabindex:"-1"}});
+    const details=E("div",{className:"if-ws-notebook-review-details"});
+    function closeCitation(returnFocus){
+      const previous=citationReview;citationReview=null;citationPanel.hidden=true;
+      citationTrigger.element.setAttribute("aria-expanded","false");
+      if(returnFocus&&mounted&&!mounted.blocked){
+        if(previous?.version===version())mounted.restoreCapturedSelection(previous.selection);
+        else citationTrigger.element.focus();
+      }
+      refresh();
+    }
+    citationTrigger=preservePointerSelection(button("Capturar cita académica",()=>{
+      if(!mounted||mounted.blocked||structureBlocked)return;
+      if(citationReview){closeCitation(true);return;}
+      const c=context(),selection=mounted.captureSelection();
+      if(!c.id||!["paragraph","heading","quoteText","todo"].includes(c.type)||!selection){report("Seleccione texto o sitúe el cursor en un bloque de escritura.");return;}
+      try{
+        const projection=notebookCitation.read();
+        const review=prepareNotebookCitation({projection,noteRef:notebookCitation.noteRef});
+        citationReview={review,beforeId:c.beforeId,version:version(),selection};
+        const p=review.capture;
+        details.replaceChildren(E("p",{text:"Captura histórica: el literal y la edición no cambiarán al editar la nota original."}),
+          E("p",{className:"if-ws-rich-citation",text:p.literal}),
+          ...notebookCitationDetails(p).map(({label,value})=>E("p",{text:label+": "+value})),
+          E("p",{text:"Vista previa APA: "+review.preview.reference}),
+          ...review.preview.warnings.map(w=>E("p",{className:"if-ws-kicker",text:w})));
+        citationPanel.hidden=false;citationTrigger.element.setAttribute("aria-expanded","true");refresh();title.focus();
+      }catch(error){report(error.message);}
+    }));
+    citationTrigger.element.setAttribute("aria-expanded","false");
+    citationConfirm=button("Confirmar e insertar cita",()=>{
+      if(!citationReview||mounted.blocked||structureBlocked)return;
+      if(citationReview.version!==version()){report("El documento cambió. Cierre la revisión y vuelva a seleccionar el lugar de inserción.");return;}
+      try{
+        const projection=notebookCitation.read(),r=citationReview;
+        const ok=mounted.execute({kind:"notebookCitation",projection,review:r.review,confirmed:true,beforeId:r.beforeId},r.selection.points);
+        if(ok){closeCitation(false);mounted.editor.view.focus();report("Cita histórica incorporada; continúe escribiendo.");}
+        else refresh();
+      }catch(error){report(error.message);}
+    },{variant:"primary"});
+    const cancel=button("Cancelar revisión de cita",()=>closeCitation(true));
+    citationPanel=E("section",{className:"if-ws-notebook-review",attrs:{hidden:true,"aria-label":"Revisión de cita académica"},children:[title,details,E("div",{className:"if-ws-editor-tools",children:[citationConfirm.element,cancel.element]})]});
+    life.listen(citationPanel,"keydown",event=>{if(event.key==="Escape"){event.preventDefault();closeCitation(true);}});
+    insertion.append(citationTrigger.element);
+  }
   const rejected=E("textarea",{className:"if-ui-input",attrs:{readonly:true,rows:6,"aria-label":"JSON del borrador rechazado"}});
   const copyDraft=button("Seleccionar borrador para copiar",()=>{rejected.focus();rejected.select();report("Borrador seleccionado. Use Copiar del dispositivo.");});
   const discard=button("Descartar borrador rechazado",()=>{
@@ -139,7 +191,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,structureHint,...(picker?[picker.element]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,structureHint,...(picker?[picker.element]:[]),...(citationPanel?[citationPanel]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,structuralBlocked=blocked||structureBlocked,c=context(),s=mounted.editor.state.selection;
@@ -170,6 +222,8 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     if(c.type==="heading")headingLevel.value=String(block.payload.level);
     for(const b of listButtons)b.update({disabled:blocked||!point});
     if(referenceTrigger)referenceTrigger.update({disabled:blocked});
+    if(citationTrigger)citationTrigger.update({disabled:structuralBlocked});
+    if(citationConfirm)citationConfirm.update({disabled:structuralBlocked||!citationReview||citationReview.version!==version()});
     const pending=mounted.controller.rejected;
     recovery.hidden=!pending;
     if(pending){const json=JSON.stringify(pending.json,null,2);if(rejected.value!==json)rejected.value=json;}

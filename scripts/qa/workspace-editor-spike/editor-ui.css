@@ -114,3 +114,13 @@
   max-inline-size:100%;
  }
 }
+
+/* Isolated local citation review: no clipping and no persistent-lab changes. */
+.if-ws-notebook-review:not([hidden]) {display:flex;flex-direction:column;gap:.65rem;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding:.85rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-notebook-review-details {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+.if-ws-notebook-review-details p {margin:.4rem 0;}
+.if-ws-notebook-review .if-ws-rich-citation {white-space:pre-wrap;overflow-wrap:anywhere;}
+.if-ws-notebook-review h3 {margin:0;scroll-margin-block:1rem;}
+.if-ws-notebook-review h3:focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-notebook-review .if-ui-button-label {white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:600px){.if-ws-notebook-review .if-ws-editor-tools {display:flex;flex-direction:column;align-items:stretch;}.if-ws-notebook-review .if-ui-button {min-inline-size:0;max-inline-size:100%;}}

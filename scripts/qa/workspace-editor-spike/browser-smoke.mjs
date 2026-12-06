@@ -84,5 +84,35 @@ try{
   await paste("Enlace inseguro",'<a href="javascript:alert(1)">Enlace inseguro</a>');
   assert.equal(await editor.locator('a[href^="javascript:"]').count(),0);
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  await identity.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity and fallback"}));
+  await identity.dispose();
+  // Separate opt-in notebook fixture; normal shell and persistent editor stay V1.
+  await page.goto(base+"/notebook");await editor.waitFor();
+  const notebookEditor=await editor.elementHandle();
+  const paragraph=editor.locator("p").filter({hasText:"Fenomenología"}).first();
+  await paragraph.click();await page.keyboard.press("Home");await page.keyboard.press("Shift+ArrowRight");
+  const selected=await page.evaluate(()=>getSelection().toString());assert.ok(selected.length>0);
+  await btn("Capturar cita académica").click();
+  const reviewPanel=page.getByRole("region",{name:"Revisión de cita académica"});
+  await reviewPanel.getByText("Traductor: Traductor ficticio",{exact:true}).waitFor();
+  assert.equal(await editor.getByText("λόγος — cita histórica ficticia.",{exact:true}).count(),0);
+  await btn("Cancelar revisión de cita").click();
+  assert.equal(await page.evaluate(()=>getSelection().toString()),selected);
+  assert.equal(await editor.evaluate(el=>el.contains(document.activeElement)),true);
+  await btn("Capturar cita académica").click();
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"]){
+    await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+    for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});await overflow();}
+  }
+  await btn("Confirmar e insertar cita").click();
+  await editor.getByText("λόγος — cita histórica ficticia.",{exact:true}).waitFor();
+  assert.equal(await editor.getByText("Cita ficticia inmutable.",{exact:true}).count(),1);
+  assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
+  assert.equal(await page.evaluate(()=>getSelection().toString()),selected);
+  assert.equal(await editor.evaluate(el=>el.contains(document.activeElement)),true);
+  await page.keyboard.insertText("X");await editor.getByText("λόγος — cita histórica ficticia.",{exact:true}).waitFor();
+  await btn("Deshacer cambio").click();await btn("Deshacer cambio").click();
+  assert.equal(await editor.getByText("λόγος — cita histórica ficticia.",{exact:true}).count(),0);
+  await btn("Rehacer cambio").click();await editor.getByText("λόγος — cita histórica ficticia.",{exact:true}).waitFor();
+  await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  await notebookEditor.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

@@ -6,6 +6,7 @@ import {prepareNotebookCitation,confirmNotebookCitation,readNotebookCitationCapt
 import {validatePayload,isKnownBlock,isNotebookCitationBlock} from "../js/workspace/domain/block-schema.js";
 import {createBlockDocument,createLocalNotebookBlockDocument} from "../js/workspace/domain/block-document.js";
 import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
+import {clipboardReferenceText} from "../js/workspace/application/clipboard-policy.js";
 import {createRichProjection} from "../js/workspace/application/rich-editor-projection.js";
 import {decodeBlockRecord,encodeBlockRecord} from "../js/workspace/application/firestore-record-codec.js";
 import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
@@ -154,4 +155,12 @@ test("opt-in does not make unknown future versions editable or enable physical e
  assert.equal(model.readOnly,true);
  const m=local(),r=controller(m).command(intent()).result;
  assert.throws(()=>encodeBlockRecord(r,{},scope),{code:"READ_ONLY"});
+});
+
+test("copy historical citation as plain text preserves literal and consulted edition without internal IDs",()=>{
+ const c=record(),text=clipboardReferenceText(c);
+ assert.ok(text.startsWith(literal+"\n"));
+ for(const value of ["Traductor ficticio","Editorial consultada","2020","12–13"])assert.ok(text.includes(value));
+ assert.ok(!text.includes("Nota de origen:"));assert.ok(!text.includes("sourceRef"));
+ assert.equal(clipboardReferenceText({...c,typeVersion:1,payload:legacy}),"Cita anterior\nEdición anterior · page: 1");
 });
