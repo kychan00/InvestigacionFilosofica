@@ -17,7 +17,6 @@ concurrency:
   cancel-in-progress: false
 jobs:
   unit:
-    if: ${{ !contains(github.event.head_commit.message || '', '[workspace-layout-diagnostic]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -46,7 +45,6 @@ jobs:
           path: ${{ runner.temp }}/workspace-validation/
           retention-days: 14
   emulator:
-    if: ${{ !contains(github.event.head_commit.message || '', '[workspace-layout-diagnostic]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -79,7 +77,6 @@ jobs:
             firestore-debug.log
           retention-days: 14
   editor-dependencies:
-    if: ${{ !contains(github.event.head_commit.message || '', '[workspace-layout-diagnostic]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -118,7 +115,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: ${{ fromJSON(contains(github.event.head_commit.message || '', '[workspace-layout-diagnostic]') && '["webkit"]' || '["chromium","webkit"]') }}
+        browser: [chromium, webkit]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -146,7 +143,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/workspace-validation"
           scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-persistent-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/persistent-browser.log"
       - name: Measure real IndexedDB and verify cross-connection CAS
-        if: ${{ success() && !contains(github.event.head_commit.message || '', '[workspace-layout-diagnostic]') }}
         env:
           WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
           WORKSPACE_BROWSER: ${{ matrix.browser }}
