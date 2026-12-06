@@ -1,5 +1,5 @@
 import {validBlockId,validateScope} from "../domain/block-schema.js";
-import {readRecoveryDraft} from "./draft-recovery.js";
+import {readRecoveryDrafts} from "./draft-recovery.js";
 import {readLocalStructure} from "./local-structure-recovery.js";
 import {readLocalEditorCandidate} from "./local-editor-candidate.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
@@ -22,7 +22,7 @@ function decodePending(snapshot,scope,pageId){
     return {sourcePageId:pageId,sourceBlockId:b.blockId,pageId,blockId:b.blockId,type:b.type,typeVersion:b.typeVersion,baseRevision:b.baseRevision,confirmed:b.confirmed,draft:b.draft,originalOperation:b.operation,originalState:b.state};
   });
   const evidence={sourceScope:scope,targetScope:scope,requiresReview:true,uncertain:null,drafts};
-  return freeze({...evidence,drafts:drafts.map(d=>readRecoveryDraft(evidence,d.blockId,scope))});
+  return freeze({...evidence,drafts:readRecoveryDrafts(evidence,scope)});
 }
 const snapshotKind=s=>s?.kind==="structure"?"structure":s?.kind==="editorCandidate"?"editorCandidate":"text";
 function decodeEvidence(snapshot,scope,pageId){
@@ -32,19 +32,20 @@ function decodeEvidence(snapshot,scope,pageId){
     default:return decodePending(snapshot,scope,pageId);
   }
 }
-function decodeAccount(raw,uid){
+function decodeAccount(raw,uid,decoded){
   if(raw===null)return {schemaVersion:1,uid,entries:[]};
   if(typeof raw!=="string"||bytes(raw)>DRAFT_JOURNAL_BYTES)fail("INVALID","Registro local no legible.");
   let data;try{data=JSON.parse(raw);}catch{fail("INVALID","Registro local no legible.");}
   if(!(shape(data,["schemaVersion","uid","entries"])||shape(data,["schemaVersion","uid","entries","policy"]))||data.schemaVersion!==1||data.uid!==uid||!Array.isArray(data.entries)||data.entries.length>500)fail("INVALID","Registro local incompatible.");
   if(Object.hasOwn(data,"policy")&&(!shape(data.policy,["epoch","enabled"])||!validBlockId(data.policy.epoch)||typeof data.policy.enabled!=="boolean"))fail("INVALID","Política local incompatible.");
-  const keys=new Set();
+  const keys=new Set(),versions=new Set();
   for(const e of data.entries){
     if(!shape(e,["scope","pageId","sessionId","revision","versionId","updatedAt","snapshot"])||!rev(e.revision)||!validBlockId(e.versionId)||!time(e.updatedAt))fail("INVALID","Entrada local inválida.");
     validateScope(e.scope);checkId(e.pageId);checkId(e.sessionId);
     const k=keyOf(e.scope,e.pageId,e.sessionId);
-    if(keys.has(k))fail("INVALID","Entrada local duplicada.");keys.add(k);
-    decodeEvidence(e.snapshot,e.scope,e.pageId);
+    if(keys.has(k)||versions.has(e.versionId))fail("INVALID","Entrada local duplicada.");keys.add(k);versions.add(e.versionId);
+    const evidence=decodeEvidence(e.snapshot,e.scope,e.pageId);
+    decoded?.set(e,evidence);
   }
   return data;
 }
@@ -65,9 +66,9 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
   function run(decide){
     guard();
     return port.transact(uid,raw=>{
-      guard();const data=decodeAccount(raw,uid);
+      guard();const decoded=new Map(),data=decodeAccount(raw,uid,decoded);
       if(data.policy?(!data.policy.enabled||data.policy.epoch!==consentEpoch):consentEpoch!==null)fail("READ_ONLY","Consentimiento local revocado o no vigente.");
-      return decide(data,raw);
+      return decide(data,raw,decoded);
     });
   }
   const pack=packAccount;
@@ -99,23 +100,23 @@ export function createLocalDraftJournal({port,uid,scope,sessionId,enabled=false,
   function saveEditorCandidate(snapshot,options){return saveSnapshot(snapshot,options,"editorCandidate");}
   function list(pageId){
     checkId(pageId);
-    return run((data,raw)=>{
+    return run((data,raw,decoded)=>{
       const at=now();if(!time(at))fail("INVALID","Fecha local inválida.");
-      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&snapshotKind(e.snapshot)==="text").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decodePending(e.snapshot,owner,pageId)}));
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&snapshotKind(e.snapshot)==="text").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,reviewAgeExceeded:at-e.updatedAt>=DRAFT_REVIEW_AGE_MS,evidence:decoded.get(e)}));
       return {next:raw,result:freeze(entries)};
     });
   }
   function listStructures(pageId){
     checkId(pageId);
-    return run((data,raw)=>{
-      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&e.snapshot.kind==="structure").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,evidence:readLocalStructure(e.snapshot,owner,pageId)}));
+    return run((data,raw,decoded)=>{
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&e.snapshot.kind==="structure").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,evidence:decoded.get(e)}));
       return {next:raw,result:freeze(entries)};
     });
   }
   function listEditorCandidates(pageId){
     checkId(pageId);
-    return run((data,raw)=>{
-      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&snapshotKind(e.snapshot)==="editorCandidate").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,evidence:readLocalEditorCandidate(e.snapshot,owner,pageId)}));
+    return run((data,raw,decoded)=>{
+      const entries=data.entries.filter(e=>equal(e.scope,owner)&&e.pageId===pageId&&snapshotKind(e.snapshot)==="editorCandidate").map(e=>freeze({pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,evidence:decoded.get(e)}));
       return {next:raw,result:freeze(entries)};
     });
   }
@@ -157,7 +158,7 @@ export function createLocalDraftLifecycle({port,uid,isAuthorized,allocateEpoch=(
   function guard(target){if(closed||isAuthorized(uid,target)!==true)fail("READ_ONLY","Gestión local no autorizada.");}
   function run(target,decide){
     guard(target);
-    return port.transact(uid,raw=>{guard(target);return decide(decodeAccount(raw,uid),raw);});
+    return port.transact(uid,raw=>{guard(target);const decoded=new Map();return decide(decodeAccount(raw,uid,decoded),raw,decoded);});
   }
   function nextPolicy(data,enabled){
     const epoch=allocateEpoch();checkId(epoch);
@@ -186,12 +187,12 @@ export function createLocalDraftLifecycle({port,uid,isAuthorized,allocateEpoch=(
   }
   function preview(target){
     const normalized=normalizeTarget(target);
-    return run(normalized,(data,raw)=>{
+    return run(normalized,(data,raw,decoded)=>{
       const plan=manifest(data,normalized);
       // Evidence is returned only for the authorized target, not other scopes.
       const evidence=freeze(data.entries.filter(e=>matches(e,normalized)).map(e=>({
         scope:e.scope,pageId:e.pageId,sessionId:e.sessionId,revision:e.revision,versionId:e.versionId,updatedAt:e.updatedAt,
-        evidence:decodeEvidence(e.snapshot,e.scope,e.pageId)
+        evidence:decoded.get(e)
       })));
       return {next:raw,result:freeze({plan,evidence})};
     });

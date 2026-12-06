@@ -64,3 +64,22 @@ test("old confirmation cannot erase recreated journal entry at same revision",as
  await assert.rejects(j.remove({pageId:"a",sourceSessionId:"tab1",expectedRevision:old.revision,expectedVersionId:old.versionId,reason:"confirmedByCaller"}),{code:"CONFLICT"});
  assert.equal((await j.list("a"))[0].evidence.drafts[0].draft.content[0].text,"new");
 });
+
+test("500-block journal page is decoded in one batch preserving order and evidence",async()=>{
+ const m=memory(),j=journal(m),s=snapshot();
+ s.blocks=Array.from({length:500},(_,i)=>({...snapshot("draft "+i).blocks[0],blockId:"b"+i,operation:null,state:"dirty"}));
+ await j.save(s);const [entry]=await j.list("a");assert.equal(entry.evidence.drafts.length,500);
+ assert.deepEqual(entry.evidence.drafts.map(d=>d.blockId),s.blocks.map(b=>b.blockId));
+ assert.equal(entry.evidence.drafts[499].draft.content[0].text,"draft 499");
+});
+test("duplicate version identities in persisted account fail closed",async()=>{
+ const m=memory(),j=journal(m);await j.save(snapshot());const original=JSON.parse(m.map.get("A"));
+ original.entries.push({...original.entries[0],sessionId:"other"});const corrupt=JSON.stringify(original);m.map.set("A",corrupt);
+ await assert.rejects(j.list("a"),{code:"INVALID"});assert.equal(m.map.get("A"),corrupt);
+});
+test("decoded evidence is isolated from returned data and unrelated scopes",async()=>{
+ const m=memory(),j=journal(m);await j.save(snapshot());
+ const foreign={scopeKind:"project",projectId:"other"};await journal(m,{scope:foreign}).save(snapshot("other",foreign));
+ const [entry]=await j.list("a");assert.ok(Object.isFrozen(entry.evidence.drafts[0].draft));
+ assert.equal(entry.evidence.drafts[0].draft.content[0].text,"draft");assert.equal((await j.list("a")).length,1);
+});
