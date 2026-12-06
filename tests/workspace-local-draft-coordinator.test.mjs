@@ -52,7 +52,8 @@ test("return to original content does not silently discard unconfirmed recovery 
 test("serial writer coalesces edits arriving during a local commit",async()=>{
  const s=setup({delayLocal:true});s.c.stage("a",payload("one"));const flush=s.coordinator.flush();await Promise.resolve();
  assert.equal(s.local.length,1);s.c.stage("a",payload("two"));s.c.stage("a",payload("three"));s.local[0].resolve();
- while(s.local.length<2)await Promise.resolve();s.local[1].resolve();assert.equal(await flush,true);
+ for(let i=0;i<100&&s.local.length<2;i++)await Promise.resolve();
+ assert.equal(s.local.length,2,"Second local transaction never started");s.local[1].resolve();assert.equal(await flush,true);
  assert.equal(s.local.length,2);assert.equal(s.entry().snapshot.blocks[0].draft.content[0].text,"three");
 });
 test("storage failure is visible, no false protected state, explicit retry works",async()=>{

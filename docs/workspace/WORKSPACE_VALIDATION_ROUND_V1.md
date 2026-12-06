@@ -14,3 +14,7 @@ Tercera ejecución 47420527916: 519/519 unitarios, 59/67 emulador, core aprobado
 
 ## Quinta ronda — sesión de repositorio
 Cuarta 47455824814: 519/519 unitarios y 72/72 emulador; core, cuaderno y UI Lab aprobados. Nueva sesión compatible con controlador existente para lecturas, guardado y checkpoints con SDK real, ver WORKSPACE_FIRESTORE_SESSION_V1.md. 7 escenarios de emulador adicionales, comandos restantes y conexión visual pendientes.
+
+## Preparación siguiente ronda — recuperación local (A4)
+
+La última evidencia real sigue siendo la ronda anterior de estructura (525 unitarios y 84 emulador aprobados en aquella revisión). Los casos locales posteriores están escritos, no ejecutados. Mantener PR draft y [skip ci] hasta autorización. Secuencia propuesta: unitarios, emulador y browser Chromium/WebKit en workflow existente; benchmarks de memoria e IndexedDB separados, registrar informes JSON por motor y tamaño; sin afirmar aprobación por conteo de tests. Ante fallo, localizar causa y reparar antes de reejecutar. Los eventos sintéticos IME no equivalen a teclado físico, los fixtures no equivalen a autenticación real y la inspección de CSS no equivale a WCAG. No merge/deploy ni datos reales.

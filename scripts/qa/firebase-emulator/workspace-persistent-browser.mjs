@@ -15,6 +15,11 @@ const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url
 const env=await initializeTestEnvironment({projectId,firestore:{rules}});
 const trusted=createTrustedEmulator(projectId),session=trusted.connect(scope,"verified-alice-fixture");
 let server,browser,context;
+// Match a live region's own text, not a descendant locator, and wait
+// for the asynchronous controller/IndexedDB update.
+async function statusText(page,label,value){
+ await page.waitForFunction(({label,value})=>Array.from(document.querySelectorAll("[aria-label]")).some(el=>el.getAttribute("aria-label")===label&&el.textContent===value),{label,value});
+}
 try{
  await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore();
@@ -101,7 +106,7 @@ try{
   await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" B");
   assert.equal(await editor.evaluate((node,previous)=>node===previous,automaticIdentity),true);
  }finally{release();}
- await status.getByText("Todos los cambios guardados.",{exact:true}).waitFor();
+ await statusText(page,"Estado de guardado","Todos los cambios guardados.");
  assert.equal(ops.length,2);assert.equal(ops[1].expectedRevision,ops[0].expectedRevision+1);assert.notEqual(ops[0].operationId,ops[1].operationId);
  assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),"Hipótesis inicial revisada A B");
  await page.unroute(base+"/api/save");
@@ -141,7 +146,7 @@ try{
  const baseText="Cambio de otra sesión",draftText=baseText+" texto",splitOffset=draftText.length-1;
  await caret(baseText,baseText.length);await page.keyboard.insertText(" texto");
  await editor.getByText(draftText,{exact:true}).waitFor();
- await status.getByText("Cambios pendientes.",{exact:true}).waitFor();
+ await statusText(page,"Estado de guardado","Cambios pendientes.");
  let structuralRequests=0;
  await page.route(base+"/api/structure",async route=>{structuralRequests++;await route.continue();});
  await page.getByText("Guarde el contenido para habilitar las acciones de bloques.",{exact:true}).waitFor();
@@ -224,9 +229,9 @@ try{
  // inspect a prior session without applying or sending its contents.
  await nav.selectOption("a");await editor.getByText("Versión definitiva",{exact:true}).waitFor();await auto.uncheck();
  await btn("Activar recuperación local").click();
- await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(page,"Estado de recuperación local","Sin borradores locales pendientes.");
  await caret("Versión definitiva","Versión definitiva".length);await page.keyboard.insertText(" borrador local");
- await page.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
+ await statusText(page,"Estado de recuperación local","Borrador conservado en este dispositivo.");
  assert.equal((await session.readPage("a")).blocks[0].payload.content.map(s=>s.text).join(""),"Versión definitiva");
  const second=await context.newPage();let recoveryWrites=0;
  second.on("pageerror",e=>errors.push(e.message));
@@ -274,7 +279,7 @@ try{
  await second.getByText("Borrador recuperado guardado. La copia original se conserva para revisión.",{exact:true}).waitFor();
  assert.equal(recoveryWrites,1);const recoveredBlock=(await session.readPage("a")).blocks[0];
  assert.equal(recoveredBlock.revision,restoredRevision);assert.equal(recoveredBlock.payload.content.map(s=>s.text).join(""),"Versión definitiva borrador local");
- await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(second,"Estado de recuperación local","Sin borradores locales pendientes.");
  await secondBtn("Consultar borradores locales").click();await evidence.waitFor();
  await secondBtn("Revisar eliminación de copia local").click();
  const discard=second.getByRole("region",{name:"Revisión de eliminación local"});await discard.waitFor();
@@ -294,7 +299,7 @@ try{
  await third.goto(base+"/persistent");
  await third.locator(".if-ws-rich-document .tiptap").getByText("Versión definitiva borrador local",{exact:true}).waitFor();
  await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
- await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(third,"Estado de recuperación local","Sin borradores locales pendientes.");
  await secondBtn("Privacidad de copias locales").click();
  const privacy=second.getByRole("region",{name:"Privacidad de recuperación local"});await privacy.waitFor();
  await secondBtn("Cancelar gestión de privacidad").click();await privacy.waitFor({state:"hidden"});
@@ -305,14 +310,14 @@ try{
  await secondBtn("Desactivar y conservar copias").click();
  await second.getByText("Copias conservadas. Captura local desactivada.",{exact:true}).waitFor();
  await third.evaluate(()=>window.dispatchEvent(new Event("focus")));
- await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Autorización local revocada. La captura anterior no puede escribir.",{exact:true}).waitFor();
+ await statusText(third,"Estado de recuperación local","Autorización local revocada. La captura anterior no puede escribir.");
  await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
- await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(third,"Estado de recuperación local","Sin borradores locales pendientes.");
  await third.getByRole("button",{name:"Privacidad de copias locales",exact:true}).click();
  await third.getByLabel("Alcance de privacidad local",{exact:true}).selectOption("scope");
  const thirdPrivacy=third.getByRole("region",{name:"Privacidad de recuperación local"});
- await thirdPrivacy.getByRole("checkbox",{name:"Confirmo mi decisión sobre todas las copias indicadas",exact:true}).waitFor();
- await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check({trial:true});
+ await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).waitFor();
+ await third.waitForFunction(()=>!document.querySelector('[aria-label="Confirmo mi decisión sobre todas las copias indicadas"]').disabled);
  await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
  await third.getByRole("button",{name:"Eliminar copias del alcance",exact:true}).click();
  await third.getByText(/Copias del alcance eliminadas:/).waitFor();
@@ -320,9 +325,9 @@ try{
  // Revocation while another tab holds a protected draft must not lose
  // the in-memory candidate or silently enable remote autosave.
  await secondBtn("Activar recuperación local").click();
- await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(second,"Estado de recuperación local","Sin borradores locales pendientes.");
  await third.getByRole("button",{name:"Activar recuperación local",exact:true}).click();
- await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(third,"Estado de recuperación local","Sin borradores locales pendientes.");
  await third.getByLabel("Guardado automático",{exact:true}).uncheck();
  const thirdEditor=third.locator(".if-ws-rich-document .tiptap");
  await thirdEditor.getByText("Versión definitiva borrador local",{exact:true}).evaluate(async node=>{
@@ -330,7 +335,7 @@ try{
   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  });
  await third.keyboard.insertText(" pendiente revocado");
- await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Borrador conservado en este dispositivo.",{exact:true}).waitFor();
+ await statusText(third,"Estado de recuperación local","Borrador conservado en este dispositivo.");
  await secondBtn("Privacidad de copias locales").click();await privacy.waitFor();
  await privacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
  await secondBtn("Eliminar copias del alcance").click();await second.getByText(/Copias del alcance eliminadas:/).waitFor();
@@ -345,7 +350,7 @@ try{
  assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,restoredRevision);
  // With local consent, preserve the exact structural operation before POST.
  await secondBtn("Activar recuperación local").click();
- await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
+ await statusText(second,"Estado de recuperación local","Sin borradores locales pendientes.");
  const priorStructure=await session.readPage("a");let structuralPosts=0;
  await second.route(base+"/api/structure",async route=>{
   structuralPosts++;const response=await route.fetch();assert.equal(response.ok(),true);await route.abort();
@@ -377,7 +382,7 @@ try{
  await fourthEditor.getByText("Versión definitiva borrador local",{exact:true}).waitFor();
  await fourthEditor.dispatchEvent("compositionstart",{data:""});
  await fourthEditor.dispatchEvent("compositionupdate",{data:"ἐπιστήμη"});
- await fourth.getByLabel("Estado de candidatos locales",{exact:true}).getByText("Candidato conservado localmente.",{exact:true}).waitFor();
+ await statusText(fourth,"Estado de candidatos locales","Candidato conservado localmente.");
  assert.equal(reopenedPosts,0);
  await fourth.close({runBeforeUnload:false});
  const fifth=await context.newPage();fifth.on("pageerror",e=>errors.push(e.message));
@@ -413,7 +418,34 @@ try{
  await fifthBtn("Retirar candidato local").click();
  await candidates.getByText("No hay candidatos locales.",{exact:true}).waitFor();
  assert.equal(reopenedPosts,0);assert.deepEqual(await session.readPage("a"),applied);
- assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, consent, uncertain structural and composition recovery"}));
+ // A4: revoke while a synthetic IME episode is still open. A deferred
+ // check must keep the completed episode even after the account purge.
+ const sixth=await context.newPage();sixth.on("pageerror",e=>errors.push(e.message));
+ await sixth.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}if(route.request().method()==="POST")reopenedPosts++;return route.continue();});
+ await sixth.goto(base+"/persistent");
+ const sixthBtn=name=>sixth.getByRole("button",{name,exact:true});
+ await sixthBtn("Activar recuperación local").click();
+ await statusText(sixth,"Estado de recuperación local","Sin borradores locales pendientes.");
+ await fifth.getByLabel("Guardado automático",{exact:true}).uncheck();
+ const fifthEditor=fifth.locator(".if-ws-rich-document .tiptap");
+ await fifthEditor.dispatchEvent("compositionstart",{data:""});
+ await fifthEditor.dispatchEvent("compositionupdate",{data:"λόγος"});
+ await statusText(fifth,"Estado de candidatos locales","Candidato conservado localmente.");
+ await sixthBtn("Privacidad de copias locales").click();
+ const sixthPrivacy=sixth.getByRole("region",{name:"Privacidad de recuperación local"});await sixthPrivacy.waitFor();
+ await sixthPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
+ await sixthBtn("Eliminar copias del alcance").click();await sixth.getByText(/Copias del alcance eliminadas:/).waitFor();
+ await fifth.evaluate(()=>window.dispatchEvent(new Event("focus")));
+ const imeEmergency=fifth.getByRole("region",{name:"Salida de recuperación revocada"});
+ assert.equal(await imeEmergency.isVisible(),false);
+ await fifthEditor.dispatchEvent("compositionend",{data:"λόγος"});
+ await imeEmergency.waitFor();
+ assert.match(await imeEmergency.getByLabel("Evidencia de emergencia",{exact:true}).inputValue(),/λόγος/);
+ await imeEmergency.getByLabel("He revisado la evidencia de emergencia",{exact:true}).check();
+ await fifthBtn("Continuar sin recuperación local").click();await imeEmergency.waitFor({state:"hidden"});
+ assert.equal(await fifth.getByLabel("Guardado automático",{exact:true}).isChecked(),false);
+ assert.equal(reopenedPosts,0);assert.deepEqual(await session.readPage("a"),applied);
+ assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap persistence, structural editing, IndexedDB recovery, consent, uncertain structural and composition recovery, deferred IME revocation"}));
 }catch(error){
  const failed=context?.pages()[0];
  if(failed){try{console.error("Persistent browser diagnostics",JSON.stringify(await failed.evaluate(()=>({status:document.querySelector("[aria-label=\"Estado de guardado\"]")?.textContent,feedback:document.getElementById("consult")?.textContent,editor:document.querySelector(".if-ws-rich-document")?.innerText,buttons:[...document.querySelectorAll("button")].map(b=>({label:b.getAttribute("aria-label"),disabled:b.disabled,expanded:b.getAttribute("aria-expanded"),visible:!!b.getClientRects().length})),selection:getSelection()?.toString(),auto:document.getElementById("persistent-autosave")?.checked}))));}catch{/* preserve original failure */}

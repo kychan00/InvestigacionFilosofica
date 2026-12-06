@@ -14,7 +14,8 @@ function setup({delay=false}={}){
 }
 test("updates of one episode coalesce with exact CAS",async()=>{
  const s=setup({delay:true});s.writer.offer(1,e("a"));await Promise.resolve();s.writer.offer(1,e("ab"));s.writer.offer(1,e("abc"));s.waiting[0]();
- while(s.waiting.length<2)await Promise.resolve();s.waiting[1]();assert.equal(await s.writer.flush(),true);
+ for(let i=0;i<100&&s.waiting.length<2;i++)await Promise.resolve();
+ assert.equal(s.waiting.length,2,"Second candidate transaction never started");s.waiting[1]();assert.equal(await s.writer.flush(),true);
  assert.equal(s.writes.length,2);assert.equal(s.writes[1].value.compositionText,"abc");assert.equal(s.writes[1].options.expectedVersionId,"v-1");
 });
 test("separate episodes retain separate persisted evidence",async()=>{
