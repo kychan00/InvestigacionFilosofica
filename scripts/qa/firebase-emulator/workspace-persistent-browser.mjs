@@ -423,6 +423,45 @@ try{
    return {overflow:scroll>viewport+1,bad:bad.length,viewport,scroll,offenders};
   });
   const layoutContext=theme+" "+light+" "+width+" "+JSON.stringify(geometry);
+  if(geometry.overflow||geometry.bad){
+   // Failure-only measurements. No relaxed assertion; restore every
+   // temporary change before reporting the original failure.
+   const detail=await fifth.evaluate(async()=>{
+    const root=document.querySelector("#spike"),html=document.documentElement;
+    const rect=el=>{const r=el.getBoundingClientRect(),c=getComputedStyle(el);return {tag:el.tagName,id:el.id,label:el.getAttribute("aria-label"),cls:typeof el.className==="string"?el.className:"",left:r.left,right:r.right,width:r.width,client:el.clientWidth,scroll:el.scrollWidth,overflowX:c.overflowX,display:c.display,position:c.position,minWidth:c.minWidth,maxWidth:c.maxWidth,boxSizing:c.boxSizing};};
+    const width=()=>html.scrollWidth,initial=width(),viewport=html.clientWidth;
+    const visible=el=>el.getClientRects().length>0&&getComputedStyle(el).display!=="none";
+    const elements=[root,...root.querySelectorAll("*")].filter(visible);
+    const internal=elements.map(rect).filter(r=>r.scroll>r.client+1&&r.client>0).slice(0,50);
+    const text=[];const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+    for(let n=walker.nextNode();n&&text.length<40;n=walker.nextNode()){
+     if(!n.textContent.trim()||!visible(n.parentElement))continue;
+     const range=document.createRange();range.selectNodeContents(n);
+     for(const r of range.getClientRects())if(r.right>viewport+1||r.left< -1){text.push({parent:rect(n.parentElement),left:r.left,right:r.right,text:n.textContent.slice(0,80)});break;}
+    }
+    const direct=[...root.children].filter(visible);
+    function without(el){
+     const old=el.style.getPropertyValue("display"),priority=el.style.getPropertyPriority("display");
+     try{el.style.setProperty("display","none","important");return width();}
+     finally{if(old)el.style.setProperty("display",old,priority);else el.style.removeProperty("display");void width();}
+    }
+    const sections=direct.map(el=>({element:rect(el),without:without(el)}));
+    const rootRemoved=without(root);
+    // Recurse into any direct child whose removal shrinks document
+    // overflow; if multiple independent sources, find internal widths.
+    const candidates=[];
+    for(const el of direct.filter(el=>without(el)<initial)){
+     for(const child of [el,...el.querySelectorAll("*")].filter(visible).slice(0,180)){
+      const reduced=without(child);if(reduced<initial)candidates.push({element:rect(child),without:reduced});
+     }
+    }
+    const prevX=scrollX,prevY=scrollY;window.scrollTo(10000,prevY);
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const actualScrollX=scrollX;window.scrollTo(prevX,prevY);
+    return {initial,viewport,innerWidth,visualViewport:visualViewport?{width:visualViewport.width,scale:visualViewport.scale}:null,actualScrollX,html:rect(html),body:rect(document.body),root:rect(root),focused:rect(document.activeElement),rootRemoved,sections,internal,text,candidates:candidates.slice(0,60),restored:width()};
+   });
+   console.error("WORKSPACE_LAYOUT_DIAGNOSTIC "+JSON.stringify(detail));
+  }
   assert.equal(geometry.overflow,false,layoutContext);assert.equal(geometry.bad,0,layoutContext);
   assert.ok(await fifthBtn("Retirar candidato local").isVisible());layoutSamples.push({theme,light,width});
  }
