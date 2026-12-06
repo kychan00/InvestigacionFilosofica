@@ -4,7 +4,7 @@ import {validateNamedCheckpoint,validateRestoreCheckpoint,checkpointSnapshot,pla
 import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
 import {createPageTree} from "../domain/page-tree.js";
 import {createBlockDocument} from "../domain/block-document.js";
-import {validBlockId,validateScope} from "../domain/block-schema.js";
+import {validBlockId,validateScope,isKnownBlock} from "../domain/block-schema.js";
 import {repositoryScopeKey,repositoryFail as fail,validateBlockSave,equalRepositoryPayload} from "./workspace-repository-contract.js";
 // Synthetic adapter only. No Firebase, storage, network, auth SDK or production authorization.
 // The synchronous critical section models CAS, not distributed Firestore semantics.
@@ -135,6 +135,9 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       const s=root(true);validateNamedCheckpoint(op);
       const b=s.blocks.get(op.blockId);
       if(!b||b.pageId!==op.pageId||b.status!=="active"||!s.pages.visible(op.pageId))fail("NOT_FOUND","Bloque no disponible.");
+      // Match the physical codec and trusted named-checkpoint planner:
+      // an unknown/read-only version may be exported, never newly written.
+      if(!isKnownBlock(b))fail("READ_ONLY","Versión de bloque no escribible.");
       const id=JSON.stringify(["named",op.operationId,op.blockId]);
       const previous=s.checkpoints.get(id);
       if(previous){

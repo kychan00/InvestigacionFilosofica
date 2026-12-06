@@ -49,3 +49,19 @@ Se agrega createLocalNotebookBlockDocument, exclusivamente para el prototipo sin
 ## 05A.2 — corte 3b: revisión visual y continuidad local
 
 Ruta loopback /notebook opt-in, fixture construido con el modelo real de notas y adaptador sintético. La fábrica normal, /shell, /performance y /persistent no cambian de capacidad. Panel inline reutiliza Button y tokens; captura lugar, selección y vector local, exige confirmar con proyección fresca y rechaza revisión obsoleta. Cancelar restaura selección en el mismo documento; insertar conserva selección de texto por identidad de bloque sin montar otro editor. V2 admite copia plana con literal y datos históricos (sin IDs de nota). Smoke ampliado para ambos motores: abrir/cancelar, selección/foco, 24 combinaciones tema/luz/ancho, confirmación, V1 coexistente, escritura, undo/redo y no red externa. Un unitario adicional escrito. No se ejecutó CI ni pruebas de navegador. Pendiente 3c: auditoría de rutas estructurales, codec e import mapping con bloqueo remoto conservado; picker y PresentationHost siguen posteriores. [skip ci], sin merge/deploy.
+
+## 05A.2 — corte 3c: auditoría estática de fronteras de escritura y evidencia
+
+Resultado de inspección (no aprobación de seguridad ni ejecución): la capacidad local sigue opt-in; isKnownBlock se mantiene en V1. Se detectó que el repositorio sintético permitía crear checkpoints nombrados sobre registros de versión no escribible, a diferencia del codec físico y planificador confiable. Se agrega guarda READ_ONLY antes de crear o repetir el checkpoint. No se amplía ningún permiso.
+
+| Superficie | Resultado / decisión |
+|---|---|
+| Modelo local | Mover, duplicar, archivar y restaurar conservan payload V2 y typeVersion; split/join/edición de evidencia no admitidos. Identidad sintética no equivale a autorización. |
+| structural-operation | Contrato cerrado sin notebookCitation, sin typeVersion/payload en insert, solo tipos ordinarios; vector completo rechaza cualquier versión no escribible, incluso archivada. |
+| Planes físicos complejos, básicos y movimiento | Inventario completo y plan estructural V1; V2 rechazada antes de producir writes. Movimientos de páginas/metadatos no reescriben payload. |
+| Guardado ordinario y checkpoint | validateBlockSave y planCheckpointRestore bloquean cita atómica; codec físico conserva lectura V2 y bloquea encodeBlockRecord/encodeCheckpointRecord. Repositorio sintético ahora bloquea checkpoint nombrado V2. |
+| Rules candidatas | ordinarySave exige old.typeVersion==1; knownBlock exige V1 y se usa en cambios de estado/checkpoint. No se editaron rules. No prueba nueva de emulador ni afirmación de aislamiento de página completa: rules/planes de contenido por bloque no inspeccionan todos los vecinos. |
+| JSON / Markdown / portapapeles | JSON conserva literal, edición y referencia tipada; Markdown y texto son presentaciones, no restauración exacta. Respaldo con V2 solo en historial también bloquea importación. |
+| Import mapping | planWorkspaceImport detiene versiones no escribibles antes de reservar IDs. El remap V1 no es apto para V2: cambiar sourceRef.id sin revisar sourceSnapshot.workId rompería identidad. Futuro contrato deberá preservar procedencia histórica separada de vínculos locales, exigir revisión y nunca reasignar autoría silenciosamente. |
+
+Siete unitarios nuevos escritos: rechazo en repositorio, contrato estructural, registros activos/archivados, planificadores físicos, checkpoint, respaldo histórico y movimiento local. No se ejecutan. No se habilita persistencia, restauración de respaldo V2 ni reglas nuevas. Para producción siguen pendientes presupuesto de reglas, autorización real, modelo explícito de remapeo y gate G5. Se puede avanzar al selector 05A.3 dentro del laboratorio aislado. [skip ci], sin merge/deploy.

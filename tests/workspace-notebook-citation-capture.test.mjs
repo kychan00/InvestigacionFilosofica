@@ -8,7 +8,11 @@ import {createBlockDocument,createLocalNotebookBlockDocument} from "../js/worksp
 import {createRichEditorController} from "../js/workspace/application/rich-editor-controller.js";
 import {clipboardReferenceText} from "../js/workspace/application/clipboard-policy.js";
 import {createRichProjection} from "../js/workspace/application/rich-editor-projection.js";
-import {decodeBlockRecord,encodeBlockRecord} from "../js/workspace/application/firestore-record-codec.js";
+import {validateStructuralOperation,planStructuralOperation} from "../js/workspace/application/structural-operation.js";
+import {planCheckpointRestore} from "../js/workspace/application/block-checkpoint.js";
+import {decodeBlockRecord,encodeBlockRecord,decodeCheckpointRecord,encodeCheckpointRecord,encodePageRecord} from "../js/workspace/application/firestore-record-codec.js";
+import {planFirestoreBasicStructure,planFirestoreComplexStructure} from "../js/workspace/application/firestore-complex-structure-plan.js";
+import {planFirestoreBlockMovement} from "../js/workspace/application/firestore-movement-plan.js";
 import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
 import {encodeWorkspaceBackup,decodeWorkspaceBackup} from "../js/workspace/application/workspace-backup.js";
 import {exportWorkspaceMarkdown} from "../js/workspace/application/workspace-markdown.js";
@@ -163,4 +167,73 @@ test("copy historical citation as plain text preserves literal and consulted edi
  for(const value of ["Traductor ficticio","Editorial consultada","2020","12–13"])assert.ok(text.includes(value));
  assert.ok(!text.includes("Nota de origen:"));assert.ok(!text.includes("sourceRef"));
  assert.equal(clipboardReferenceText({...c,typeVersion:1,payload:legacy}),"Cita anterior\nEdición anterior · page: 1");
+});
+
+const auditPage={id:"a",title:"Auditoría ficticia",parentPageId:null,rank:1024,revision:1,status:"active"};
+const auditStamp={seconds:1,nanoseconds:0};
+const auditMeta={lastOperationId:null,lastOperationKind:null,createdAt:auditStamp,updatedAt:auditStamp};
+const auditRecords=(status="active")=>[paragraph,{...record(),rank:2048,status}];
+const auditOp=(intent,records=auditRecords())=>({operationId:"audit-op",pageId:"a",expectedStructureRevision:1,expectedRevisions:records.map(b=>({id:b.id,revision:b.revision})),intent});
+const auditSession=()=>createMemoryWorkspaceRepository({synthetic:true,roots:[{uid:"alice",scope,status:"active",workspaceVersion:1,pages:[auditPage],blocks:auditRecords()}],clock:()=>1000}).connect({uid:"alice",emailVerified:true},scope);
+const namedAudit={operationId:"named-v2",pageId:"a",blockId:"c",expectedRevision:1,label:"Captura histórica"};
+test("synthetic repository refuses direct V2 save, named checkpoint and structural changes without mutation",()=>{
+ const s=auditSession(),before=s.readBackup();
+ assert.throws(()=>s.saveBlock({operationId:"save-v2",blockId:"c",expectedRevision:1,payload:record().payload}),{code:"READ_ONLY"});
+ assert.throws(()=>s.createCheckpoint(namedAudit),{code:"READ_ONLY"});
+ assert.throws(()=>s.mutateStructure(auditOp({kind:"duplicate",id:"c",newId:"new"})),{code:"READ_ONLY"});
+ assert.deepEqual(s.readBackup(),before);assert.equal(s.listCheckpoints("a").length,0);
+});
+test("ordinary structural contract never accepts a V2 insertion descriptor or version override",()=>{
+ for(const i of [{kind:"notebookCitation",newId:"new",payload:record().payload},{kind:"insert",newId:"new",type:"citationRef",beforeId:null},{kind:"insert",newId:"new",type:"paragraph",beforeId:null,typeVersion:2}]){
+  assert.throws(()=>validateStructuralOperation(auditOp(i)),{code:"INVALID"});
+ }
+});
+test("complete structural plan refuses V2 in active or archived records, including unrelated operations",()=>{
+ for(const status of ["active","trashed"]){
+  const records=auditRecords(status),before=JSON.stringify(records);
+  for(const i of [{kind:"insert",newId:"new",type:"paragraph",beforeId:null},{kind:"duplicate",id:"p1",newId:"new"},{kind:"move",id:"p1",beforeId:null}]){
+   assert.throws(()=>planStructuralOperation({op:auditOp(i,records),scope,records,structureRevision:1,hasId:()=>false}),{code:"READ_ONLY"});
+  }
+  assert.equal(JSON.stringify(records),before);
+ }
+});
+function physicalAudit(intent){
+ const records=auditRecords();
+ return {actor:{uid:"alice",emailVerified:true},scope,operation:auditOp(intent,records),
+  observation:{root:{workspaceVersion:1,status:"active",treeRevision:1},pages:[{id:"a",data:encodePageRecord(createMemoryWorkspaceRepository({synthetic:true,roots:[{uid:"alice",scope,status:"active",workspaceVersion:1,pages:[auditPage],blocks:[]}]}).connect({uid:"alice",emailVerified:true},scope).readTree().pages[0],{schemaVersion:1,structureRevision:1,createdAt:auditStamp,updatedAt:auditStamp})}],complete:true,completeBlocks:true,blocks:records.map(({id,...data})=>({id,data:{...data,...auditMeta}}))}};
+}
+test("trusted basic, complex and movement plans reject pages containing physical V2 before any write plan",()=>{
+ for(const [i,plan] of [[{kind:"insert",newId:"new",type:"paragraph",beforeId:null},planFirestoreBasicStructure],[{kind:"duplicate",id:"c",newId:"new"},planFirestoreComplexStructure],[{kind:"move",id:"p1",beforeId:null},planFirestoreBlockMovement]]){
+  const args=physicalAudit(i);
+  if(i.kind!=="move")Object.assign(args.observation,{newBlock:{id:"new",exists:false},checkpointExistence:[]});
+  const before=JSON.stringify(args);assert.throws(()=>plan(args),{code:"READ_ONLY"});assert.equal(JSON.stringify(args),before);
+ }
+});
+test("historical V2 checkpoint remains readable but cannot be encoded or restored as content",()=>{
+ const c=record(),data={schemaVersion:1,targetType:"block",targetId:c.id,pageId:c.pageId,baseRevision:1,targetRevision:1,reason:"named",label:"Histórica",snapshot:c,createdAt:auditStamp,operationId:"cp-op"};
+ const decoded=decodeCheckpointRecord("cp",data,scope);
+ assert.equal(decoded.readOnly,true);assert.deepEqual(decoded.record.snapshot.payload,c.payload);
+ assert.throws(()=>encodeCheckpointRecord(decoded.record,decoded.metadata,scope),{code:"READ_ONLY"});
+ assert.throws(()=>planCheckpointRestore({op:{operationId:"restore-v2",pageId:"a",blockId:"c",expectedRevision:1,checkpointId:"cp"},block:c,checkpoint:decoded.record,scope}),{code:"READ_ONLY"});
+});
+test("V2 only in historical backup blocks import before allocation and preserves historical identity",()=>{
+ const b=JSON.parse(backup()),current=b.confirmed.documents[0].blocks[0];
+ // A historical snapshot can be read even when the current record is V1.
+ b.confirmed.documents[0].blocks[0]={...current,typeVersion:1,revision:2,payload:legacy};
+ b.confirmed.checkpoints.push({id:"cp",blockId:"c",pageId:"a",baseRevision:1,targetRevision:1,reason:"named",label:"Histórica",snapshot:current,createdAt:1000});
+ const text=JSON.stringify(b),decoded=decodeWorkspaceBackup(text);let allocations=0;
+ assert.equal(decoded.summary.restorable,false);assert.deepEqual(decoded.summary.unknownBlockIds,["c"]);
+ assert.deepEqual(decoded.data.confirmed.checkpoints[0].snapshot.payload,current.payload);
+ assert.throws(()=>planWorkspaceImport({text,targetScope:{scopeKind:"project",projectId:"q"},allocateId:()=>{allocations++;return "new";}}),{code:"UNSUPPORTED"});
+ assert.equal(allocations,0);
+});
+test("local structural commands cannot split or join historical evidence; move preserves it",()=>{
+ const model=local(),ctl=controller(model);ctl.command(intent());const before=model.snapshot();
+ assert.throws(()=>ctl.command({kind:"split",id:"new1",offset:1}));
+ assert.throws(()=>ctl.command({kind:"join",id:"p1",followingId:"new1"}));
+ assert.deepEqual(model.snapshot(),before);
+ const evidence=model.get("new1").payload;
+ ctl.command({kind:"move",id:"new1",beforeId:"p1"});
+ assert.equal(model.active()[0].id,"new1");assert.equal(model.get("new1").payload,evidence);
+ assert.equal(model.get("new1").typeVersion,2);
 });
