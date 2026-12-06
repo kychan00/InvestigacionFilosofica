@@ -18,7 +18,21 @@ let server,browser,context;
 // Match a live region's own text, not a descendant locator, and wait
 // for the asynchronous controller/IndexedDB update.
 async function statusText(page,label,value){
- await page.waitForFunction(({label,value})=>Array.from(document.querySelectorAll("[aria-label]")).some(el=>el.getAttribute("aria-label")===label&&el.textContent===value),{label,value});
+ try{await page.waitForFunction(({label,value})=>Array.from(document.querySelectorAll("[aria-label]")).some(el=>el.getAttribute("aria-label")===label&&el.textContent===value),{label,value});}
+ catch(error){const actual=await page.getByLabel(label,{exact:true}).textContent().catch(()=>"<unavailable>");throw new Error("Expected "+label+": "+value+"; actual: "+actual,{cause:error});}
+}
+// Playwright 1.56.1 dispatchEvent uses a generic Event for composition
+// types. EventInit.data is ignored, so explicitly construct the real
+// browser event and verify the payload before testing the editor.
+async function composition(editor,type,data){
+ const received=await editor.evaluate((node,{type,data})=>{
+  const event=new CompositionEvent(type,{data,bubbles:true,cancelable:true,composed:true});
+  if(event.data!==data)throw Error("CompositionEvent lost data");
+  let observed=null;
+  node.addEventListener(type,e=>{observed={type:e.type,data:e.data,isComposition:e instanceof CompositionEvent};},{capture:true,once:true});
+  node.dispatchEvent(event);return observed;
+ },{type,data});
+ assert.deepEqual(received,{type,data,isComposition:true});
 }
 try{
  await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{
@@ -380,8 +394,8 @@ try{
  // scenario, not a claim of physical keyboard or OS IME coverage.
  const fourthEditor=fourth.locator(".if-ws-rich-document .tiptap");
  await fourthEditor.getByText("Versión definitiva borrador local",{exact:true}).waitFor();
- await fourthEditor.dispatchEvent("compositionstart",{data:""});
- await fourthEditor.dispatchEvent("compositionupdate",{data:"ἐπιστήμη"});
+ await composition(fourthEditor,"compositionstart","");
+ await composition(fourthEditor,"compositionupdate","ἐπιστήμη");
  await statusText(fourth,"Estado de candidatos locales","Candidato conservado localmente.");
  assert.equal(reopenedPosts,0);
  await fourth.close({runBeforeUnload:false});
@@ -428,8 +442,8 @@ try{
  await statusText(sixth,"Estado de recuperación local","Sin borradores locales pendientes.");
  await fifth.getByLabel("Guardado automático",{exact:true}).uncheck();
  const fifthEditor=fifth.locator(".if-ws-rich-document .tiptap");
- await fifthEditor.dispatchEvent("compositionstart",{data:""});
- await fifthEditor.dispatchEvent("compositionupdate",{data:"λόγος"});
+ await composition(fifthEditor,"compositionstart","");
+ await composition(fifthEditor,"compositionupdate","λόγος");
  await statusText(fifth,"Estado de candidatos locales","Candidato conservado localmente.");
  await sixthBtn("Privacidad de copias locales").click();
  const sixthPrivacy=sixth.getByRole("region",{name:"Privacidad de recuperación local"});await sixthPrivacy.waitFor();
@@ -438,7 +452,7 @@ try{
  await fifth.evaluate(()=>window.dispatchEvent(new Event("focus")));
  const imeEmergency=fifth.getByRole("region",{name:"Salida de recuperación revocada"});
  assert.equal(await imeEmergency.isVisible(),false);
- await fifthEditor.dispatchEvent("compositionend",{data:"λόγος"});
+ await composition(fifthEditor,"compositionend","λόγος");
  await imeEmergency.waitFor();
  assert.match(await imeEmergency.getByLabel("Evidencia de emergencia",{exact:true}).inputValue(),/λόγος/);
  await imeEmergency.getByLabel("He revisado la evidencia de emergencia",{exact:true}).check();
