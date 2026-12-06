@@ -250,17 +250,30 @@ try{
  assert.match(await recoveredPanel.getByLabel("Borrador recuperado",{exact:true}).textContent(),/borrador local/);
  assert.equal(await recoveredPanel.getByLabel("Versión remota actual",{exact:true}).textContent(),"Versión definitiva");
  // Stale remote comparison is displayed again, never silently accepted.
- await session.saveBlock({operationId:"recovery-external",blockId:"x",expectedRevision:6,payload:{content:[{text:"Versión posterior"}]}});
+ const beforeRecovery=(await session.readPage("a")).blocks[0];
+ await session.saveBlock({operationId:"recovery-external",blockId:beforeRecovery.id,expectedRevision:beforeRecovery.revision,payload:{...beforeRecovery.payload,content:[{...beforeRecovery.payload.content[0],text:"Versión posterior"}]}});
+ const externalRevision=beforeRecovery.revision+1,restoredRevision=externalRevision+1;
  await secondBtn("Incorporar borrador al editor").click();await recoveredPanel.getByText(/Las versiones cambiaron/).waitFor();
  assert.equal(recoveryWrites,0);assert.equal(await recoveredPanel.getByLabel("Versión remota actual",{exact:true}).textContent(),"Versión posterior");
  await secondBtn("Incorporar borrador al editor").click();
  await second.locator(".if-ws-rich-document .tiptap").getByText("Versión definitiva borrador local",{exact:true}).waitFor();
  await second.getByText("Borrador incorporado al editor. Confirme el guardado o cancele.",{exact:true}).waitFor();
- assert.equal(recoveryWrites,0);assert.equal((await session.readPage("a")).blocks[0].revision,7);
+ assert.equal(recoveryWrites,0);assert.equal((await session.readPage("a")).blocks[0].revision,externalRevision);
+ // Keyboard cancellation restores the remote projection and does not POST.
+ await secondBtn("Cancelar incorporación").focus();
+ await second.keyboard.press("Enter");
+ await second.getByText("Incorporación cancelada. La copia original se conserva.",{exact:true}).waitFor();
+ await second.locator(".if-ws-rich-document .tiptap").getByText("Versión posterior",{exact:true}).waitFor();
+ assert.equal(recoveryWrites,0);
+ await secondBtn("Consultar borradores locales").click();
+ await secondBtn("Comparar borrador recuperado").click();await recoveredPanel.waitFor();
+ await secondBtn("Incorporar borrador al editor").click();
+ await second.getByText("Borrador incorporado al editor. Confirme el guardado o cancele.",{exact:true}).waitFor();
+ assert.equal(await secondBtn("Guardar contenido").isDisabled(),true);
  await secondBtn("Guardar borrador recuperado").click();
  await second.getByText("Borrador recuperado guardado. La copia original se conserva para revisión.",{exact:true}).waitFor();
  assert.equal(recoveryWrites,1);const recoveredBlock=(await session.readPage("a")).blocks[0];
- assert.equal(recoveredBlock.revision,8);assert.equal(recoveredBlock.payload.content.map(s=>s.text).join(""),"Versión definitiva borrador local");
+ assert.equal(recoveredBlock.revision,restoredRevision);assert.equal(recoveredBlock.payload.content.map(s=>s.text).join(""),"Versión definitiva borrador local");
  await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
  await secondBtn("Consultar borradores locales").click();await evidence.waitFor();
  await secondBtn("Revisar eliminación de copia local").click();
@@ -273,7 +286,7 @@ try{
  await discard.getByLabel("Confirmo eliminar toda esta copia local",{exact:true}).check();
  await secondBtn("Eliminar copia local").click();
  await second.getByText("Copia local eliminada. No se modificó Firestore.",{exact:true}).waitFor();
- assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,restoredRevision);
  await secondBtn("Consultar borradores locales").click();await second.getByText("No hay copias locales en esta página.",{exact:true}).waitFor();
  // A separate clean tab joins the same consent epoch explicitly.
  const third=await context.newPage();third.on("pageerror",e=>errors.push(e.message));
@@ -284,6 +297,9 @@ try{
  await third.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();
  await secondBtn("Privacidad de copias locales").click();
  const privacy=second.getByRole("region",{name:"Privacidad de recuperación local"});await privacy.waitFor();
+ await secondBtn("Cancelar gestión de privacidad").click();await privacy.waitFor({state:"hidden"});
+ assert.equal(await secondBtn("Privacidad de copias locales").evaluate(node=>document.activeElement===node),true);
+ await secondBtn("Privacidad de copias locales").click();await privacy.waitFor();
  assert.equal(await secondBtn("Eliminar copias del alcance").isDisabled(),true);
  await privacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
  await secondBtn("Desactivar y conservar copias").click();
@@ -300,7 +316,7 @@ try{
  await thirdPrivacy.getByLabel("Confirmo mi decisión sobre todas las copias indicadas",{exact:true}).check();
  await third.getByRole("button",{name:"Eliminar copias del alcance",exact:true}).click();
  await third.getByText(/Copias del alcance eliminadas:/).waitFor();
- assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,restoredRevision);
  // Revocation while another tab holds a protected draft must not lose
  // the in-memory candidate or silently enable remote autosave.
  await secondBtn("Activar recuperación local").click();
@@ -326,7 +342,7 @@ try{
  await third.getByRole("button",{name:"Continuar sin recuperación local",exact:true}).click();
  await emergency.waitFor({state:"hidden"});assert.equal(await third.getByLabel("Guardado automático",{exact:true}).isChecked(),false);
  await thirdEditor.getByText("Versión definitiva borrador local pendiente revocado",{exact:true}).waitFor();
- assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,8);
+ assert.equal(recoveryWrites,1);assert.equal((await session.readPage("a")).blocks[0].revision,restoredRevision);
  // With local consent, preserve the exact structural operation before POST.
  await secondBtn("Activar recuperación local").click();
  await second.getByLabel("Estado de recuperación local",{exact:true}).getByText("Sin borradores locales pendientes.",{exact:true}).waitFor();

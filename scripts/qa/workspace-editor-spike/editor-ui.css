@@ -68,3 +68,8 @@
  .if-ws-persistent-lab .if-ws-local-recovery .if-ws-editor-tools .if-ui-button {inline-size:100%;}
  .if-ws-persistent-lab .if-ws-persistent-review {padding:.65rem;}
 }
+
+/* Inline review focus must remain visible even on narrow screens. */
+.if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]{scroll-margin-block:1rem;}
+.if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]:focus-visible{outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-persistent-lab .if-ws-persistent-review .if-ui-input{scroll-margin-block:.75rem;}
