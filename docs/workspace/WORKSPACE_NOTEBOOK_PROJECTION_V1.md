@@ -18,3 +18,22 @@ Adaptador notebook-projection.js: entrada de snapshot sintético explícito por 
 05A.2: contrato de snapshot de cita y compatibilidad con schema/codec/rules/export (no cambiar v1 silenciosamente); vista viva de noteRef y captura histórica diferenciadas. 05A.3: composición de catálogo con páginas y picker existente en fixture; preview de obra/nota, notas sin título y fuentes no disponibles. 05A.4: apertura inline/side/modal/full con PresentationHost, sin desmontar editor; cambios de nota en fixture, retirada de lectura y retorno de foco. 05B: adaptador de lectura owner-bound, alcance/cambio de cuenta, integración con cuaderno existente y emulador aislado; no activar producción sin gates. Casos A01–A04 y U/P pertinentes antes de G5.
 
 No merge, deploy, cambios de datos ni ejecución de CI en este corte. Mantener PR único.
+
+## 05A.2 — corte 1: captura académica revisable, sin escritura de bloque
+
+Mobile UI regression 47604894177 aprobada (baseline 9f391c5). Todos los checks de esa revisión aprobados; no extrapolar a 05.
+
+Contrato intermedio notebook-citation-capture.js, schemaVersion 1 kind notebookCitation, independiente del bloque citationRef. Conserva literal exacto (sin trim), sourceRef tipada de asignación original, noteRef, revisión solo si consta, snapshot de fuente, edición consultada completa (etiqueta, traductor, año, año original, editorial, URL), bibliografía y localizador. Ausencia de edición/bibliografía permanece null, no completar con el registro. Campos desconocidos o incompatibles, enlaces inseguros, identidad errónea y tamaño UTF-8 >32 KiB fallan sin pérdida silenciosa. APA reutiliza formatter existente únicamente como vista previa con advertencias, no certifica metadatos ni modifica literal; si no se especificó edición, advierte sobre ello. Disponibilidad de la obra se registra en revisión, no altera captura histórica. Requiere confirmación explícita y proyección refrescada de misma cuenta/ámbito; cambios de evidencia o disponibilidad exigen nueva revisión. La autoridad de refrescar debe residir en futuro puerto owner-bound. 10 unitarios escritos sin ejecutar.
+
+### Matriz de compatibilidad: bloqueo de activación
+
+| Superficie | Estado / trabajo siguiente |
+|---|---|
+| block-schema.js | citationRef v1 solo title/author/year/publisher/identifier; no agregar metadatos ocultos. Proponer v2 deliberado con captura validada, manteniendo v1 |
+| rich-editor-projection.js | atomic ref, lectura hardcode typeVersion 1; revisar proyección y renderer/selección |
+| firestore-record-codec.js | isKnownBlock y reglas candidate typeVersion==1; no habilitar v2 antes de revisar trusted executor/planes y reglas aisladas |
+| workspace-markdown.js | v1 metadata parcial; v2 deberá exponer edición/traducción sin inventar datos, marcar metadatos incompletos |
+| workspace-backup.js / workspace-import.js | unknown version no restaurable; remap de ref tipada y revisión explícita; snapshot histórico no debe reatribuirse a otra obra |
+| structural-operation / block-document | creación y duplicado requieren revisión de versionado/operación y autorización; no inyectar captura por autosave |
+
+No se convierte todavía a citationRef ni se habilita selector de citas nuevas. Siguiente 05A.2 corte 2: versionado y round-trip local, revisión de compatibilidad antes de cualquier escritura. No cambia schema existente, runtime productivo, reglas ni recuperación. [skip ci], sin merge/deploy.

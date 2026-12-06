@@ -100,5 +100,5 @@ export function createNotebookProjection({uid,scope,snapshot}){
   // not a citationRef payload and never auto-inserted.
   return freeze({noteRef:note.ref,noteRevision:note.revision,literal:note.body,source:note.source,edition:note.edition,bibliography:note.bibliography,locator:note.locator,sourceAvailable:!!resolve({kind:"workProject",...owner,id:note.source.workId})});
  }
- return Object.freeze({resolve,entries,select,describe,citationEvidence,issues:()=>freeze(issues.slice())});
+ return Object.freeze({identity:freeze({uid,scope:owner,synthetic:true}),resolve,entries,select,describe,citationEvidence,issues:()=>freeze(issues.slice())});
 }
