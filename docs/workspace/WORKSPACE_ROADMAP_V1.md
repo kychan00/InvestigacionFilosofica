@@ -78,3 +78,7 @@ Tiptap elegido por mantenedor; shell experimental, alternativa nativa, transacci
 
 ## Preparación aislada 04A.1
 Contrato de repositorio y adaptador sintético de CAS por bloque; ver WORKSPACE_PHASE_04_PREPARATION_V1.md. No se abre fase de escritura real, G3/ADR y seguridad pendientes. Pruebas diferidas.
+
+## Inicio aislado 05A.1 — cuaderno, citas y fuentes
+
+Validación acumulada de recuperación 04B.3 aprobada en 9f391c5 (598 unitarios, 84 emulador, ambos navegadores y benchmark); gates formales G3/G4 pendientes. Primer adaptador de lectura sintética del cuaderno existente; ver [WORKSPACE_NOTEBOOK_PROJECTION_V1.md](WORKSPACE_NOTEBOOK_PROJECTION_V1.md). No duplica almacén, no usa Firebase ni genera citas sin contrato de captura explícita. Tests diferidos, sin producción.
