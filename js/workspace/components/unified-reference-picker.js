@@ -16,6 +16,13 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  const own=c=>{life.addCleanup(()=>c.destroy());return c;};
  const search=own(createSearchField({id:"if-ws-unified-search",label:"Buscar en mi investigación",placeholder:"Título, autor, nota, edición…",onChange:()=>{offset=0;refresh(false);}},doc));
  search.input.maxLength=240;
+ // An authorized query is private even while a native IME is composing.
+ // Late events on a hidden picker must not retain text or reopen the catalogue.
+ if(authorized){
+  const clearHiddenQuery=()=>{if(element.hidden)search.input.value="";};
+  life.listen(search.input,"input",clearHiddenQuery);
+  life.listen(search.input,"compositionend",clearHiddenQuery);
+ }
  const button=(label,onPress,variant="ghost")=>own(createButton({label,onPress,variant},doc));
  const choose=button("Vincular referencia seleccionada",()=>{
   if(disposed||element.hidden||blocked||!target.value)return;
@@ -55,7 +62,11 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  life.listen(element,"keydown",event=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();onCancel();}});
  element.append(heading,search.element,category,status,notice,target,detail,nav,E("div",{className:"if-ws-editor-tools",children:[choose.element,cancel.element]}));
  function clear(){
-  result=null;offset=0;search.update({value:""});category.value="all";target.replaceChildren();
+  result=null;offset=0;search.update({value:""});
+  // createField intentionally defers normal updates during composition. A
+  // privacy reset is not a normal edit: erase the native value immediately.
+  if(authorized)search.input.value="";
+  category.value="all";target.replaceChildren();
   status.textContent="";describe();
  }
  return {element,open({reset=true}={}){if(disposed)return;if(reset)clear();element.hidden=false;refresh(!reset);search.input.focus();},

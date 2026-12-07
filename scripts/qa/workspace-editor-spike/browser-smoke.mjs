@@ -249,17 +249,34 @@ try{
    // Role locators intentionally exclude hidden regions. Inspect the retained DOM
    // independently of visibility so a concealed but uncleared record fails QA.
    const retainedPicker=page.locator('section.if-ws-unified-picker[aria-label="Referencias de mi investigación"]');
+   const retainedResults=retainedPicker.locator('select[aria-label="Resultado de referencia"]');
+   const retainedCategory=retainedPicker.locator('select[aria-label="Categoría de referencias"]');
+   const retainedSearch=retainedPicker.locator('input[type="search"]');
    assert.equal(await retainedPicker.count(),1);
    assert.equal(await retainedPicker.isVisible(),true);
    assert.ok((await retainedPicker.locator(".if-ws-unified-preview").textContent()).includes("Literal privado ficticio QA actualizado."));
-   assert.ok(await retainedPicker.locator('option[value="note:n"]').count()===1);
+   assert.equal(await retainedResults.count(),1);
+   assert.equal(await retainedResults.locator('option[value="note:n"]').count(),1);
+   assert.equal(await retainedCategory.locator("option").count(),5);
+   await retainedSearch.fill("Literal privado ficticio QA actualizado");
+   await retainedResults.selectOption("note:n");
+   assert.equal(await retainedSearch.inputValue(),"Literal privado ficticio QA actualizado");
+   await retainedSearch.evaluate(input=>input.dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true,data:""})));
    await btn("Simular fin de sesión autorizada").click();
    await page.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
    assert.equal(await retainedPicker.count(),1);
    assert.equal(await retainedPicker.isVisible(),false);
-   assert.equal(await retainedPicker.locator("option").count(),0);
+   assert.equal(await retainedResults.count(),1);
+   assert.equal(await retainedResults.locator("option").count(),0);
+   assert.equal(await retainedCategory.locator("option").count(),5);
+   assert.equal(await retainedCategory.inputValue(),"all");
    assert.equal(await retainedPicker.locator(".if-ws-unified-preview").textContent(),"");
-   assert.equal(await retainedPicker.locator('input[type="search"]').inputValue(),"");
+   assert.equal(await retainedSearch.inputValue(),"");
+   // A late IME event on a hidden picker must not restore the private query.
+   await retainedSearch.evaluate(input=>{input.value="Consulta tardía QA";input.dispatchEvent(new CompositionEvent("compositionend",{bubbles:true,data:"Consulta tardía QA"}));});
+   assert.equal(await retainedSearch.inputValue(),"");
+   assert.equal(await retainedResults.locator("option").count(),0);
+   assert.equal(await retainedPicker.locator(".if-ws-unified-preview").textContent(),"");
   assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
   assert.equal(await editor.innerText(),draft);
   assert.equal(await editor.evaluate((node,previous)=>node===previous,authorizedEditor),true);
