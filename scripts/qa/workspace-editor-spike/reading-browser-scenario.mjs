@@ -72,12 +72,17 @@ export async function exerciseReadingView({page,base,overflow}){
  await apa.waitFor();const content=await apa.inputValue();
  assert.match(content,/1900/);assert.match(content,/1980/);assert.match(content,/2020/);
  assert.doesNotMatch(content,/Fragmento histórico QA reservado/);
- for(const [label,name] of [["Descargar APA","bibliografia-apa.txt"],["Descargar revisión JSON","revision-bibliografica.json"]]){
+ for(const [label,name] of [["Descargar APA","bibliografia-apa.txt"],["Descargar revisión JSON","revision-bibliografica.json"],["Descargar APA con formato","bibliografia-apa.html"],["Descargar BibTeX","bibliografia.bib"],["Descargar RIS","bibliografia.ris"],["Descargar CSL-JSON","bibliografia-csl.json"]]){
   const [download]=await Promise.all([page.waitForEvent("download"),reviewPanel.getByRole("button",{name:label,exact:true}).click()]);
   assert.equal(download.suggestedFilename(),name);
   const text=await readFile(await download.path(),"utf8");
   if(name.endsWith(".txt"))assert.equal(text,content);
-  else{const data=JSON.parse(text);assert.equal(data.included.length,3);assert.equal(data.excluded.length,1);assert.doesNotMatch(text,/Fragmento histórico QA reservado/);}
+  else if(name==="revision-bibliografica.json"){const data=JSON.parse(text);assert.equal(data.included.length,3);assert.equal(data.excluded.length,1);}
+  else if(name.endsWith(".html"))assert.equal((text.match(/<p>/g)||[]).length,3);
+  else if(name.endsWith(".bib"))assert.equal((text.match(/^@book\{/gm)||[]).length,3);
+  else if(name.endsWith(".ris"))assert.equal((text.match(/^TY  - BOOK/gm)||[]).length,3);
+  else if(name==="bibliografia-csl.json")assert.equal(JSON.parse(text).length,3);
+  assert.doesNotMatch(text,/Fragmento histórico QA reservado/);
  }
  await page.getByRole("button",{name:"Cerrar consulta",exact:true}).click();
  assert.equal(await panelNode.evaluate(n=>n.textContent),"");await panelNode.dispose();

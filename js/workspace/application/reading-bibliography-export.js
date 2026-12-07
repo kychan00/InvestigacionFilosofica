@@ -1,6 +1,7 @@
 import {validBlockId,validateScope,isNotebookCitationBlock,validatePayload} from "../domain/block-schema.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
 import {formatApa} from "../../research-citations-apa.js";
+import {buildReadingExchangeFiles} from "./reading-bibliography-formats.js";
 
 // 06A.4a: explicitly selected bibliographic sources, local synthetic scope.
 // No I/O, clipboard, storage or remote authorization. The review is not a
@@ -105,7 +106,7 @@ export function confirmReadingBibliographyExport({bibliography,documents=[],revi
  included.sort((a,b)=>a.reference.localeCompare(b.reference,"es")||a.key.localeCompare(b.key,"en"));
  const manifest={schemaVersion:1,kind:"readingBibliographyExport",format:"apaPlainText",synthetic:true,included,excluded};
  const files=[{path:"bibliografia-apa.txt",mediaType:"text/plain",content:included.map(e=>e.reference).join("\n\n")+"\n"},
-  {path:"revision-bibliografica.json",mediaType:"application/json",content:JSON.stringify(manifest,null,2)+"\n"}];
+  {path:"revision-bibliografica.json",mediaType:"application/json",content:JSON.stringify(manifest,null,2)+"\n"},...buildReadingExchangeFiles(included)];
  if(files.reduce((n,f)=>n+size(f.content),0)>MAX_BYTES)fail("LIMIT","Exportación bibliográfica supera el presupuesto local.");
  return freeze({files,summary:{included:included.length,excluded:excluded.length,withWarnings:included.filter(e=>e.warnings.length).length}});
 }

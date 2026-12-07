@@ -106,3 +106,7 @@ Selección por identidad y procedencia, revisión fresca, exclusión explícita 
 ## 06A.4b — interfaz de revisión y entrega
 
 Panel reutilizado en /readings, selección paginada, decisiones explícitas y advertencias, reconfirmación y descarga local APA/JSON, copia con fallback manual; escenario de navegador ampliado, diferido. Siguiente 06A.4c formatos de intercambio y auditoría.
+
+## 06A.4c — intercambio académico local
+
+APA HTML, BibTeX/BibLaTeX UTF-8, RIS y CSL-JSON desde revisión confirmada, sin IDs internos ni literal; siete unitarios y descargas en smoke diferidos. Siguiente: auditoría de integración 06A y diseño 06B; importadores externos no validados.

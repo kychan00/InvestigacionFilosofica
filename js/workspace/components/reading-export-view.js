@@ -126,8 +126,9 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
    }catch{feedback.textContent="No se pudo iniciar la descarga.";}
   }
   const apa=button("Descargar APA",()=>download(0),"primary"),json=button("Descargar revisión JSON",()=>download(1));
+  const rich=button("Descargar APA con formato",()=>download(2)),bib=button("Descargar BibTeX",()=>download(3)),ris=button("Descargar RIS",()=>download(4)),csl=button("Descargar CSL-JSON",()=>download(5));
   const back=button("Nueva revisión",showSelection,"ghost");
-  body.append(E("p",{text:result.summary.included+" incluidas · "+result.summary.excluded+" excluidas · "+result.summary.withWarnings+" con advertencias revisadas."}),output,E("div",{className:"if-ws-reading-actions",children:[copy.element,apa.element,json.element,back.element]}));
+  body.append(E("p",{text:result.summary.included+" incluidas · "+result.summary.excluded+" excluidas · "+result.summary.withWarnings+" con advertencias revisadas."}),output,E("div",{className:"if-ws-reading-actions",children:[copy.element,apa.element,rich.element,json.element,bib.element,ris.element,csl.element,back.element]}),E("p",{className:"if-ws-kicker",text:"Los formatos de intercambio contienen referencias incluidas, no el historial de revisión. BibTeX usa campos BibLaTeX en UTF-8; RIS puede omitir traductor y año original. Conserve el JSON de revisión para la procedencia completa."}));
  }
  showSelection();
  return Object.freeze({element,focus(){heading.focus();},destroy(){
