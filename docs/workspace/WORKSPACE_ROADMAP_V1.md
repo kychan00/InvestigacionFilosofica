@@ -98,3 +98,7 @@ Vista sintética de asignaciones existentes y fichas privadas por ID exacto; pro
 ## 06A.3 — vista local de lecturas
 
 /readings en laboratorio loopback: filtros, paginación, seguimiento local, consulta bibliográfica de solo lectura en PresentationHost y continuidad de Tiptap. Pruebas diferidas; próximo 06A.4.
+
+## 06A.4a — contrato de revisión y exportación
+
+Selección por identidad y procedencia, revisión fresca, exclusión explícita de incompletos, aceptación de advertencias, metadatos históricos sin literal. APA texto + manifiesto JSON en memoria; nueve unitarios diferidos. Siguiente 06A.4b interfaz de revisión/descarga; sin producción.
