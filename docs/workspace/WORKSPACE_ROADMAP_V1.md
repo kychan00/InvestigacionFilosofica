@@ -224,3 +224,8 @@ Registro y consulta de conceptos/problemas en la Mesa de lecturas opt-in, fuente
 ## Fase 09 — posiciones, argumentos y objeciones
 
 [Contrato local](WORKSPACE_ARGUMENTS_V1.md): posiciones y argumentos autónomos, premisas ordenadas y conclusión opcional, objeciones/respuestas con objeto preciso y relaciones dirigidas manuales, evidencia exacta y revisiones CAS. Ocho unitarios escritos y diferidos. Siguiente integración visual local y fase 10. Sin CI/producción.
+
+
+## Fase 09 — cierre de implementación local
+
+Panel de posiciones y argumentos, objeciones/respuestas con objeto explícito, fuentes y relaciones tipadas, premisas y conclusión opcionales, revisión CAS e historial, mismo editor. Smoke ampliado y ocho unitarios del corte anterior pendientes. Siguiente fase 10. Sin CI/producción.

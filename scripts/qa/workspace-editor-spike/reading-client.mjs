@@ -16,6 +16,8 @@ import {createSyntheticResearchProtocol} from "../../../js/workspace/domain/rese
 import {createResearchProtocolView} from "../../../js/workspace/components/research-protocol-view.js";
 import {createSyntheticConceptProblemRegister} from "../../../js/workspace/application/concept-problem-register.js";
 import {createConceptProblemView} from "../../../js/workspace/components/concept-problem-view.js";
+import {createSyntheticArgumentRegister} from "../../../js/workspace/application/argument-register.js";
+import {createArgumentView} from "../../../js/workspace/components/argument-view.js";
 const uid="reading-lab",scope={scopeKind:"project",projectId:"reading-project"};
 const works=[
  {id:"primary",title:"Ontología ficticia",type:"book",year:1900,publisher:"Editorial registrada QA",authors:[{name:"Autor QA",sourceName:"QA, Autor"}]},
@@ -39,7 +41,7 @@ let sequence=0,opened=null;
 const ui=createTiptapEditorUI({model,allocateId:()=>"reading-new-"+(++sequence)});
 const main=document.createElement("div"),inlineSlot=document.createElement("div");main.className="if-ws-reading-main";
 const view=createReadingView({plan,bibliography,onConsult(row,opener){
- if(host.state||protocolView?.hasPending||conceptView?.hasPending){feedback.textContent="Cierre la consulta o termine la formulación actual.";return;}
+ if(host.state||protocolView?.hasPending||conceptView?.hasPending||argumentView?.hasPending){feedback.textContent="Cierre la consulta o termine la formulación actual.";return;}
  if(!ui.canSuspend())return;
  const saved=ui.captureConsultationSelection(),node=createReadingBibliographyArticle(row);
  host.measure(host.element.getBoundingClientRect().width);
@@ -47,7 +49,7 @@ const view=createReadingView({plan,bibliography,onConsult(row,opener){
  else{node.replaceChildren();feedback.textContent="No se pudo abrir la consulta.";}
 }});
 const exportButton=createButton({label:"Preparar bibliografía",variant:"secondary",onPress(){
- if(host.state||protocolView?.hasPending||conceptView?.hasPending||!ui.canSuspend()){feedback.textContent="Cierre la consulta o termine la edición actual.";return;}
+ if(host.state||protocolView?.hasPending||conceptView?.hasPending||argumentView?.hasPending||!ui.canSuspend()){feedback.textContent="Cierre la consulta o termine la edición actual.";return;}
  const saved=ui.captureConsultationSelection(),panel=createReadingExportView({bibliography,documents:[model]});
  host.measure(host.element.getBoundingClientRect().width);
  if(host.open({id:"reading-export",title:"Revisión bibliográfica",node:panel.element,opener:exportButton.element,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"inline"})){
@@ -56,23 +58,26 @@ const exportButton=createButton({label:"Preparar bibliografía",variant:"seconda
  }else panel.destroy();
 }});
 life.addCleanup(()=>exportButton.destroy());
-const includeConcepts=new URLSearchParams(location.search).get("concepts")==="1";
+const includeArguments=new URLSearchParams(location.search).get("arguments")==="1";
+const includeConcepts=includeArguments||new URLSearchParams(location.search).get("concepts")==="1";
 const includeProtocol=includeConcepts||new URLSearchParams(location.search).get("protocol")==="1";
 let project=includeProtocol?{uid,id:scope.projectId,synthetic:true,researchQuestion:"¿Qué significa comprender una obra filosófica?"}:null;
 const protocol=includeProtocol?createSyntheticResearchProtocol({uid,scope,project}):null;
-const protocolView=protocol?createResearchProtocolView({protocol,readProject:()=>project,canEdit:()=>!host.state&&!conceptView?.hasPending&&ui.canSuspend()}):null;
+const protocolView=protocol?createResearchProtocolView({protocol,readProject:()=>project,canEdit:()=>!host.state&&!conceptView?.hasPending&&!argumentView?.hasPending&&ui.canSuspend()}):null;
 const register=includeConcepts?createSyntheticConceptProblemRegister({uid,scope,protocol,readProjection:()=>projection}):null;
-const conceptView=register?createConceptProblemView({register,readProjection:()=>projection,readProject:()=>project,allocateId:()=>"academic-"+(++sequence),canEdit:()=>!host.state&&!protocolView?.hasPending&&ui.canSuspend()}):null;
+const conceptView=register?createConceptProblemView({register,readProjection:()=>projection,readProject:()=>project,allocateId:()=>"academic-"+(++sequence),canEdit:()=>!host.state&&!protocolView?.hasPending&&!argumentView?.hasPending&&ui.canSuspend(),onChange:()=>argumentView?.refresh({keepRevision:true})}):null;
+const argumentRegister=includeArguments?createSyntheticArgumentRegister({uid,scope,concepts:register,readProjection:()=>projection}):null;
+const argumentView=argumentRegister?createArgumentView({register:argumentRegister,concepts:register,readProjection:()=>projection,allocateId:()=>"academic-"+(++sequence),canEdit:()=>!host.state&&!protocolView?.hasPending&&!conceptView?.hasPending&&ui.canSuspend()}):null;
 const questionChange=protocolView?createButton({label:"Simular cambio de pregunta del proyecto",variant:"ghost",onPress(){
  project={...project,researchQuestion:"¿Cómo cambia la comprensión de una obra?"};protocolView.refreshQuestion();conceptView?.refresh({keepRevision:true});
 }}):null;
 if(questionChange)life.addCleanup(()=>questionChange.destroy());
-main.append(exportButton.element,view.element,inlineSlot,ui.element,...(protocolView?[questionChange.element,protocolView.element]:[]),...(conceptView?[conceptView.element]:[]));
+main.append(exportButton.element,view.element,inlineSlot,ui.element,...(protocolView?[questionChange.element,protocolView.element]:[]),...(conceptView?[conceptView.element]:[]),...(argumentView?[argumentView.element]:[]));
 const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:feedback,canLeaveMain:()=>ui.canSuspend(),onState(state){
  if(!state&&opened){const previous=opened;opened=null;previous.dispose?.();previous.node.replaceChildren();if(document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);}
 }});
 function destroy(){
- try{life.dispose();}finally{try{try{try{conceptView?.destroy();}finally{register?.close();}}finally{try{protocolView?.destroy();}finally{protocol?.close();project=null;}}}finally{try{view.destroy();}finally{try{ui.destroy();}finally{try{try{opened?.dispose?.();opened?.node.replaceChildren();}finally{opened=null;host.destroy();}}finally{plan.close();bibliography.close();}}}}}
+ try{life.dispose();}finally{try{try{try{try{argumentView?.destroy();}finally{argumentRegister?.close();}}finally{try{conceptView?.destroy();}finally{register?.close();}}}finally{try{protocolView?.destroy();}finally{protocol?.close();project=null;}}}finally{try{view.destroy();}finally{try{ui.destroy();}finally{try{try{opened?.dispose?.();opened?.node.replaceChildren();}finally{opened=null;host.destroy();}}finally{plan.close();bibliography.close();}}}}}
 }
 root.append(host.element);
 try{if(!ui.mount()||!host.mount())throw Error("Reading lab mount unavailable");}catch(error){destroy();throw error;}

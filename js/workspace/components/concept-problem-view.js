@@ -6,8 +6,8 @@ import {clearRetiredReadingContent as scrub} from "./reading-private-dom.js";
 
 // Local candidate, no authority or storage. All source choices come from the
 // existing notebook projection; no matching by title or automatic attribution.
-export function createConceptProblemView({register,readProjection,readProject,allocateId,canEdit=()=>true},doc=globalThis.document){
- if(register?.identity?.synthetic!==true||![readProjection,readProject,allocateId,canEdit].every(f=>typeof f==="function"))throw TypeError("Registro sintético requerido.");
+export function createConceptProblemView({register,readProjection,readProject,allocateId,canEdit=()=>true,onChange=()=>{}},doc=globalThis.document){
+ if(register?.identity?.synthetic!==true||![readProjection,readProject,allocateId,canEdit,onChange].every(f=>typeof f==="function"))throw TypeError("Registro sintético requerido.");
  const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
  let contentLife=createScopeLifecycle(),kind="concept",selected="",editing=false,disposed=false,composing=new Set(),save=null,cancel=null,refreshDraftQuestion=null;
  const own=(props,scope=life)=>{const b=createButton(props,doc);scope.addCleanup(()=>b.destroy());return b;};
@@ -136,7 +136,7 @@ export function createConceptProblemView({register,readProjection,readProject,al
   save=own({label:"Guardar registro",variant:"primary",onPress(){
    if(disposed||!editing||composing.size||!canEdit())return;
    try{const data=collect(),row=prior?register.revise(rowKind,key,{expectedRevision:prior.revision,data}):register.create(rowKind,key,data);
-    selected=row.id;editing=false;refresh();feedback.textContent="Registro guardado · revisión "+row.revision+".";edit.element.focus();}
+    selected=row.id;editing=false;refresh();feedback.textContent="Registro guardado · revisión "+row.revision+".";edit.element.focus();onChange();}
    catch(error){feedback.textContent=error?.code==="CONFLICT"?"El registro cambió; conserve su borrador.":error?.code==="LIMIT"?"Límite local alcanzado; su borrador se conserva.":error?.code==="NOT_FOUND"?"Fuente o problema superior no disponible.":"Revise los campos y la jerarquía; su borrador se conserva.";}
   }},contentLife);
   cancel=own({label:"Cancelar registro",variant:"ghost",onPress(){if(!disposed&&editing&&!composing.size){editing=false;refresh();feedback.textContent="Edición cancelada.";add.element.focus();}}},contentLife);

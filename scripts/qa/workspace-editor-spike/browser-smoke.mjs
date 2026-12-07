@@ -363,7 +363,7 @@ try{
   await formRegion.getByRole("button",{name:"Cancelar edición",exact:true}).click();
   assert.equal(await protocolEditor.evaluate((n,p)=>n===p,protocolEditorNode),true);
   assert.equal(await protocolEditor.evaluate(n=>n.textContent),originalDocument);await protocolEditorNode.dispose();
-  await page.goto(base+"/readings?concepts=1");await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+"/readings?arguments=1");await page.setViewportSize({width:1440,height:900});
   const academic=page.getByRole("region",{name:"Conceptos y problemas",exact:true});
   const academicEditor=await editor.elementHandle(),academicText=await editor.evaluate(n=>n.textContent);
   await academic.getByRole("button",{name:"Nuevo concepto",exact:true}).click();
@@ -401,6 +401,48 @@ try{
   }
   assert.equal(await editor.evaluate((n,p)=>n===p,academicEditor),true);
   assert.equal(await editor.evaluate(n=>n.textContent),academicText);await academicEditor.dispose();
+  const debate=page.getByRole("region",{name:"Posiciones y argumentos",exact:true});
+  const debateEditor=await editor.elementHandle(),debateText=await editor.evaluate(n=>n.textContent);
+  await debate.getByRole("button",{name:"Nueva posición",exact:true}).click();
+  const debateForm=debate.getByRole("region",{name:"Edición argumental",exact:true});
+  await debateForm.getByLabel("Formulación argumental",{exact:true}).fill("Posición provisional QA");
+  await debateForm.getByRole("button",{name:"Guardar formulación argumental",exact:true}).click();
+  await debate.getByText("Posición provisional QA",{exact:true}).waitFor();
+  const posKey=await debate.getByLabel("Registro argumental",{exact:true}).inputValue();
+  await debate.getByLabel("Tipo argumental",{exact:true}).selectOption("argument");
+  await debate.getByRole("button",{name:"Nuevo argumento",exact:true}).click();
+  await debateForm.getByLabel("Clase de argumento",{exact:true}).selectOption("objection");
+  await debateForm.getByLabel("Formulación argumental",{exact:true}).fill("Objeción QA");
+  await debateForm.getByRole("button",{name:"Guardar formulación argumental",exact:true}).click();
+  await debate.getByText("Revise formulación, evidencias y relaciones; se conserva el borrador.",{exact:true}).waitFor();
+  await debateForm.getByRole("button",{name:"Añadir relación",exact:true}).click();
+  const rel=debateForm.getByRole("group",{name:"Relación dirigida",exact:true});
+  await rel.getByLabel("Objeto de relación",{exact:true}).selectOption("position:"+posKey);
+  await debateForm.getByRole("button",{name:"Añadir premisa",exact:true}).click();
+  await debateForm.getByLabel("Texto de premisa",{exact:true}).fill("Razón de la objeción QA");
+  await debateForm.getByRole("button",{name:"Guardar formulación argumental",exact:true}).click();
+  await debate.getByText("Objeción QA",{exact:true}).waitFor();
+  await debate.getByText("Sin conclusión formulada",{exact:true}).waitFor();
+  const objectionKey=await debate.getByLabel("Registro argumental",{exact:true}).inputValue();
+  await debate.getByRole("button",{name:"Nuevo argumento",exact:true}).click();
+  await debateForm.getByLabel("Clase de argumento",{exact:true}).selectOption("response");
+  await debateForm.getByLabel("Formulación argumental",{exact:true}).fill("Respuesta QA");
+  await debateForm.getByRole("button",{name:"Añadir relación",exact:true}).click();
+  await rel.getByLabel("Objeto de relación",{exact:true}).selectOption("argument:"+objectionKey);
+  await debateForm.getByRole("button",{name:"Guardar formulación argumental",exact:true}).click();
+  await debate.getByText("Respuesta QA",{exact:true}).waitFor();
+  await debate.getByRole("button",{name:"Editar formulación argumental",exact:true}).click();
+  await debateForm.getByLabel("Conclusión argumental",{exact:true}).fill("Conclusión provisional QA");
+  await debateForm.getByRole("button",{name:"Guardar formulación argumental",exact:true}).click();
+  await debate.getByLabel("Revisión argumental",{exact:true}).selectOption("1");
+  assert.equal(await debate.getByRole("button",{name:"Editar formulación argumental",exact:true}).isDisabled(),true);
+  await debate.getByText("Sin conclusión formulada",{exact:true}).waitFor();
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+  }
+  assert.equal(await editor.evaluate((n,p)=>n===p,debateEditor),true);
+  assert.equal(await editor.evaluate(n=>n.textContent),debateText);await debateEditor.dispose();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol and concept/problem registry"}));
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts and arguments"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
