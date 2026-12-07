@@ -1,4 +1,4 @@
-import {planWorkspaceImport} from "./workspace-import.js";
+import {planWorkspaceImport,planArchivedWorkspaceImport} from "./workspace-import.js";
 import {planPageTreeOperation,validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateNamedCheckpoint,validateRestoreCheckpoint,checkpointSnapshot,planCheckpointRestore} from "./block-checkpoint.js";
 import {planStructuralOperation,validateStructuralOperation} from "./structural-operation.js";
@@ -183,11 +183,13 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
   }
   // Fault injection belongs to the test harness, never to a repository session.
   const control=Object.freeze({
-    prepareImport({actor,targetScope,text,allocateId,mappings,targetCatalog}){
+    prepareImport({actor,targetScope,text,allocateId,mappings,targetCatalog,archiveFixture=false}){
       if(!actor||actor.emailVerified!==true||!validBlockId(actor.uid))fail("UNAUTHENTICATED","Sesión sintética no verificada.");
       const key=repositoryScopeKey(actor.uid,targetScope);
       if(stores.has(key))fail("CONFLICT","El ámbito de destino ya existe.");
-      const plan=planWorkspaceImport({text,targetScope,allocateId,mappings,targetCatalog});
+      if(typeof archiveFixture!=="boolean")fail("INVALID","Modo de importación inválido.");
+      if(archiveFixture&&stores.size!==0)fail("READ_ONLY","El archivo requiere un repositorio sintético aislado y vacío.");
+      const plan=(archiveFixture?planArchivedWorkspaceImport:planWorkspaceImport)({text,targetScope,allocateId,mappings,targetCatalog});
       if(plan.report.ready)importPlans.set(plan,key);
       return plan;
     },

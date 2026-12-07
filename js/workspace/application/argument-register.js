@@ -18,12 +18,12 @@ function text(v,max=8192,optional=false){
  if(new TextEncoder().encode(v).length>max)fail("LIMIT","Texto fuera del límite local.");
  return v;
 }
-export function createSyntheticArgumentRegister({uid,scope,readProjection,concepts}){
+export function createSyntheticArgumentRegister({uid,scope,readProjection,concepts,restoreHistories=null}){
  let owner;try{owner=Object.freeze({...validateScope(scope)});}catch{fail("INVALID","Ámbito argumental incompatible.");}
  const identity=Object.freeze({uid,scope:owner,synthetic:true});
  if(owner.scopeKind!=="project"||!id(uid)||typeof readProjection!=="function"||
   !equal(concepts?.identity,identity)||typeof concepts.get!=="function"||typeof concepts.list!=="function")fail("READ_ONLY","Registro sintético del proyecto requerido.");
- let closed=false,usedBytes=0;
+ let closed=false,usedBytes=0,restoring=false;const restoreIds=new Set();
  const records=new Map(),histories=new Map();
  function guard(){
   if(closed)fail("SESSION_ENDED","Registro argumental cerrado.");
@@ -39,7 +39,7 @@ export function createSyntheticArgumentRegister({uid,scope,readProjection,concep
  }
  function target(v){
   if(!exact(v,["kind","scopeKind","projectId","id"])||!nodeKinds.includes(v.kind)||v.scopeKind!=="project"||v.projectId!==owner.projectId||!id(v.id))fail("INVALID","Referencia académica incompatible.");
-  if(ownKinds.includes(v.kind))getLocal(v.kind,v.id);else concepts.get(v.kind,v.id);
+  if(ownKinds.includes(v.kind)){if(restoring){if(!restoreIds.has(v.kind+":"+v.id))fail("NOT_FOUND","Objeto argumental no disponible.");}else getLocal(v.kind,v.id);}else concepts.get(v.kind,v.id);
   return {kind:v.kind,...owner,id:v.id};
  }
  function evidence(v,previous=[]){
@@ -50,7 +50,7 @@ export function createSyntheticArgumentRegister({uid,scope,readProjection,concep
    if(!["workProject","workLibrary","note"].includes(ref?.kind))fail("INVALID","Referencia de evidencia incompatible.");
    let checked;try{checked=validatePayload(ref.kind==="note"?"noteRef":"workRef",1,{ref},owner).ref;}catch{fail("INVALID","Referencia de evidencia incompatible.");}
    const key=checked.kind+":"+checked.id;if(seen.has(key))fail("INVALID","Evidencia duplicada.");seen.add(key);
-   if(!p.resolve(checked)&&!previous.some(old=>equal(old,checked)))fail("NOT_FOUND","Evidencia no disponible.");
+   if(!restoring&&!p.resolve(checked)&&!previous.some(old=>equal(old,checked)))fail("NOT_FOUND","Evidencia no disponible.");
    return checked;
   });
  }
@@ -121,6 +121,12 @@ export function createSyntheticArgumentRegister({uid,scope,readProjection,concep
   guard();return freeze([...records.values()].flatMap(r=>r.data.links.map(l=>({
    id:l.id,from:{kind:r.kind,...owner,id:r.id},to:l.to,predicate:l.predicate,direction:"directed",origin:"manual",status:"accepted",evidenceRefs:l.evidenceRefs
   }))));
+ }
+ if(restoreHistories!==null){
+  if(!Array.isArray(restoreHistories)||restoreHistories.length>MAX_RECORDS)fail("LIMIT","Historial argumental incompatible.");
+  for(const h of restoreHistories){if(!exact(h,["kind","id","revisions"])||!ownKinds.includes(h.kind)||!id(h.id)||restoreIds.has(h.kind+":"+h.id)||!Array.isArray(h.revisions)||!h.revisions.length||h.revisions.length>MAX_HISTORY)fail("INVALID","Historial argumental incompatible.");restoreIds.add(h.kind+":"+h.id);}
+  restoring=true;
+  try{for(const h of restoreHistories){let prior=null;for(const row of h.revisions){const next=save(h.kind,h.id,row.data,prior);if(!equal(next,row)||next===prior)fail("INVALID","Revisión argumental no canónica.");prior=next;}}}finally{restoring=false;restoreIds.clear();}
  }
  return Object.freeze({identity,create,revise,list,describe,relations,get(kind,key){guard();return getLocal(kind,key);},
   history(kind,key){guard();getLocal(kind,key);return Object.freeze(histories.get(kind+":"+key).slice());},

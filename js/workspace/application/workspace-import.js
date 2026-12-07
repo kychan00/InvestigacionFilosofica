@@ -16,7 +16,11 @@ function visitRefs(b,fn){
   if(b.type==="citationRef"){fn(p.sourceRef,null);if(p.noteRef)fn(p.noteRef,p.noteRevision??null);}
 }
 // Dry-run only. The destination catalog is supplied by a trusted synthetic harness.
-export function planWorkspaceImport({text,targetScope,allocateId,mappings=[],targetCatalog=[]}){
+export function planWorkspaceImport(options){return planImport(options,false);}
+// Only for a new, isolated archive fixture. Missing references retain a reserved
+// destination identity, never a fabricated catalog entry or evidence revision.
+export function planArchivedWorkspaceImport(options){return planImport(options,true);}
+function planImport({text,targetScope,allocateId,mappings=[],targetCatalog=[]},archiveMode){
   const {data,summary}=decodeWorkspaceBackup(text),scope={...validateScope(targetScope)};
   if(!summary.restorable)fail("UNSUPPORTED","El respaldo contiene versiones de bloque desconocidas.");
   if(equal(scope,data.scope))fail("INVALID","Seleccione un ámbito nuevo distinto del origen.");
@@ -49,25 +53,28 @@ export function planWorkspaceImport({text,targetScope,allocateId,mappings=[],tar
       }
     });
   }
-  const choices=new Map();
+  const choices=new Map(),unavailable=[],destinations=new Set();
   for(const mapping of mappings){
     if(!shape(mapping,["from","to"]))fail("INVALID","Correspondencia inválida.");
     validExternal(mapping.from,data.scope);validExternal(mapping.to,scope);
     const k=key(mapping.from),destination=key(mapping.to),entry=external.get(k);
-    if(!entry||choices.has(k)||mapping.from.kind!==mapping.to.kind||!catalog.has(destination))fail("INVALID","Correspondencia externa no verificada.");
-    if([...entry.revisions].some(rev=>!catalog.get(destination).has(rev)))fail("INVALID","Revisión histórica de nota no disponible en destino.");
+    if(!entry||choices.has(k)||mapping.from.kind!==mapping.to.kind||!archiveMode&&!catalog.has(destination))fail("INVALID","Correspondencia externa no verificada.");
+    if(archiveMode){if(destinations.has(destination))fail("INVALID","Correspondencia de archivo no inyectiva.");destinations.add(destination);}
+    const revisions=catalog.get(destination),missing=[...entry.revisions].filter(rev=>!revisions?.has(rev));
+    if(missing.length&&!archiveMode)fail("INVALID","Revisión histórica de nota no disponible en destino.");
+    if(archiveMode&&(!revisions||missing.length))unavailable.push({from:{...mapping.from},to:{...mapping.to},recordUnavailable:!revisions,unavailableNoteRevisions:missing});
     choices.set(k,{...mapping.to});
   }
   const unresolved=[...external].filter(([k])=>!choices.has(k)).map(([,e])=>({ref:{...e.ref},requiredNoteRevisions:[...e.revisions]}));
   const unresolvedPages=[...missingPages.values()].map(ref=>({...ref}));
-  const report={...summary,unresolved,unresolvedPages,targetScope:scope,ready:unresolved.length===0&&unresolvedPages.length===0};
+  const report={...summary,unresolved,unresolvedPages,targetScope:scope,...(archiveMode?{unavailable}:{}),ready:unresolved.length===0&&unresolvedPages.length===0};
   const idMap={pages:[...pageMap],blocks:[...blockMap],checkpoints:[...checkpointMap]};
   if(!report.ready)return freeze({report,idMap,confirmed:null,recovery:null});
   function remap(ref){return ref.kind==="page"?{kind:"page",...scope,id:pageMap.get(ref.id)}:{...choices.get(key(ref))};}
   function block(b){
     let payload=JSON.parse(JSON.stringify(b.payload));
     if(["pageRef","workRef","noteRef"].includes(b.type))payload.ref=remap(payload.ref);
-    if(b.type==="citationRef"){payload.sourceRef=remap(payload.sourceRef);if(payload.noteRef)payload.noteRef=remap(payload.noteRef);}
+    if(b.type==="citationRef"){payload.sourceRef=remap(payload.sourceRef);if(payload.noteRef)payload.noteRef=remap(payload.noteRef);if(b.typeVersion===2)payload.sourceSnapshot.workId=payload.sourceRef.id;}
     return {...b,id:blockMap.get(b.id),pageId:pageMap.get(b.pageId),payload};
   }
   const confirmed={treeRevision:source.treeRevision,

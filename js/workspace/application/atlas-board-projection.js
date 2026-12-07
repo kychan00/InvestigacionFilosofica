@@ -10,7 +10,7 @@ const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Obj
 export const atlasNodeKey=ref=>JSON.stringify([ref.kind,ref.scopeKind,ref.projectId??null,ref.id]);
 const linkKey=(origin,id,from)=>JSON.stringify([origin,from?atlasNodeKey(from):null,id]);
 
-export function createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,concepts,arguments:argumentRegister}){
+export function createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,concepts,arguments:argumentRegister,restoreRevision=null}){
  let owner;try{owner=Object.freeze({...validateScope(scope)});}catch{fail("INVALID","Ámbito gráfico incompatible.");}
  const identity=Object.freeze({uid,scope:owner,synthetic:true});
  if(owner.scopeKind!=="project"||!validBlockId(uid)||typeof readProjection!=="function"||
@@ -20,6 +20,7 @@ export function createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,con
  if(!equal(projection?.identity,identity))fail("READ_ONLY","Cuaderno de otro propietario o proyecto.");
  const ref=(kind,id)=>({kind,...owner,id});
  let closed=false,revision=0;
+ if(restoreRevision!==null){if(!Number.isSafeInteger(restoreRevision)||restoreRevision<0)fail("INVALID","Revisión gráfica incompatible.");revision=restoreRevision;}
  function guard(){
   if(closed)fail("SESSION_ENDED","Atlas local cerrado.");
   const current=readProjection();
@@ -56,7 +57,11 @@ export function createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,con
  for(const input of snapshot.noteLinks){
   const link=normalized(input);
   if(input.id!==link.id||links.has(link.id))fail("INVALID","Identidad de relación incompatible.");
-  withinDegree(link);links.set(link.id,freeze({...link,origin:"manual"}));
+  withinDegree(link);
+  if(restoreRevision!==null&&input.origin==="suggested"){
+   const s=input.suggestion;if(link.type!=="affinity"||!s||Object.keys(s).length!==2||typeof s.score!=="number"||!Number.isFinite(s.score)||s.score<0||s.score>1||!Array.isArray(s.terms)||s.terms.length<2||s.terms.length>4||s.terms.some(t=>typeof t!=="string"))fail("INVALID","Procedencia de afinidad incompatible.");
+   links.set(link.id,freeze({...link,origin:"suggested",suggestion:{score:s.score,terms:[...s.terms]}}));
+  }else links.set(link.id,freeze({...link,origin:"manual"}));
  }
  for(const [id,p] of snapshot.noteBoards){
   if(!byId.has(id))fail("NOT_FOUND","Posición sin anotación.");

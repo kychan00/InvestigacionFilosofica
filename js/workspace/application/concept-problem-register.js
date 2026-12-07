@@ -28,12 +28,12 @@ function bounded(record){
  if(bytes(record)>MAX_RECORD_BYTES)fail("LIMIT","Registro fuera del presupuesto local.");
  return freeze(record);
 }
-export function createSyntheticConceptProblemRegister({uid,scope,readProjection,protocol}){
+export function createSyntheticConceptProblemRegister({uid,scope,readProjection,protocol,restoreHistories=null}){
  let owner;try{owner=Object.freeze({...validateScope(scope)});}catch{fail("INVALID","Ámbito incompatible.");}
  const identity=Object.freeze({uid,scope:owner,synthetic:true});
  if(owner.scopeKind!=="project"||!id(uid)||typeof readProjection!=="function"||
     !equal(protocol?.identity,identity)||typeof protocol.question!=="function")fail("READ_ONLY","Proyecto sintético requerido.");
- let closed=false,usedBytes=0;
+ let closed=false,usedBytes=0,restoring=false;const restoreIds=new Set();
  const records=new Map(),histories=new Map();
  function guard(){if(closed)fail("SESSION_ENDED","Registro cerrado.");}
  function projection(){
@@ -63,7 +63,7 @@ export function createSyntheticConceptProblemRegister({uid,scope,readProjection,
    const old=prior?.data.definitions.find(item=>item.id===d.id);
    // A previously registered unavailable source survives unchanged. A new
    // attribution or modification requires a resolvable exact reference.
-   if(!p.resolve(ref)&&!equal(old,next))fail("NOT_FOUND","Fuente no disponible para esta definición.");
+   if(!restoring&&!p.resolve(ref)&&!equal(old,next))fail("NOT_FOUND","Fuente no disponible para esta definición.");
    return next;
   });
   const tags=value.tags.map(v=>text(v,120));if(new Set(tags).size!==tags.length)fail("INVALID","Etiquetas duplicadas.");
@@ -80,8 +80,9 @@ export function createSyntheticConceptProblemRegister({uid,scope,readProjection,
   const parent=value.parentProblemId;
   if(parent!==null){
    if(!id(parent)||parent===key)fail("INVALID","Jerarquía de problemas incompatible.");
+   if(restoring){if(!restoreIds.has("problem:"+parent))fail("NOT_FOUND","Problema superior no disponible.");}else{
    const seen=new Set([key]);let cursor=parent;
-   while(cursor!==null){if(seen.has(cursor))fail("INVALID","Ciclo de problemas.");seen.add(cursor);cursor=get("problem",cursor).data.parentProblemId;}
+   while(cursor!==null){if(seen.has(cursor))fail("INVALID","Ciclo de problemas.");seen.add(cursor);cursor=get("problem",cursor).data.parentProblemId;}}
   }
   return {formulation,context,status:value.status,parentProblemId:parent,questionLink:value.questionLink};
  }
@@ -116,6 +117,14 @@ export function createSyntheticConceptProblemRegister({uid,scope,readProjection,
   })});
  }
  function list(kind){projection();if(!["concept","problem"].includes(kind))fail("INVALID","Tipo incompatible.");return Object.freeze([...records.values()].filter(r=>r.kind===kind));}
+ if(restoreHistories!==null){
+  if(!Array.isArray(restoreHistories)||restoreHistories.length>MAX_ENTITIES)fail("LIMIT","Historial académico incompatible.");
+  for(const h of restoreHistories){if(!exact(h,["kind","id","revisions"])||!["concept","problem"].includes(h.kind)||!id(h.id)||restoreIds.has(h.kind+":"+h.id)||!Array.isArray(h.revisions)||!h.revisions.length||h.revisions.length>MAX_REVISIONS)fail("INVALID","Historial académico incompatible.");restoreIds.add(h.kind+":"+h.id);}
+  restoring=true;
+  try{for(const h of restoreHistories){let prior=null;for(const row of h.revisions){const next=save(h.kind,h.id,prior?prior.revision+1:1,row.data,prior);if(!equal(next,row)||next===prior)fail("INVALID","Revisión académica no canónica.");prior=next;}}}finally{restoring=false;restoreIds.clear();}
+  // Cross-record chronology is not in the archive. Validate the final hierarchy, not a fabricated historical timeline.
+  for(const row of records.values())if(row.kind==="problem")problem(row.id,row.data);
+ }
  return Object.freeze({identity,create,revise,question(observation){projection();return protocol.question(observation);},get(kind,key){projection();return get(kind,key);},list,describe,
   history(kind,key){projection();get(kind,key);return Object.freeze(histories.get(kind+":"+key).slice());},
   close(){closed=true;records.clear();histories.clear();usedBytes=0;}});

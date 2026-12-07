@@ -244,3 +244,8 @@ Panel de posiciones y argumentos, objeciones/respuestas con objeto explícito, f
 ## Fase 11A — archivo de proyecto local
 
 [Respaldo extendido](WORKSPACE_BACKUP_V1.md): envoltorio versionado sobre documento V1, fuentes intelectuales y notas, lecturas/fichas, pregunta, revisiones académicas y estado gráfico guardado con procedencia. Biblioteca solo referenciada, sin cuenta/autoridad; inspección no equivale a restauración. Ocho regresiones diferidas. Siguiente remapeo y restauración, escritura y revisión bibliográfica. Sin CI/producción.
+
+
+## Fase 11B — restauración local
+
+[Restauración no destructiva](WORKSPACE_BACKUP_V1.md): fixture nueva e independiente, IDs remapeados, validación de historiales, ciclos discursivos, pregunta, citas V2, referencias ausentes explícitas, relaciones/posiciones y lecturas restauradas, confirmación de un solo uso y recuperación separada. Diez regresiones diferidas. Siguiente escritura y exportación académica 11C. Sin CI/producción.

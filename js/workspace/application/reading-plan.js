@@ -25,7 +25,7 @@ export function readingProgress(state){
  // is evidence of completed pages or of a known edition length.
  return Object.freeze({currentPage,totalPages,percent:currentPage!==null&&totalPages!==null?100*(currentPage/totalPages):null});
 }
-export function createSyntheticReadingPlan({uid,scope,projection}){
+export function createSyntheticReadingPlan({uid,scope,projection,restoreRows=null}){
  const owner=Object.freeze({...validateScope(scope)});
  if(owner.scopeKind!=="project"||typeof uid!=="string"||!uid||
   !equal(projection?.identity,{uid,scope:owner,synthetic:true})||
@@ -64,6 +64,10 @@ export function createSyntheticReadingPlan({uid,scope,projection}){
   if(prior.revision===Number.MAX_SAFE_INTEGER)fail("LIMIT","Revisión local agotada.");
   states.set(prior.ref.id,Object.freeze({revision:prior.revision+1,state:next}));
   return get(prior.ref);
+ }
+ if(restoreRows!==null){
+  if(!Array.isArray(restoreRows)||restoreRows.length!==list().length)fail("INVALID","Cobertura de lecturas incompatible.");
+  const seen=new Set();for(const row of restoreRows){if(!shape(row,["id","revision","state"])||seen.has(row.id)||!Number.isSafeInteger(row.revision)||row.revision<0)fail("INVALID","Revisión de lectura incompatible.");seen.add(row.id);work({kind:"workProject",...owner,id:row.id});const state=validateReadingState(row.state);if(!row.revision&&!equal(state,empty))fail("INVALID","Lectura sin revisión incompatible.");if(row.revision)states.set(row.id,Object.freeze({revision:row.revision,state}));}
  }
  return Object.freeze({identity,get,list,update,close(){closed=true;states.clear();}});
 }
