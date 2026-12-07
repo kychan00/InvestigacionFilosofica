@@ -73,7 +73,8 @@ login.addEventListener("click",async()=>{
    // QA diagnostics: stage and allowlisted code only, never token/document/error message.
    const code=["READ_ONLY","NOT_FOUND","CONFLICT","OFFLINE","LIMIT","INVALID","SESSION_ENDED"].includes(error?.code)?error.code:"UNCLASSIFIED";
    console.warn("Notebook QA login failure",stage,code);
-   session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
+   try{runNotebookCleanup([()=>session?.destroy(),()=>driver?.revoke()]);}catch{/* continue closing the failed login */}
+   if(closed)return;let signedOut=false;
   try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){status.textContent=signedOut?"Sesión verificada no disponible.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";login.disabled=!signedOut;}
  }
@@ -93,7 +94,7 @@ async function switchAccount(forced=false){
   if(!await resetAuth())return;
   if(!closed){panel.hidden=false;login.disabled=false;status.textContent=forced?"Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.":"Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
  }catch{
-  if(!closed){panel.hidden=true;login.disabled=true;try{retireScope(previous);}catch{/* stay closed */}status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
+  if(!closed){panel.hidden=true;login.disabled=true;try{retireScope(previous);}catch{/* stay closed */}const client=harness;harness=null;try{await client?.close();}catch{/* stay closed */}if(!closed)status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
  }finally{switching=false;}
 }
 

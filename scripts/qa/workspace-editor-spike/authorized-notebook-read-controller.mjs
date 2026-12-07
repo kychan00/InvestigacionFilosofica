@@ -20,7 +20,7 @@ export function createAuthorizedNotebookReadController({session,online=true,onSt
    publish("ready");return true;
   }catch(error){
    if(!disposed&&ticket===generation&&connected&&!session.ended){
-    if(["READ_ONLY","NOT_FOUND","CONFLICT"].includes(error?.code)){denied=true;publish("denied");onDenied();}
+    if(["READ_ONLY","NOT_FOUND","CONFLICT"].includes(error?.code)){denied=true;try{publish("denied");}finally{onDenied();}}
     else publish(error?.code==="OFFLINE"?"unavailable":"failed");
    }
    return false;

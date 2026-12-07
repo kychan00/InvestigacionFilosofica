@@ -36,7 +36,7 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
    refresh(false);if(current(ticket))status.textContent=safeError(error);
   }
  },"primary");
- const cancel=button("Cancelar búsqueda de referencias",()=>onCancel());
+ const cancel=button("Cancelar búsqueda de referencias",()=>{if(!disposed&&!element.hidden)onCancel();});
  const previous=button("Resultados anteriores",()=>{offset=Math.max(0,offset-20);refresh(false);});
  const next=button("Resultados siguientes",()=>{if(result?.nextOffset!==null&&result?.nextOffset!==undefined){offset=result.nextOffset;refresh(false);}});
  const nav=E("div",{className:"if-ws-editor-tools",children:[previous.element,next.element]});
@@ -77,7 +77,7 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
   category.value="all";target.replaceChildren();
   status.textContent="";describe();
  }
- return {element,open({reset=true}={}){if(disposed)return;if(reset)clear();element.hidden=false;refresh(!reset);search.input.focus();},
+ return {element,open({reset=true}={}){if(disposed)return false;if(reset)clear();element.hidden=false;const ticket=generation;refresh(!reset);if(!current(ticket))return false;search.input.focus();return true;},
   close({preserve=false}={}){element.hidden=true;if(authorized||!preserve)clear();else generation++;},
   setBlocked(value,reason=""){if(blocked!==!!value||blockReason!==reason){blocked=!!value;blockReason=reason;describe();}},
   destroy(){if(disposed)return;disposed=true;element.hidden=true;clear();life.dispose();element.remove();}};

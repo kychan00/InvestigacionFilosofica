@@ -31,7 +31,12 @@ let opened=null,disposed=false,reading=false,readController=null;
 const recovery=createNotebookRevocationRecovery(initialRecovery);
 const ui=createTiptapEditorUI({model,onCandidate:candidate=>recovery.observe(candidate),allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
 function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;life.listen(b,"click",fn);return b;}
-const search=button("Buscar referencias autorizadas",()=>{if(readController?.state==="ready"&&!reading&&!session.ended&&session.current&&!host.state){picker.open();search.setAttribute("aria-expanded","true");}});
+const search=button("Buscar referencias autorizadas",()=>{
+ if(disposed||readController?.state!=="ready"||reading||session.ended||host.state)return;
+ // Accessing current may synchronously revoke the session and retire the surface.
+ let available=false;try{available=!!session.current;}catch{return;}
+ if(!disposed&&available&&picker.open()&&!disposed&&!session.ended)search.setAttribute("aria-expanded","true");
+});
 search.disabled=true;search.setAttribute("aria-expanded","false");
 const reload=button("Actualizar lectura autorizada",()=>{void load();});
 const projectSwitch=onSwitchProject?button("Cambiar proyecto de prueba",()=>{if(!ui.canSuspend())return;onSwitchProject();}):null;
@@ -58,15 +63,23 @@ const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoor
  search.disabled=readController?.state!=="ready"||reading||session.ended||!!state;
 }});
 function scrub(reason){
- picker.close();search.setAttribute("aria-expanded","false");search.disabled=true;
- if(opened){opened.node.replaceChildren();opened.saved=null;host.requestClose("invalidated");}
- search.disabled=true;
- if(session.ended){if(projectSwitch)projectSwitch.disabled=true;reload.disabled=true;if(change)change.disabled=true;if(renew)renew.disabled=true;revoke.disabled=true;}
- status.textContent=reason==="refresh"?"Confirmando lectura autorizada…":reason==="offline"?"Sin conexión. Consultas retiradas; borrador local disponible.":"Consulta y resultados retirados.";
+ search.disabled=true;search.setAttribute("aria-expanded","false");
+ const previous=opened;if(previous)previous.saved=null;
+ runNotebookCleanup([
+  ()=>picker.close(),
+  ()=>previous?.node.replaceChildren(),
+  ()=>{if(previous)host.requestClose("invalidated");},
+  ()=>{search.disabled=true;if(session.ended){if(projectSwitch)projectSwitch.disabled=true;reload.disabled=true;if(change)change.disabled=true;if(renew)renew.disabled=true;revoke.disabled=true;}},
+  ()=>{status.textContent=reason==="refresh"?"Confirmando lectura autorizada…":reason==="offline"?"Sin conexión. Consultas retiradas; borrador local disponible.":"Consulta y resultados retirados.";}
+ ]);
 }
 life.addCleanup(session.subscribeInvalidation(reason=>{
- scrub(reason);
- if(reason==="owner"&&onRevoked&&!disposed){container.hidden=true;onRevoked();}
+ let failed=false;
+ try{scrub(reason);}catch{failed=true;container.hidden=true;}
+ if(!disposed&&(reason==="owner"||failed)){
+  if(onRevoked){container.hidden=true;onRevoked();}
+  else if(failed&&!session.ended)session.destroy();
+ }
 }));
 readController=createAuthorizedNotebookReadController({session,online:!observeNetwork||navigator.onLine!==false,onDenied:()=>{if(onRevoked&&!disposed){container.hidden=true;onRevoked();}},onState:state=>{
  if(disposed||session.ended)return;
