@@ -10,7 +10,8 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  const category=E("select",{className:"if-ui-input",attrs:{"aria-label":"Categoría de referencias"},children:categories.map(([value,text])=>E("option",{text,attrs:{value}}))});
  const target=E("select",{className:"if-ui-input",attrs:{"aria-label":"Resultado de referencia"}});
  const detail=E("p",{className:"if-ws-unified-preview"}),notice=E("p",{className:"if-ws-kicker",attrs:{role:"status",hidden:true}}),status=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
- let offset=0,result=null,blocked=false,blockReason="",disposed=false;
+ let offset=0,result=null,blocked=false,blockReason="",disposed=false,generation=0;
+ const current=ticket=>!disposed&&!element.hidden&&ticket===generation;
  const authorized=catalog.identity?.synthetic===false;
  const safeError=error=>authorized?"La referencia no está disponible en la lectura vigente.":error.message;
  const own=c=>{life.addCleanup(()=>c.destroy());return c;};
@@ -26,12 +27,13 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  const button=(label,onPress,variant="ghost")=>own(createButton({label,onPress,variant},doc));
  const choose=button("Vincular referencia seleccionada",()=>{
   if(disposed||element.hidden||blocked||!target.value)return;
-  const key=target.value;
-  try{if(onSelect(key)===false)status.textContent="No se pudo aplicar la selección. Revise el estado del documento.";}
+  const key=target.value,ticket=generation;
+  try{if(onSelect(key)===false&&current(ticket))status.textContent="No se pudo aplicar la selección. Revise el estado del documento.";}
   catch(error){
    // A removed or incompatible record cannot remain a selected, actionable
    // preview. Re-read without silently selecting another row.
-   refresh(false);status.textContent=safeError(error);
+   if(!current(ticket))return;
+   refresh(false);if(current(ticket))status.textContent=safeError(error);
   }
  },"primary");
  const cancel=button("Cancelar búsqueda de referencias",()=>onCancel());
@@ -48,20 +50,26 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  }
  function refresh(preserve=true){
   if(disposed||element.hidden)return;
-  const selected=preserve?target.value:"";
+  const selected=preserve?target.value:"",ticket=generation;
   try{
-   result=catalog.search({query:search.input.value,category:category.value,offset,limit:20});
-   if(offset>0&&!result.entries.length){offset=0;result=catalog.search({query:search.input.value,category:category.value,offset,limit:20});}
+   // A synchronous authority check may retire this picker inside catalog.search.
+   let next=catalog.search({query:search.input.value,category:category.value,offset,limit:20});
+   if(!current(ticket))return;
+   if(offset>0&&!next.entries.length){offset=0;next=catalog.search({query:search.input.value,category:category.value,offset,limit:20});}
+   if(!current(ticket))return;
+   result=next;
    status.textContent=result.total?("Resultados "+(offset+1)+"–"+(offset+result.entries.length)+" de "+result.total):"No hay referencias coincidentes.";
    if(result.issues.length)status.textContent+=" · "+result.issues.length+" registros heredados no compatibles.";
-  }catch(error){result=null;status.textContent=safeError(error);}
+  }catch(error){if(!current(ticket))return;result=null;status.textContent=safeError(error);}
+  if(!current(ticket))return;
   target.replaceChildren(E("option",{text:"Seleccione una referencia",attrs:{value:""}}),...(result?.entries??[]).map(e=>E("option",{text:e.title+" · "+e.detail,attrs:{value:e.key}})));
   target.value=result?.entries.some(e=>e.key===selected)?selected:"";describe();
  }
  life.listen(category,"change",()=>{offset=0;refresh(false);});life.listen(target,"change",describe);
- life.listen(element,"keydown",event=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();onCancel();}});
+ life.listen(element,"keydown",event=>{if(!disposed&&!element.hidden&&event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();onCancel();}});
  element.append(heading,search.element,category,status,notice,target,detail,nav,E("div",{className:"if-ws-editor-tools",children:[choose.element,cancel.element]}));
  function clear(){
+  generation++;
   result=null;offset=0;search.update({value:""});
   // createField intentionally defers normal updates during composition. A
   // privacy reset is not a normal edit: erase the native value immediately.
@@ -70,7 +78,7 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
   status.textContent="";describe();
  }
  return {element,open({reset=true}={}){if(disposed)return;if(reset)clear();element.hidden=false;refresh(!reset);search.input.focus();},
-  close({preserve=false}={}){element.hidden=true;if(!preserve)clear();},
+  close({preserve=false}={}){element.hidden=true;if(authorized||!preserve)clear();else generation++;},
   setBlocked(value,reason=""){if(blocked!==!!value||blockReason!==reason){blocked=!!value;blockReason=reason;describe();}},
   destroy(){if(disposed)return;disposed=true;element.hidden=true;clear();life.dispose();element.remove();}};
 }

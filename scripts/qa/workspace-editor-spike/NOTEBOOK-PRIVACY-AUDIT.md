@@ -16,3 +16,9 @@ Scope: PR 426, baseline 585b5ab. QA only. This is a static review, not a passed 
 - Per-tab memory-only auth, Firestore cache and draft vault. No cross-tab draft synchronization, global logout or durable recovery. An offline hint is not proof of connectivity; remote revocation is not instantaneous. A local draft is not a remote save.
 - Static review cannot establish WebKit layout, mobile behavior, race timing, SDK behavior or absence of all leaks. Browser devtools, copied content and references already returned cannot be retroactively scrubbed. No claim of complete memory erasure. Natural expiry and remote project mutation without refresh remain limitations.
 - Existing and additional unit, emulator and Chromium/WebKit tests are written but not executed in this cut. Run the accumulated suite only after maintainer authorization. Do not merge, deploy, or change production rules until appropriate gates are approved.
+
+## G5.6 — Deferred static remediation
+- A synchronous catalogue search or selection can trigger invalidation while still on the call stack. Guard publication by visibility, disposal and generation; authorized close always clears, even if preserve is requested.
+- Authoritative denial stays terminal through connectivity events and manual invalidation; no retry without fresh scope.
+- Hide the retiring surface before cleanup, erase captured form values including editor recovery fields, attempt each independent teardown step even after a failure, and suppress raw error details. Account/project/pagehide paths retire old scope and attempt SDK closure independently.
+- New regressions written for denial and cleanup failure; browser validation remains deferred by maintainer instruction. No formal privacy gate approval; native IME and references already copied outside the DOM are not proven erased.

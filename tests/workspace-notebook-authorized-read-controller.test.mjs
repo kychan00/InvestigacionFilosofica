@@ -49,3 +49,11 @@ test("stale denial after disconnect does not retire a newer session view",async(
  const pending=ctl.load();ctl.disconnect();reject(Object.assign(new Error("late"),{code:"NOT_FOUND"}));
  assert.equal(await pending,false);assert.equal(denied,0);assert.equal(ctl.state,"offline");
 });
+
+test("authoritative denial remains terminal across reconnect and invalidation",async()=>{
+ let reads=0,retired=0;
+ const session={ended:false,read:async()=>{reads++;throw Object.assign(Error("denied"),{code:"NOT_FOUND"});},disconnect(){},invalidate(){}};
+ const ctl=createAuthorizedNotebookReadController({session,onDenied:()=>retired++});
+ assert.equal(await ctl.load(),false);ctl.disconnect();ctl.reconnect();ctl.invalidate();
+ assert.equal(ctl.state,"denied");assert.equal(await ctl.load(),false);assert.equal(reads,1);assert.equal(retired,1);
+});

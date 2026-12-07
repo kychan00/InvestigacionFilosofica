@@ -5,6 +5,7 @@ import {createEmulatorNotebookReadSession} from "../../../js/workspace/applicati
 import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
 import {NOTEBOOK_QA_PROJECTS,notebookQaScope,otherNotebookQaScope} from "./notebook-project-scope.mjs";
 import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
+import {runNotebookCleanup} from "./notebook-cleanup.mjs";
 const root=document.getElementById("spike"),status=document.getElementById("consult");
 const cfg=document.documentElement.dataset;
 
@@ -24,7 +25,17 @@ async function resetAuth(){
 }
 const vault=createNotebookDraftVault();
 function clearInputs(){email.input.value="";password.input.value="";}
-async function dispose(){if(closed)return;closed=true;clearInputs();vault.clear();active?.surface.destroy();active=null;try{await harness?.close();}catch{/* local QA cleanup */}}
+function retireScope(previous){
+ if(!previous)return;
+ if(active===previous)active=null;
+ runNotebookCleanup([()=>previous.session.destroy(),()=>previous.surface.destroy(),()=>previous.driver.revoke()]);
+}
+async function dispose(){
+ if(closed)return;closed=true;login.disabled=true;panel.hidden=true;
+ const previous=active,client=harness;active=null;harness=null;
+ try{runNotebookCleanup([clearInputs,()=>vault.clear(),()=>retireScope(previous)]);}catch{/* continue closing SDK */}
+ try{await client?.close();}catch{/* local QA cleanup */}
+}
 window.addEventListener("pagehide",()=>{void dispose();},{once:true});
 try{
  if(location.hostname!=="127.0.0.1"||cfg.qaProject!=="demo-workspace-validation")throw Error("Invalid QA route");
@@ -72,18 +83,17 @@ async function switchAccount(forced=false){
  if(closed||switching||!active)return;
  const previous=active,scope=previous.scope;
  if(!forced&&!previous.surface.canLeave())return;
- if(!vault.hasRoom(previous.uid,scope)){if(forced){previous.surface.destroy();active=null;login.disabled=true;panel.hidden=true;status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
+ if(!vault.hasRoom(previous.uid,scope)){if(forced){login.disabled=true;panel.hidden=true;try{retireScope(previous);}catch{/* remain closed */}status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
  switching=true;login.disabled=true;
  // Keep only the canonical local model; no old picker, article or editor DOM.
  try{
   const recovery=previous.surface.captureRecovery(forced);
   vault.put(previous.uid,scope,previous.surface.model,recovery);
-  previous.session.destroy();
-  active=null;try{previous.surface.destroy();}finally{previous.driver.revoke();}
+  retireScope(previous);
   if(!await resetAuth())return;
   if(!closed){panel.hidden=false;login.disabled=false;status.textContent=forced?"Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.":"Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
  }catch{
-  if(!closed){try{previous.session.destroy();previous.surface.destroy();}finally{previous.driver.revoke();active=null;}status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
+  if(!closed){panel.hidden=true;login.disabled=true;try{retireScope(previous);}catch{/* stay closed */}status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
  }finally{switching=false;}
 }
 
@@ -107,7 +117,7 @@ async function switchProject(){
  try{
   // Retire old scope before any asynchronous SDK action. No overlapping editor.
   vault.put(previous.uid,previous.scope,previous.surface.model,previous.surface.captureRecovery());
-  previous.session.destroy();active=null;try{previous.surface.destroy();}finally{previous.driver.revoke();}
+  retireScope(previous);
   status.textContent="Comprobando el nuevo proyecto…";
   driver=await harness.connect();
   if(closed||driver.readContext()?.uid!==previous.uid)throw Error("Owner changed");
@@ -116,7 +126,8 @@ async function switchProject(){
   if(closed||driver.readContext()?.uid!==previous.uid||session.ended)throw Error("Owner changed");
   mountScope({uid:previous.uid,scope:next,driver,session});
  }catch{
-  session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
+  try{runNotebookCleanup([()=>session?.destroy(),()=>driver?.revoke(),()=>retireScope(previous)]);}catch{/* do not leave the previous surface active */}
+  if(closed)return;let signedOut=false;
   try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){panel.hidden=!signedOut;login.disabled=!signedOut;status.textContent=signedOut?"Proyecto no disponible. Borrador anterior aislado; vuelva a iniciar sesión.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
  }finally{switching=false;if(!closed&&active&&(active.session.ended||!active.driver.readContext()))void switchAccount(true);}

@@ -10,6 +10,7 @@ import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
 import {createAuthorizedNotebookReadController} from "./authorized-notebook-read-controller.mjs";
 import {createNotebookRevocationRecovery} from "./notebook-revocation-recovery.mjs";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
+import {runNotebookCleanup} from "./notebook-cleanup.mjs";
 
 // Shared visual surface; caller owns session creation and authentication.
 export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null,observeNetwork=false,onSwitchProject=null,projectLabel=null}){
@@ -96,24 +97,26 @@ life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.ta
  function destroy(){
   if(disposed)return;
   disposed=true;
-  readController.destroy();
-  for(const field of recoveredPanel.querySelectorAll("textarea"))field.value="";
-  recoveredPanel.replaceChildren();
-  scrub("closed");
-  session.destroy();
-  try{
-   picker.destroy();
-  }finally{
-   try{
-    const editable=ui.element.querySelector(".tiptap");
-    try{ui.destroy();}finally{editable?.replaceChildren();ui.element.replaceChildren();}
-   }finally{
-    host.destroy();
-    container.remove();
-   }
-   life.dispose();
-   onDispose();
-  }
+  // Conceal first; independent cleanup steps must run even if a component throws.
+  container.hidden=true;
+  const editable=ui.element.querySelector(".tiptap");
+  const fields=[...container.querySelectorAll("textarea"),...ui.element.querySelectorAll("input")];
+  runNotebookCleanup([
+   ()=>readController.destroy(),
+   ()=>{for(const field of fields)field.value="";},
+   ()=>recoveredPanel.replaceChildren(),
+   ()=>scrub("closed"),
+   ()=>session.destroy(),
+   ()=>picker.destroy(),
+   ()=>ui.destroy(),
+   ()=>{for(const field of fields)field.value="";},
+   ()=>editable?.replaceChildren(),
+   ()=>ui.element.replaceChildren(),
+   ()=>host.destroy(),
+   ()=>container.remove(),
+   ()=>life.dispose(),
+   onDispose
+  ]);
  }
 life.listen(window,"pagehide",destroy,{once:true});
 if(observeNetwork){
