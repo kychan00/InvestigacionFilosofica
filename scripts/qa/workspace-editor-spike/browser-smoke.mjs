@@ -208,5 +208,50 @@ try{
   assert.equal(await consultation.count(),0);
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
   await liveNode.dispose();await consultationNode.dispose();await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  await notebookEditor.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
+  await notebookEditor.dispose();
+  await page.goto(base+"/notebook-authorized");await page.setViewportSize({width:1440,height:900});
+  await editor.waitFor();const authorizedEditor=await editor.elementHandle();
+  await page.getByText("Lectura de prueba confirmada. Solo consulta.",{exact:true}).waitFor();
+  await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" Borrador conservado.");
+  const draft=await editor.innerText();
+  const authorizedPicker=page.getByRole("region",{name:"Referencias de mi investigación"});
+  async function inspectAuthorized(key,category){
+    await btn("Buscar referencias autorizadas").click();
+    await authorizedPicker.getByLabel("Categoría de referencias").selectOption(category);
+    await authorizedPicker.getByLabel("Resultado de referencia").selectOption(key);
+    await btn("Consultar referencia seleccionada").click();
+    await consultation.waitFor();
+  }
+  await inspectAuthorized("note:n","notes");
+  await consultation.getByText("Literal privado ficticio QA.",{exact:true}).waitFor();
+  const authorizedArticle=await consultation.elementHandle();
+  for(const mode of ["inline","side","modal","full","side"]){
+    await presentation.selectOption(mode);
+    assert.equal(await consultation.evaluate((node,previous)=>node===previous,authorizedArticle),true);
+    assert.equal(await editor.evaluate((node,previous)=>node===previous,authorizedEditor),true);
+    assert.equal(await editor.count(),1);await overflow();
+  }
+  await page.setViewportSize({width:320,height:900});await btn("Volver al trabajo").waitFor();await overflow();
+  await page.setViewportSize({width:1440,height:900});await btn("Cerrar consulta").waitFor();
+  await btn("Simular edición de nota autorizada").click();
+  await page.getByText("Lectura de prueba confirmada. Solo consulta.",{exact:true}).waitFor();
+  assert.equal(await consultation.count(),0);assert.equal(await authorizedArticle.evaluate(n=>n.textContent),"");
+  await inspectAuthorized("capture:n","citations");
+  await consultation.getByText("Literal privado ficticio QA actualizado.",{exact:true}).waitFor();
+  await consultation.getByText("Fragmento actual · captura histórica no habilitada",{exact:true}).waitFor();
+  await btn("Cerrar consulta").click();
+  await btn("Buscar referencias autorizadas").click();
+  await authorizedPicker.getByLabel("Categoría de referencias").selectOption("notes");
+  await authorizedPicker.getByLabel("Resultado de referencia").selectOption("note:n");
+  await btn("Simular fin de sesión autorizada").click();
+  await page.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
+  assert.equal(await authorizedPicker.isVisible(),false);
+  assert.equal(await authorizedPicker.locator("option").filter({hasText:"Nota autorizada ficticia"}).count(),0);
+  assert.equal(await authorizedPicker.locator(".if-ws-unified-preview").textContent(),"");
+  assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
+  assert.equal(await editor.innerText(),draft);
+  assert.equal(await editor.evaluate((node,previous)=>node===previous,authorizedEditor),true);
+  await authorizedArticle.dispose();await authorizedEditor.dispose();
+  await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

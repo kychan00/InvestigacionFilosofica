@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createEmulatorNotebookReadSession,createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
 import {createAuthorizedNotebookCatalog,createUnifiedReferenceCatalog} from "../js/workspace/application/unified-reference-catalog.js";
-import {createAuthorizedNotebookConsultation,createNotebookConsultation} from "../js/workspace/application/notebook-consultation.js";
+import {createAuthorizedNotebookConsultation,createAuthorizedNotebookSelectionConsultation,createNotebookConsultation} from "../js/workspace/application/notebook-consultation.js";
 import {createNotebookConsultationSession} from "../js/workspace/application/notebook-consultation-session.js";
 import {createLocalNotebookBlockDocument} from "../js/workspace/domain/block-document.js";
 import {createPageTree} from "../js/workspace/domain/page-tree.js";
@@ -85,4 +85,22 @@ test("invalidation observers clear consumer state on refresh and terminal owner 
  await session.read();assert.deepEqual(events,["refresh"]);session.invalidate();assert.deepEqual(events,["refresh","data"]);
  off();revoke();assert.deepEqual(events,["refresh","data"]);assert.deepEqual(removed,["refresh","data","owner"]);
  assert.throws(()=>session.subscribeInvalidation(()=>{}),{code:"SESSION_ENDED"});
+});
+
+test("selected authorized reference is inspected without creating a block or historical citation",async()=>{
+ const {session,pages,model,revoke}=setup(),before=model.snapshot();
+ const inspection=createAuthorizedNotebookSelectionConsultation({uid,scope,pageId:"a",pages,session});
+ await session.read();
+ assert.equal(inspection.describe("note:n").body,"Literal ficticio");
+ assert.equal(inspection.describe("capture:n").status,"Fragmento actual · captura histórica no habilitada");
+ assert.equal(inspection.describe("workLibrary:w").kind,"work");
+ assert.equal(inspection.describe("page:b").title,"Otra página");
+ assert.deepEqual(model.snapshot(),before);
+ revoke();assert.throws(()=>inspection.describe("page:b"),{code:"SESSION_ENDED"});
+});
+test("inspection never substitutes a removed note after confirmed refresh",async()=>{
+ const {session,pages,update}=setup();
+ const inspection=createAuthorizedNotebookSelectionConsultation({uid,scope,pageId:"a",pages,session});
+ await session.read();assert.equal(inspection.describe("note:n").available,true);
+ update([]);await session.read();assert.throws(()=>inspection.describe("note:n"),{code:"NOT_FOUND"});session.destroy();
 });

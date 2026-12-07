@@ -1,3 +1,4 @@
+import {createAuthorizedNotebookCatalog} from "./unified-reference-catalog.js";
 import {authorizedNotebookIdentity,currentAuthorizedNotebookProjection} from "./notebook-authorized-surfaces.js";
 import {validBlockId,validatePayload,isNotebookCitationBlock} from "../domain/block-schema.js";
 import {notebookCitationDetails} from "./notebook-citation-details.js";
@@ -54,7 +55,23 @@ function buildConsultation({model,uid,pages,readProjection},authorized){
    return freeze({...base,kind:"legacyCitation",title:"Cita académica V1",body:p.literal,details,available:true,sourceAvailable,
     status:"Captura anterior; se conserva su formato original.",notices:sourceAvailable?[]:["El origen no está disponible en este catálogo."]});
   }
-  const ref=p.ref;
+  return describeReference({ref:p.ref,projection,pages,base});
+ }
+ return Object.freeze({identity,pageId:model.pageId,describe});
+}
+// Inspect a selected result without inserting or fabricating a canonical block.
+export function createAuthorizedNotebookSelectionConsultation({uid,scope,pageId,pages,session}){
+ const identity=authorizedNotebookIdentity({uid,scope,session});
+ const catalog=createAuthorizedNotebookCatalog({uid,scope,pageId,pages,session});
+ return Object.freeze({describe(key){
+  const selected=catalog.select(key),projection=currentAuthorizedNotebookProjection(session,identity);
+  const base={id:"inspect:"+key,blockId:key,pageId,readOnly:true,supportedModes:modes,defaultMode:"side",synthetic:false};
+  const item=describeReference({ref:selected.entry.ref,projection,pages,base});
+  if(selected.entry.category==="citations")return freeze({...item,status:"Fragmento actual · captura histórica no habilitada"});
+  return item;
+ }});
+}
+function describeReference({ref,projection,pages,base}){
   const item=ref.kind==="page"?(pages.visible(ref.id)?pages.get(ref.id):null):projection.resolve(ref);
   if(!item)return freeze({...base,kind:"unavailable",title:"Referencia no disponible",body:"",details:[],available:false,status:"El vínculo se conserva.",notices:["El registro no está disponible en este ámbito."]});
   const details=[];let title=item.title?.trim()||item.source?.title,body="",status="",kind="";
@@ -71,6 +88,4 @@ function buildConsultation({model,uid,pages,readProjection},authorized){
    field(details,"Autoría registrada",authors(item.authors));field(details,"Año del registro",item.year);
   }
   return freeze({...base,kind,title,body,details,status,available:true,notices:[]});
- }
- return Object.freeze({identity,pageId:model.pageId,describe});
 }
