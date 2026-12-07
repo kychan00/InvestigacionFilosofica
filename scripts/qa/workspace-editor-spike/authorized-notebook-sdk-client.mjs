@@ -1,5 +1,5 @@
 // This route is served only by the explicitly enabled loopback QA server.
-import {signInWithEmailAndPassword,signOut,onIdTokenChanged} from "firebase/auth";
+import {signInWithEmailAndPassword,signOut,onIdTokenChanged,getIdToken} from "firebase/auth";
 import {openNotebookAuthClient} from "../firebase-emulator/workspace-notebook-auth-client.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
 import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
@@ -40,11 +40,12 @@ login.addEventListener("click",async()=>{
   const uid=driver.readContext().uid;
   session=createEmulatorNotebookReadSession({uid,scope,driver});
   if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
-  const existingModel=vault.take(uid,scope);
+  const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
   let surface;
-  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",onSwitchAccount:()=>void switchAccount(),onDispose:()=>driver.revoke()});}
-  catch(error){if(existingModel)vault.put(uid,scope,existingModel);throw error;}
+  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,onSwitchAccount:()=>void switchAccount(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});}
+  catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
   active={uid,driver,session,surface};panel.hidden=true;
+  if(session.ended||!driver.readContext())void switchAccount(true);
  }catch{
   session?.destroy();driver?.revoke();let signedOut=false;
   try{await signOut(harness.auth);signedOut=!harness.auth.currentUser;}catch{/* fail closed */}
@@ -52,20 +53,21 @@ login.addEventListener("click",async()=>{
  }
 });
 
-async function switchAccount(){
+async function switchAccount(forced=false){
  if(closed||switching||!active)return;
  const previous=active;
- if(!previous.surface.canLeave())return;
- if(!vault.hasRoom(previous.uid,scope)){status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
+ if(!forced&&!previous.surface.canLeave())return;
+ if(!vault.hasRoom(previous.uid,scope)){if(forced){previous.surface.destroy();active=null;login.disabled=true;panel.hidden=true;status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
  switching=true;login.disabled=true;
  // Keep only the canonical local model; no old picker, article or editor DOM.
  try{
-  vault.put(previous.uid,scope,previous.surface.model);
+  const recovery=previous.surface.captureRecovery(forced);
+  vault.put(previous.uid,scope,previous.surface.model,recovery);
   previous.session.destroy();
   previous.surface.destroy();previous.driver.revoke();active=null;
   await signOut(harness.auth);
   if(harness.auth.currentUser)throw Error("Sign-out not confirmed");
-  if(!closed){panel.hidden=false;login.disabled=false;status.textContent="Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
+  if(!closed){panel.hidden=false;login.disabled=false;status.textContent=forced?"Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.":"Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
  }catch{
   if(!closed){status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
  }finally{switching=false;}

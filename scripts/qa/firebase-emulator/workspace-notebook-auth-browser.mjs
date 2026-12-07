@@ -99,6 +99,29 @@ try{
  await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
  await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await editor.innerText(),draft);assert.equal(await page.evaluate(()=>performance.getEntriesByType("navigation").length),navigationCount);
+ // Actual emulator claim downgrade with forced token refresh while IME is active.
+ await editor.locator("p").first().click();
+ await editor.evaluate(node=>{
+  node.dispatchEvent(new CompositionEvent("compositionstart",{bubbles:true,cancelable:true,data:""}));
+  node.dispatchEvent(new CompositionEvent("compositionupdate",{bubbles:true,cancelable:true,data:"未確定 QA A"}));
+ });
+ await page.getByText("Componiendo texto…",{exact:true}).waitFor();
+ const revokedEditor=await editor.elementHandle();
+ await auth.updateUser(users[0].account.uid,{emailVerified:false});
+ await btn("Renovar token de prueba").evaluate(node=>node.click());
+ await status.getByText("Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.count(),0);assert.equal(await revokedEditor.evaluate(n=>n.textContent),"");await revokedEditor.dispose();
+ await login(users[1]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await page.getByLabel("Evidencia de edición interrumpida").count(),0);
+ assert.ok(!(await editor.innerText()).includes("Borrador QA."));
+ await btn("Cerrar sesión de prueba").click();
+ await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
+ await auth.updateUser(users[0].account.uid,{emailVerified:true});
+ await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.innerText(),draft);
+ assert.ok((await page.getByLabel("Evidencia de edición interrumpida").inputValue()).includes("未確定 QA A"));
+ await btn("Descartar evidencia de recuperación").click();
+ assert.equal(await page.getByLabel("Evidencia de edición interrumpida").count(),0);
  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
  for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
  console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));

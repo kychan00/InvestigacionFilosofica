@@ -7,10 +7,11 @@ import {createAuthorizedNotebookConsultationView} from "../../../js/workspace/co
 import {createUnifiedReferencePicker} from "../../../js/workspace/components/unified-reference-picker.js";
 import {createBlockDocument} from "../../../js/workspace/domain/block-document.js";
 import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
+import {createNotebookRevocationRecovery} from "./notebook-revocation-recovery.mjs";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 
 // Shared visual surface; caller owns session creation and authentication.
-export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null}){
+export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null}){
  const model=existingModel??createBlockDocument({scope,pageId});
  if(!existingModel)model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador local independiente del cuaderno."}]}});
  if(model.pageId!==pageId||model.scope.scopeKind!==scope.scopeKind||model.scope.projectId!==scope.projectId)throw Error("Invalid local draft scope");
@@ -22,11 +23,13 @@ status.tabIndex=-1;
 const main=document.createElement("div"),inlineSlot=document.createElement("div");
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
 let opened=null,disposed=false,reading=false;
-const ui=createTiptapEditorUI({model,allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
+const recovery=createNotebookRevocationRecovery(initialRecovery);
+const ui=createTiptapEditorUI({model,onCandidate:candidate=>recovery.observe(candidate),allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
 function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;life.listen(b,"click",fn);return b;}
 const search=button("Buscar referencias autorizadas",()=>{if(!reading&&!session.ended&&session.current&&!host.state){picker.open();search.setAttribute("aria-expanded","true");}});
 search.disabled=true;search.setAttribute("aria-expanded","false");
 const reload=button("Actualizar lectura autorizada",()=>{void load();});
+const renew=refreshToken?button("Renovar token de prueba",()=>{void Promise.resolve().then(refreshToken).catch(()=>{if(!disposed)status.textContent="No se pudo renovar la sesión de prueba.";});}):null;
 const change=fixtureEdit?button("Simular edición de nota autorizada",()=>{fixtureEdit();void load();}):null;
 const revoke=button(endLabel,()=>{
  if(onSwitchAccount){if(!ui.canSuspend())return;onSwitchAccount();return;}
@@ -52,23 +55,34 @@ function scrub(reason){
  picker.close();search.setAttribute("aria-expanded","false");search.disabled=true;
  if(opened){opened.node.replaceChildren();opened.saved=null;host.requestClose("invalidated");}
  search.disabled=true;
- if(session.ended){reload.disabled=true;if(change)change.disabled=true;revoke.disabled=true;}
+ if(session.ended){reload.disabled=true;if(change)change.disabled=true;if(renew)renew.disabled=true;revoke.disabled=true;}
  status.textContent=reason==="refresh"?"Confirmando lectura autorizada…":"Consulta y resultados retirados.";
 }
-life.addCleanup(session.subscribeInvalidation(scrub));
+life.addCleanup(session.subscribeInvalidation(reason=>{
+ scrub(reason);
+ if(reason==="owner"&&onRevoked&&!disposed){container.hidden=true;onRevoked();}
+}));
 async function load(){
  if(disposed||reading||session.ended)return;
  reading=true;reload.disabled=true;if(change)change.disabled=true;
  try{await session.read();if(!disposed&&!session.ended){status.textContent=readStatus;search.disabled=!!host.state;}}
- catch{if(!disposed)status.textContent="Lectura no disponible. No se conservaron resultados.";}
+ catch{if(!disposed&&!session.ended)status.textContent="Lectura no disponible. No se conservaron resultados.";}
  finally{reading=false;if(!disposed&&!session.ended){reload.disabled=false;if(change)change.disabled=false;}}
 }
 const label=document.createElement("p");label.textContent=labelText;
-const controls=document.createElement("div");controls.className="if-ws-editor-tools";controls.append(search,reload,...(change?[change]:[]),revoke);
-main.append(controls,picker.element,ui.element,inlineSlot);const container=document.createElement("section");container.append(label,host.element);root.append(container);ui.mount();host.mount();
+const controls=document.createElement("div");controls.className="if-ws-editor-tools";controls.append(search,reload,...(change?[change]:[]),...(renew?[renew]:[]),revoke);
+const recoveredPanel=document.createElement("section");recoveredPanel.setAttribute("aria-label","Recuperación privada de edición interrumpida");
+if(initialRecovery){
+ const heading=document.createElement("h3");heading.textContent="Edición interrumpida · revisión manual";
+ const message=document.createElement("p");message.textContent="Se conserva evidencia disponible, no una edición confirmada. Puede copiarla manualmente. Parte de una composición sin confirmar podría faltar.";
+ const field=document.createElement("textarea");field.readOnly=true;field.rows=6;field.setAttribute("aria-label","Evidencia de edición interrumpida");field.value=JSON.stringify(initialRecovery,null,2);
+ const discard=button("Descartar evidencia de recuperación",()=>{recovery.discard();field.value="";recoveredPanel.replaceChildren();recoveredPanel.hidden=true;});
+ recoveredPanel.append(heading,message,field,discard);
+}else recoveredPanel.hidden=true;
+main.append(controls,picker.element,recoveredPanel,ui.element,inlineSlot);const container=document.createElement("section");container.append(label,host.element);root.append(container);ui.mount();host.mount();
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
-function destroy(){if(disposed)return;disposed=true;scrub("closed");session.destroy();try{picker.destroy();}finally{try{ui.destroy();}finally{host.destroy();container.remove();life.dispose();onDispose();}}}
+function destroy(){if(disposed)return;disposed=true;for(const field of recoveredPanel.querySelectorAll("textarea"))field.value="";recoveredPanel.replaceChildren();scrub("closed");session.destroy();try{picker.destroy();}finally{try{const editable=ui.element.querySelector(".tiptap");try{ui.destroy();}finally{editable?.replaceChildren();ui.element.replaceChildren();}}finally{host.destroy();container.remove();}life.dispose();onDispose();}}}
 life.listen(window,"pagehide",destroy,{once:true});
-void load();return Object.freeze({destroy,canLeave:()=>!disposed&&ui.canSuspend(),get model(){return model;}});
+void load();return Object.freeze({destroy,canLeave:()=>!disposed&&ui.canSuspend(),captureRecovery:(forced=false)=>recovery.capture(forced&&!ui.isReady()),get model(){return model;}});
 }

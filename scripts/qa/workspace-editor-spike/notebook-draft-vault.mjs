@@ -8,13 +8,14 @@ export function createNotebookDraftVault({capacity=3}={}){
  }
  return Object.freeze({
   hasRoom(uid,scope){return drafts.has(valid(uid,scope))||drafts.size<capacity;},
-  put(uid,scope,model){
+  put(uid,scope,model,recovery=null){
    const key=valid(uid,scope);
    if(!model||typeof model.snapshot!=="function"||model.scope?.scopeKind!==scope.scopeKind||model.scope?.projectId!==scope.projectId)throw TypeError("Invalid draft scope");
    if(!drafts.has(key)&&drafts.size>=capacity)throw Error("Draft capacity reached");
-   drafts.set(key,model);
+   drafts.set(key,Object.freeze({model,recovery}));
   },
-  take(uid,scope){const key=valid(uid,scope),model=drafts.get(key)??null;drafts.delete(key);return model;},
+  take(uid,scope){const key=valid(uid,scope),entry=drafts.get(key)??null;drafts.delete(key);return entry?.model??null;},
+  takeEntry(uid,scope){const key=valid(uid,scope),entry=drafts.get(key)??null;drafts.delete(key);return entry;},
   clear(){drafts.clear();},
   get size(){return drafts.size;}
  });
