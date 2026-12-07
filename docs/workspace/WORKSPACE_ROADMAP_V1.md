@@ -114,3 +114,7 @@ APA HTML, BibTeX/BibLaTeX UTF-8, RIS y CSL-JSON desde revisión confirmada, sin 
 ## 06A.5 — auditoría transversal (primer corte)
 
 Inventario con fence de ámbito previo a datos, identidad/etiquetas diferenciadas, validación canónica, incidencias visibles, actualización estricta, paginación, DOI/URL verbatim y retirada de revisión obsoleta. Siete unitarios diferidos. Cierre estático adicional previo a 06B; no ejecutar CI ni activar producción.
+
+## 06A.5b — recursos y propuesta de persistencia
+
+Límites incrementales, revisión paginada y cierre reforzado; dos regresiones diferidas. [Diseño 06B](WORKSPACE_READING_PERSISTENCE_V1.md): wsReading en asignación existente, CAS/epoch y reglas explícitas; sin Firebase, migración ni producción. Próximo: 06B.1 contrato puro y simulación, con validación acumulada solo bajo autorización.

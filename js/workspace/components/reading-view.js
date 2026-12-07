@@ -79,7 +79,7 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
  }
  function render(){
   if(life.disposed)return;
-  rowsLife.reset();list.replaceChildren();
+  try{rowsLife.reset();}finally{list.replaceChildren();}
   const result=filterReadingRows(plan.list(),{query:search.input.value.slice(0,240),role:roleFilter.input.value,status:statusFilter.input.value,offset});
   offset=result.offset;count.textContent=result.total?"Lecturas "+(offset+1)+"–"+(offset+result.rows.length)+" de "+result.total:"No hay lecturas coincidentes.";
   previous.update({disabled:result.previousOffset===null});next.update({disabled:result.nextOffset===null});nav.hidden=result.total<=20;
@@ -94,5 +94,5 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
   }
  }
  render();
- return Object.freeze({element,get hasPending(){return draft!==null;},destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();element.replaceChildren();element.remove();}}}});
+ return Object.freeze({element,get hasPending(){return draft!==null;},destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();search.input.value="";element.replaceChildren();element.remove();}}}});
 }

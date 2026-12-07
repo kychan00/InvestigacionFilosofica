@@ -96,3 +96,20 @@ test("same-title sources have distinct review keys and distinguishable inventory
  assert.notEqual(items[0].key,items[1].key);assert.notEqual(items[0].displayTitle,items[1].displayTitle);
  bibliography.close();assert.throws(()=>listReadingExportSources({bibliography}),{code:"SESSION_ENDED"});
 });
+
+test("inventory enforces a cumulative candidate ceiling before scanning further pages",()=>{
+ const bibliography=bib();let visits=0;
+ // Synthetic models expose the same local contract; reuse a real validated
+ // citation payload, but simulate many distinct historical page inventories.
+ const sample=historical(),block=sample.get("c");
+ const documents=Array.from({length:15},(_,i)=>({
+  ...sample,pageId:"page-"+i,active(){visits++;return Array.from({length:500},(_,j)=>({...block,id:"c-"+j}));}
+ }));
+ assert.throws(()=>listReadingExportSources({bibliography,documents}),{code:"LIMIT"});
+ assert.ok(visits<documents.length);
+});
+test("confirmation rejects oversized decision envelopes before reading sources",()=>{
+ const bibliography=bib(),r=prepare({bibliography,selections:[selection()]});
+ const oversized=Array.from({length:501},()=>decisions(r)[0]);
+ assert.throws(()=>done(bibliography,r,{decisions:oversized}),{code:"INVALID"});
+});

@@ -6,13 +6,21 @@ import {buildReadingExchangeFiles,readingExchangeWarnings} from "./reading-bibli
 // 06A.4a: explicitly selected bibliographic sources, local synthetic scope.
 // No I/O, clipboard, storage or remote authorization. The review is not a
 // claim that a registered or private edition has actually been consulted.
-const MAX_SELECTION=500,MAX_BYTES=8*1024*1024;
+const MAX_SELECTION=500,MAX_INVENTORY=6000,MAX_BYTES=8*1024*1024;
 const plain=v=>v!==null&&typeof v==="object"&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const shape=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 const size=v=>new TextEncoder().encode(typeof v==="string"?v:JSON.stringify(v)).length;
 const invalid=()=>fail("INVALID","Selección bibliográfica incompatible.");
 function bounded(v){if(size(v)>MAX_BYTES)fail("LIMIT","Revisión bibliográfica supera el presupuesto local.");return freeze(v);}
+// Account before appending, not after building a potentially huge array.
+function collector(maxCount,initialBytes=2){
+ const values=[];let bytes=initialBytes;
+ return {values,add(value){
+  if(values.length>=maxCount||bytes+size(value)+1>MAX_BYTES)fail("LIMIT","Revisión bibliográfica supera el presupuesto local.");
+  bytes+=size(value)+1;values.push(value);
+ }};
+}
 function selectedIdentity(s){
  if(!plain(s))invalid();
  if(["registered","privateRecord"].includes(s.origin)&&shape(s,["origin","ref"])){
@@ -62,25 +70,27 @@ function context(bibliography,documents){
 }
 export function listReadingExportSources({bibliography,documents=[]}){
  const {pages}=context(bibliography,documents);
- const items=[];
+ const inventory=collector(MAX_INVENTORY),items=inventory.values;
  for(const row of bibliography.list()){
-  items.push({selection:{origin:"registered",ref:row.ref},title:row.title});
-  if(row.privateStatus!=="absent")items.push({selection:{origin:"privateRecord",ref:row.ref},title:row.title});
+  inventory.add({selection:{origin:"registered",ref:row.ref},title:row.title});
+  if(row.privateStatus!=="absent")inventory.add({selection:{origin:"privateRecord",ref:row.ref},title:row.title});
  }
  for(const model of pages.values())for(const block of model.active())if(isNotebookCitationBlock(block))
-  items.push({selection:{origin:"historicalCitation",pageId:model.pageId,blockId:block.id},title:block.payload.bibliography?.title||block.payload.sourceSnapshot.title});
+  inventory.add({selection:{origin:"historicalCitation",pageId:model.pageId,blockId:block.id},title:block.payload.bibliography?.title||block.payload.sourceSnapshot.title});
  const counts=new Map(),ordinals=new Map();
  const label=i=>JSON.stringify([i.selection.origin,i.title]);
  for(const item of items)counts.set(label(item),(counts.get(label(item))??0)+1);
- return bounded(items.map(item=>{
+ const labeled=collector(MAX_INVENTORY);
+ for(const item of items){
   const k=label(item),n=(ordinals.get(k)??0)+1;ordinals.set(k,n);
-  return {...item,key:selectedIdentity(item.selection),displayTitle:counts.get(k)>1?item.title+" · Fuente "+n+" de "+counts.get(k):item.title};
- }));
+  labeled.add({...item,key:selectedIdentity(item.selection),displayTitle:counts.get(k)>1?item.title+" · Fuente "+n+" de "+counts.get(k):item.title});
+ }
+ return bounded(labeled.values);
 }
 export function prepareReadingBibliographyExport({bibliography,documents=[],selections}){
  const {identity,pages}=context(bibliography,documents);
  if(!Array.isArray(selections)||!selections.length||selections.length>MAX_SELECTION)invalid();
- const seen=new Set(),entries=[];
+ const seen=new Set(),reviewEntries=collector(MAX_SELECTION,512+size(identity)),entries=reviewEntries.values;
  for(const input of selections){
   const key=selectedIdentity(input);
   if(seen.has(key))invalid();seen.add(key);
@@ -94,17 +104,17 @@ export function prepareReadingBibliographyExport({bibliography,documents=[],sele
    // Keep bibliographic provenance but never export the literal of a note
    // or its locator in a bibliography-only file.
    const metadata={sourceRef:c.sourceRef,noteRef:c.noteRef,noteRevision:c.noteRevision??null,blockRevision:block.revision,sourceSnapshot:c.sourceSnapshot,consultedEdition:c.consultedEdition,bibliography:c.bibliography};
-   entries.push(entry(selection,key,c.bibliography?.title||c.sourceSnapshot.title,metadata,preview.reference,preview.warnings));
+   reviewEntries.add(entry(selection,key,c.bibliography?.title||c.sourceSnapshot.title,metadata,preview.reference,preview.warnings));
   }else{
    const row=bibliography.get(selection.ref),record=row[selection.origin];
-   if(!record)entries.push(entry(selection,key,row.title,{availability:selection.origin==="privateRecord"?row.privateStatus:"unavailable"},null,["La ficha seleccionada no está disponible o es incompatible."]));
-   else entries.push(entry(selection,key,row.title,{fields:record.fields,consultation:row.consultation,...(record.source?{source:record.source}:{})},record.apa.referenceReady?record.apa.reference:null,record.apa.warnings));
+   if(!record)reviewEntries.add(entry(selection,key,row.title,{availability:selection.origin==="privateRecord"?row.privateStatus:"unavailable"},null,["La ficha seleccionada no está disponible o es incompatible."]));
+   else reviewEntries.add(entry(selection,key,row.title,{fields:record.fields,consultation:row.consultation,...(record.source?{source:record.source}:{})},record.apa.referenceReady?record.apa.reference:null,record.apa.warnings));
   }
  }
  return bounded({schemaVersion:1,kind:"readingBibliographyReview",identity:JSON.parse(JSON.stringify(identity)),entries});
 }
 export function confirmReadingBibliographyExport({bibliography,documents=[],review,decisions,confirmed}){
- if(confirmed!==true||review?.kind!=="readingBibliographyReview"||!Array.isArray(review.entries)||!Array.isArray(decisions))invalid();
+ if(confirmed!==true||review?.kind!=="readingBibliographyReview"||!Array.isArray(review.entries)||review.entries.length>MAX_SELECTION||!Array.isArray(decisions)||decisions.length>MAX_SELECTION)invalid();
  if(!equal(review.identity,bibliography?.identity))fail("CONFLICT","El ámbito de revisión cambió.");
  const fresh=prepareReadingBibliographyExport({bibliography,documents,selections:review.entries.map(e=>e.selection)});
  if(!equal(review,fresh))fail("CONFLICT","La bibliografía cambió; revise nuevamente las referencias.");

@@ -13,13 +13,17 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
  const body=E("div",{className:"if-ws-reading-export-items"});
  const element=E("section",{className:"if-ws-reading-export",attrs:{"aria-label":"Exportación bibliográfica"},children:[heading,note,feedback,body]});
  const selected=new Map(),decisions=new Map(),labels=new Map();
- let review=null,result=null,offset=0,closed=false,output=null;
+ let review=null,offset=0,reviewOffset=0,closed=false,output=null;
  const urls=new Map();
- function clearUrls(){for(const url of urls.values())doc.defaultView.URL.revokeObjectURL(url);urls.clear();}
+ function clearUrls(){
+  const previous=[...urls.values()];urls.clear();
+  for(const url of previous){try{doc.defaultView.URL.revokeObjectURL(url);}catch{/* Attempt every release; URL failure must not prevent DOM cleanup. */}}
+ }
  function clearStage(){
   clearUrls();
   if(output)output.value="";
-  output=null;result=null;stage.reset();body.replaceChildren();feedback.textContent="";
+  output=null;
+  try{stage.reset();}finally{body.replaceChildren();feedback.textContent="";}
  }
  function button(label,onPress,variant="secondary"){
   const b=createButton({label,onPress,variant},doc);stage.addCleanup(()=>b.destroy());return b;
@@ -40,7 +44,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   const next=button("Siguientes fuentes",()=>{offset+=20;showSelection();});
   const prev=button("Fuentes anteriores",()=>{offset=Math.max(0,offset-20);showSelection();});
   const prepare=button("Revisar selección",()=>{
-   try{review=prepareReadingBibliographyExport({bibliography,documents,selections:[...selected.values()]});showReview();}
+   try{review=prepareReadingBibliographyExport({bibliography,documents,selections:[...selected.values()]});reviewOffset=0;decisions.clear();showReview();}
    catch{feedback.textContent="No se pudo preparar la revisión. Compruebe las fuentes seleccionadas.";}
   },"primary");
   function refresh(){count.textContent=selected.size+" fuentes seleccionadas · "+items.length+" disponibles";prepare.update({disabled:!selected.size});}
@@ -61,7 +65,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   return confirmReadingBibliographyExport({bibliography,documents,review,decisions:[...decisions.values()],confirmed:true});
  }
  function showReview(){
-  clearStage();decisions.clear();
+  clearStage();
   const confirm=button("Confirmar bibliografía",()=>{
    try{const confirmed=confirmCurrent();showResult(confirmed);}
    catch{feedback.textContent="La revisión cambió o no está completa. Vuelva a seleccionar las fuentes.";}
@@ -72,20 +76,30 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
    confirm.update({disabled:chosen.length!==review.entries.length||!chosen.some(d=>d.include)||review.entries.some(e=>{const d=decisions.get(e.key);return !d||d.include&&(e.reference===null||e.warnings.length&&!d.acknowledgeWarnings);})});
   }
   body.append(E("p",{text:"Decida incluir o excluir cada referencia. Las incompletas deben excluirse expresamente."}));
-  for(const entry of review.entries){
+  const total=review.entries.length;
+  body.append(E("p",{className:"if-ws-kicker",text:"Referencias "+(reviewOffset+1)+"–"+Math.min(total,reviewOffset+20)+" de "+total}));
+  for(const entry of review.entries.slice(reviewOffset,reviewOffset+20)){
    const label=origins[entry.selection.origin]+" · "+(labels.get(entry.key)??entry.title);
    const article=E("article",{className:"if-ws-reading-export-item",attrs:{"aria-label":label},children:[E("h3",{text:label}),E("p",{text:entry.reference??"Referencia incompleta"})]});
    for(const warning of entry.warnings)article.append(E("p",{className:"if-ws-kicker",text:warning}));
    const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Decisión"},children:[E("option",{text:"Decidir",attrs:{value:""}}),E("option",{text:"Incluir",attrs:{value:"include",disabled:entry.reference===null}}),E("option",{text:"Excluir",attrs:{value:"exclude"}})]});
-   let ack=false;
+   const saved=decisions.get(entry.key);
+   select.value=saved?saved.include?"include":"exclude":"";
+   let ack=saved?.acknowledgeWarnings??false;
    function change(){
     if(!select.value)decisions.delete(entry.key);
     else decisions.set(entry.key,{key:entry.key,include:select.value==="include",acknowledgeWarnings:ack});
     refresh();
    }
    stage.listen(select,"change",change);article.append(E("label",{children:[E("span",{text:"Decisión"}),select]}));
-   if(entry.warnings.length)article.append(checkbox("He revisado las advertencias",false,checked=>{ack=checked;change();}));
+   if(entry.warnings.length)article.append(checkbox("He revisado las advertencias",ack,checked=>{ack=checked;change();}));
    body.append(article);
+  }
+  if(total>20){
+   const prev=button("Referencias anteriores",()=>{reviewOffset-=20;showReview();});
+   const next=button("Referencias siguientes",()=>{reviewOffset+=20;showReview();});
+   prev.update({disabled:reviewOffset===0});next.update({disabled:reviewOffset+20>=total});
+   body.append(E("div",{className:"if-ws-reading-actions",children:[prev.element,next.element]}));
   }
   body.append(E("div",{className:"if-ws-reading-actions",children:[back.element,confirm.element]}));refresh();
  }
@@ -94,7 +108,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   catch{showSelection();feedback.textContent="Las fuentes cambiaron o dejaron de estar disponibles. Prepare una nueva revisión.";return null;}
  }
  function showResult(confirmed){
-  clearStage();result=confirmed;
+  clearStage();const result=confirmed;
   output=E("textarea",{className:"if-ui-input",attrs:{readonly:true,rows:8,"aria-label":"Bibliografía APA generada"}});
   output.value=result.files[0].content;
   stage.listen(output,"copy",event=>{if(!freshResult())event.preventDefault();});
@@ -125,7 +139,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
  showSelection();
  return Object.freeze({element,focus(){heading.focus();},destroy(){
   if(closed)return;closed=true;
-  try{clearUrls();if(output)output.value="";output=null;review=null;result=null;decisions.clear();selected.clear();labels.clear();}
-  finally{try{stage.dispose();}finally{life.dispose();element.replaceChildren();element.remove();}}
+  try{clearUrls();if(output)output.value="";output=null;review=null;decisions.clear();selected.clear();labels.clear();}
+  finally{try{stage.dispose();}finally{try{life.dispose();}finally{element.replaceChildren();element.remove();}}}
  }});
 }

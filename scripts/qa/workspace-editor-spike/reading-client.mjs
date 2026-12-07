@@ -63,4 +63,6 @@ root.append(host.element);
 try{if(!ui.mount()||!host.mount())throw Error("Reading lab mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
+// A restored back/forward cache would otherwise show a destroyed editor.
+window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
 life.listen(window,"pagehide",destroy,{once:true});
