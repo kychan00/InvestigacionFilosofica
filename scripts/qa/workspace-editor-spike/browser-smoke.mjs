@@ -510,6 +510,43 @@ try{
   await page.setViewportSize({width:1440,height:900});await presentation.selectOption("inline");await btn("Cerrar consulta").click();
   assert.equal(await editor.evaluate((n,p)=>n===p,writingEditor),true);
   assert.equal(await editor.evaluate(n=>n.textContent),writingText);await writingEditor.dispose();
+  // A14: optional intellectual journal and project tasks, one editor.
+  await page.goto(base+"/readings?organization=1");await page.setViewportSize({width:1440,height:900});
+  const orgEditor=await editor.elementHandle(),orgText=await editor.evaluate(n=>n.textContent);
+  await btn("Bitácora y tareas").click();
+  const org=page.getByRole("region",{name:"Bitácora y tareas",exact:true});
+  await org.getByRole("button",{name:"Registrar reflexión",exact:true}).click();
+  await org.getByLabel("Reflexión",{exact:true}).fill("Cambio de perspectiva QA");
+  await btn("Cerrar consulta").click();await org.getByLabel("Reflexión",{exact:true}).waitFor();
+  assert.equal(await org.getByLabel("Reflexión",{exact:true}).inputValue(),"Cambio de perspectiva QA");
+  await org.getByRole("button",{name:"Guardar reflexión",exact:true}).click();
+  await org.locator('[data-journal-kind="reflection"]').getByText("Cambio de perspectiva QA",{exact:true}).waitFor();
+  await org.getByRole("button",{name:"Tareas",exact:true}).click();
+  await org.getByRole("button",{name:"Nueva tarea",exact:true}).click();
+  await org.getByLabel("Título de tarea",{exact:true}).fill("Revisar argumento QA");
+  await org.getByRole("button",{name:"Guardar tarea",exact:true}).click();
+  await org.getByText("Pendiente · Sin fecha",{exact:true}).waitFor();
+  await org.getByRole("button",{name:"Editar tarea",exact:true}).click();
+  await org.getByLabel("Estado de tarea",{exact:true}).selectOption("done");
+  await org.getByRole("button",{name:"Guardar tarea",exact:true}).click();
+  await org.getByText("Terminada · Sin fecha",{exact:true}).waitFor();
+  await org.getByRole("button",{name:"Bitácora",exact:true}).click();
+  await org.locator('[data-journal-kind="technical"]').getByText("Estado: Pendiente → Terminada",{exact:true}).waitFor();
+  assert.equal(await org.locator('[data-journal-kind="reflection"]').count(),1);
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+  }
+  await page.setViewportSize({width:1440,height:900});await presentation.selectOption("inline");await btn("Cerrar consulta").click();
+  assert.equal(await editor.evaluate((n,p)=>n===p,orgEditor),true);assert.equal(await editor.evaluate(n=>n.textContent),orgText);await orgEditor.dispose();
+  await btn("Escritura y respaldo").click();await writing.getByRole("button",{name:"Preparar copia del proyecto",exact:true}).click();
+  await writing.getByText(/1 tareas · 3 entradas de bitácora/).waitFor();
+  await writing.getByRole("button",{name:"Importar investigación",exact:true}).click();
+  await writing.getByRole("button",{name:"Revisar copia recién preparada",exact:true}).click();
+  await writing.getByRole("button",{name:"Restaurar en proyecto nuevo",exact:true}).click();
+  await writing.getByText("Proyecto restaurado localmente",{exact:true}).waitFor();
+  await writing.getByText(/1 tareas · 3 entradas de bitácora/).waitFor();
+  await btn("Cerrar consulta").click();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas, board, writing and restore"}));
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas, board, writing, restore and organization"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

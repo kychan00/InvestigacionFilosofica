@@ -221,3 +221,8 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 .if-ws-project-writing :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
 .if-ws-project-writing textarea{resize:vertical;}
 .if-ws-project-writing .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+
+/* 12: private organization uses the existing bounded review layout. */
+.if-ws-organization,.if-ws-organization>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-organization :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-organization-text{white-space:pre-wrap;overflow-wrap:anywhere;}

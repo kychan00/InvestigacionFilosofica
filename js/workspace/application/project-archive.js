@@ -1,3 +1,4 @@
+import {validateOrganizationArchive} from "./research-organization.js";
 import {decodeWorkspaceBackup,BACKUP_MAX_BYTES} from "./workspace-backup.js";
 import {createNotebookProjection} from "./notebook-projection.js";
 import {validateReadingState} from "./reading-plan.js";
@@ -63,7 +64,7 @@ function canonicalNote(raw){
  if(revision!==null&&!integer(revision,1))invalid();
  return {id:raw.id,schemaVersion:NOTE_SCHEMA_VERSION,source:checkedSource(raw.source),...fields,revision};
 }
-export function captureProjectArchive({uid,scope,project,snapshot,readProjection,workspaceText,protocol,concepts,arguments:argumentRegister,readingPlan,bibliography,graph}){
+export function captureProjectArchive({uid,scope,project,snapshot,readProjection,workspaceText,protocol,concepts,arguments:argumentRegister,readingPlan,bibliography,graph,organization=null}){
  const owner={...validateScope(scope)},identity={uid,scope:owner,synthetic:true};
  if(owner.scopeKind!=="project"||!validId(uid)||snapshot?.synthetic!==true||snapshot.uid!==uid||snapshot.projectId!==owner.projectId||typeof readProjection!=="function")fail("READ_ONLY","Proyecto sintético requerido.");
  const p=readProjection();for(const item of [p,protocol,concepts,argumentRegister,readingPlan,bibliography,graph])assertIdentity(item,identity);
@@ -85,7 +86,9 @@ export function captureProjectArchive({uid,scope,project,snapshot,readProjection
  const bibliographies=bibliography.list().filter(r=>r.privateStatus==="available").map(r=>({id:r.ref.id,...r.privateRecord.fields}));
  const library=array(snapshot.library,2000).filter(r=>libraryIds.has(r.id)).map(canonicalWork);
  const works=array(snapshot.works,2000).map(canonicalWork),notes=array(snapshot.notes,2000).map(canonicalNote);
- const data={format:FORMAT,schemaVersion:1,scope:owner,exclusions,project:{researchQuestion:protocol.question(project)},workspace:w.data,notebook:{library,works,notes,bibliographies,readings},academic,graph:graphState};
+ if(organization!==null)assertIdentity(organization,identity);
+ const organizationState=organization===null?null:validateOrganizationArchive(organization.exportState());
+ const data={format:FORMAT,schemaVersion:organizationState===null?1:2,scope:owner,exclusions,project:{researchQuestion:protocol.question(project)},workspace:w.data,notebook:{library,works,notes,bibliographies,readings},academic,graph:graphState,...(organizationState===null?{}:{organization:organizationState})};
  const text=JSON.stringify(data,null,2);
  return {text,summary:decodeProjectArchive(text).summary};
 }
@@ -94,8 +97,9 @@ export function captureProjectArchive({uid,scope,project,snapshot,readProjection
 export function decodeProjectArchive(text){
  if(typeof text!=="string"||text.length>MAX||size(text)>MAX)fail("LIMIT","Archivo de proyecto supera 20 MiB.");
  let d;try{d=JSON.parse(text);}catch{invalid();}inspectJson(d);
- if(!exact(d,["format","schemaVersion","scope","exclusions","project","workspace","notebook","academic","graph"]))invalid();
- if(d.format!==FORMAT||d.schemaVersion!==1)fail("UNSUPPORTED","Versión de archivo de proyecto no compatible.");
+ if(d?.format!==FORMAT||![1,2].includes(d?.schemaVersion))fail("UNSUPPORTED","Versión de archivo de proyecto no compatible.");
+ if(!exact(d,["format","schemaVersion","scope","exclusions","project","workspace","notebook","academic","graph",...(d.schemaVersion===2?["organization"]:[])]))invalid();
+ const organization=d.schemaVersion===2?validateOrganizationArchive(d.organization):null;
  const scope=validateScope(d.scope);
  if(scope.scopeKind!=="project"||!equal(d.exclusions,exclusions)||!exact(d.project,["researchQuestion"])||
  !(d.project.researchQuestion===null||typeof d.project.researchQuestion==="string"&&d.project.researchQuestion.length<=1200))invalid();
@@ -128,5 +132,5 @@ export function decodeProjectArchive(text){
  array(g.noteBoards,2000);unique(g.noteBoards,r=>{if(!exact(r,["id","position"])||!noteIds.has(r.id)||!equal(r.position,boardPosition(r.position)))invalid();return r.id;});
  const libraryIds=refsIn([d.workspace,a]);
  if(n.library.some(r=>!libraryIds.has(r.id)))invalid();
- return freeze({data:d,summary:{...w.summary,restorable:false,workspaceSchemaRestorable:w.summary.restorable,library:n.library.length,works:n.works.length,notes:n.notes.length,bibliographies:n.bibliographies.length,concepts:a.concepts.length,arguments:a.arguments.length,noteLinks:g.noteLinks.length,noteBoards:g.noteBoards.length,requiresImportValidation:true}});
+ return freeze({data:d,summary:{...w.summary,restorable:false,workspaceSchemaRestorable:w.summary.restorable,library:n.library.length,works:n.works.length,notes:n.notes.length,bibliographies:n.bibliographies.length,concepts:a.concepts.length,arguments:a.arguments.length,noteLinks:g.noteLinks.length,noteBoards:g.noteBoards.length,...(organization?{tasks:organization.tasks.length,journalEntries:organization.journal.length}:{}),requiresImportValidation:true}});
 }

@@ -1,3 +1,4 @@
+import {createSyntheticResearchOrganization} from "./research-organization.js";
 import {decodeProjectArchive} from "./project-archive.js";
 import {createMemoryWorkspaceRepository} from "./memory-workspace-repository.js";
 import {createNotebookProjection} from "./notebook-projection.js";
@@ -27,7 +28,7 @@ export function prepareSyntheticProjectRestore({text,actor,targetScope,allocateI
  if(!summary.workspaceSchemaRestorable)fail("UNSUPPORTED","Hay bloques de versión desconocida; conserve el archivo original.");
  const n=data.notebook,a=data.academic,w=data.workspace.confirmed;
  const originalIds=new Set([data.scope.projectId,...w.pages.map(r=>r.id),...w.documents.flatMap(d=>d.blocks.map(r=>r.id)),...w.checkpoints.map(r=>r.id),
-  ...n.library.map(r=>r.id),...n.works.map(r=>r.id),...n.notes.flatMap(r=>[r.id,r.source.workId]),...a.concepts.map(r=>r.id),...a.arguments.map(r=>r.id)]);
+  ...n.library.map(r=>r.id),...n.works.map(r=>r.id),...n.notes.flatMap(r=>[r.id,r.source.workId]),...a.concepts.map(r=>r.id),...a.arguments.map(r=>r.id),...(data.organization?.tasks??[]).map(r=>r.id)]);
  // Reserve dangling IDs as well; no new record may impersonate one.
  const stack=[data.workspace,a];
  while(stack.length){const v=stack.pop();if(!v||typeof v!=="object")continue;if(typeof v.id==="string")originalIds.add(v.id);for(const x of Object.values(v))if(x&&typeof x==="object")stack.push(x);}
@@ -93,6 +94,8 @@ export function prepareSyntheticProjectRestore({text,actor,targetScope,allocateI
  if(bibliography.issues().length)fail("INVALID","Bibliografía restaurada incompatible.");
  const graph=createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,concepts,arguments:args,restoreRevision:data.graph.revision});
  graph.view(project);
+ const org=data.organization;
+ const organization=createSyntheticResearchOrganization({uid,scope,restoreState:org?{...org,tasks:org.tasks.map(r=>({...r,id:alloc("task",r.id)})),journal:org.journal.map(e=>e.kind==="technical"?{...e,taskId:alloc("task",e.taskId)}:{...e})}:null});
  const mappings=new Map();
  function includeRef(r){if(!r||r.kind==="page")return;const dest=remapRef(r,externalKinds);mappings.set(key(r.kind,r.id),{from:r,to:dest});}
  for(const b of [...w.documents.flatMap(d=>d.blocks),...w.checkpoints.map(h=>h.snapshot)]){
@@ -108,13 +111,13 @@ export function prepareSyntheticProjectRestore({text,actor,targetScope,allocateI
  const report=freeze({ready:plan.report.ready,scope,sourceScope:data.scope,workspace:plan.report,unavailableReferences:[...missing.values()],requiresReview:true,synthetic:true});
  const idMap=freeze([...allocated.values()].map(r=>({...r})));
  let state="prepared";
- function closeModels(){graph.close();readingPlan.close();bibliography.close();args.close();concepts.close();protocol.close();repo.control.closeAll();}
+ function closeModels(){organization.close();graph.close();readingPlan.close();bibliography.close();args.close();concepts.close();protocol.close();repo.control.closeAll();}
  function cancel(){if(state!=="prepared")return false;state="cancelled";closeModels();return true;}
  function confirm({confirmed}={}){
   if(state!=="prepared"||confirmed!==true||!report.ready)fail("INVALID","Confirme un plan de restauración vigente y completo.");
   repo.control.commitImport(plan);state="restored";
   const session=repo.connect({uid,emailVerified:true},scope);
-  return Object.freeze({project,scope,snapshot,projection,protocol,concepts,arguments:args,readingPlan,bibliography,graph,session,recovery:plan.recovery,close(){if(state==="restored"){state="closed";closeModels();}}});
+  return Object.freeze({project,scope,snapshot,projection,protocol,concepts,arguments:args,readingPlan,bibliography,graph,organization,session,recovery:plan.recovery,close(){if(state==="restored"){state="closed";closeModels();}}});
  }
  return Object.freeze({report,idMap,confirm,cancel});
 }

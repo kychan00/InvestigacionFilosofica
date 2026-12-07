@@ -47,3 +47,8 @@ Ruta opt-in loopback `/readings?writing=1` (incluye Atlas y registros). Una cons
 En el modo opt-in, `confirmReadingBibliographyExport` conserva decisiones por cada fuente. Agrupa solo capturas históricas con misma referencia tipada a obra, declaración de edición con año conocido, bibliografía y referencia renderizada idénticas. Nunca agrupa por título, por texto APA solo, por año ausente, por identidad distinta ni entre procedencias registradas/privadas/históricas. Manifiesto guarda todas las entradas incluidas y excluidas y editionGroups; APA, HTML, RIS, BibLaTeX y CSL emiten un representante por grupo. No declara identidad filológica probada; mismas declaraciones pueden ocultar diferencias desconocidas. No reescribe el escrito ni las citas. El modo anterior permanece por defecto.
 
 Lectura del archivo con límite de 20 MiB, sin subida o red; operaciones de archivo solo en interacción explícita; URLs blob se revocan y contenido de consulta se retira al cerrar; plan y fixture cancelados/cerrados al abandonar la vista. No cifrado ni autenticidad. Tres unitarios nuevos y ampliación de smoke A12/A13 (ambos motores, 24 combinaciones visuales), pendientes de ejecutar. Fase 11 abordada a nivel candidato local; pendientes validación, integración autorizada y G6, restauración durable integral y soporte de metadatos legacy fuera del contrato. Siguiente fase 12.
+
+
+## Fase 12 — extensión project V2
+
+Archivo de proyecto V2 añade organización versionada cuando existe, sin alterar el documento workspace V1. V1 anterior restaura organización vacía. Remapea tareas y eventos técnicos, preserva reflexiones/fechas sin replay. Ver [organización](WORKSPACE_ORGANIZATION_V1.md). Sin validación ejecutada.

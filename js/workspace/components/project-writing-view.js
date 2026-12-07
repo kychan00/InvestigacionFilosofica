@@ -51,7 +51,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
   body.append(E("p",{text:"El archivo es una instantánea explícita del estado confirmado del modelo local. La vista Markdown no es restaurable; conserva la cita y sus datos de edición."}),button("Preparar copia del proyecto",prepare,stage,"primary").element);
   if(!saved)return;
   const checked=decodeProjectArchive(saved),summary=checked.summary;
-  body.append(E("p",{text:summary.pages+" páginas · "+summary.blocks+" bloques · "+summary.notes+" notas · "+summary.concepts+" registros conceptuales · "+summary.arguments+" formulaciones"}),button("Descargar respaldo JSON",()=>download("investigacion-project.json",saved,"application/json")).element);
+  body.append(E("p",{text:summary.pages+" páginas · "+summary.blocks+" bloques · "+summary.notes+" notas · "+summary.concepts+" registros conceptuales · "+summary.arguments+" formulaciones"+(summary.tasks===undefined?"":" · "+summary.tasks+" tareas · "+summary.journalEntries+" entradas de bitácora")}),button("Descargar respaldo JSON",()=>download("investigacion-project.json",saved,"application/json")).element);
   const md=exportWorkspaceMarkdown(JSON.stringify(checked.data.workspace));fileList(md.files);
   body.append(E("p",{text:"Advertencias de Markdown: "+(md.report.warnings.join(" · ")||"ninguna")+". Los checkpoints y borradores pendientes no forman parte del escrito confirmado."}));
  }
@@ -69,7 +69,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
    const missing=[...r.unavailableReferences.map(x=>x.from.kind+" · "+x.from.id),...(r.workspace.unavailable??[]).filter(x=>x.unavailableNoteRevisions.length).map(x=>x.from.kind+" · "+x.from.id+" · revisiones: "+x.unavailableNoteRevisions.join(", "))];
    if(missing.length){const details=E("details",{children:[E("summary",{text:"Referencias no disponibles"}),E("ul",{children:missing.map(s=>E("li",{text:s}))})]});body.append(details);}
    const confirm=button("Restaurar en proyecto nuevo",()=>{
-    try{const result=plan.confirm({confirmed:true});plan=null;retire();restored=result;const c=result.session.readBackup();body.append(E("h4",{text:"Proyecto restaurado localmente"}),E("p",{text:c.pages.length+" páginas recuperadas · "+result.graph.exportState().noteLinks.length+" conexiones de notas · "+result.recovery.drafts.length+" borradores para revisión manual"}));
+    try{const result=plan.confirm({confirmed:true});plan=null;retire();restored=result;const c=result.session.readBackup();body.append(E("h4",{text:"Proyecto restaurado localmente"}),E("p",{text:c.pages.length+" páginas recuperadas · "+result.graph.exportState().noteLinks.length+" conexiones de notas · "+result.recovery.drafts.length+" borradores para revisión manual · "+result.organization.exportState().tasks.length+" tareas · "+result.organization.exportState().journal.length+" entradas de bitácora"}));
      const md=exportWorkspaceMarkdown(encodeWorkspaceBackup({scope:result.scope,confirmed:c}));fileList(md.files);feedback.textContent="Restauración local completada. El proyecto original permanece intacto.";
     }catch{feedback.textContent="No se pudo confirmar el plan local."; }
    },stage,"primary");
