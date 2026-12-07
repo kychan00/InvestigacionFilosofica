@@ -77,3 +77,8 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Fase 09 — posiciones, argumentos y objeciones
 [Contrato local](WORKSPACE_ARGUMENTS_V1.md): relaciones explícitas y evidencia, no tripleta obligatoria; integración visual pendiente.
+
+
+## Fase 10 — Atlas y Tabloide, contrato local
+
+[Proyección candidata e inventario](WORKSPACE_ATLAS_BOARD_V1.md): reutiliza afinidades y layout legacy; nodos y relaciones académicas tipadas, aceptación explícita con origen conservado localmente, conexiones propias, CAS y coordenadas originales. Ocho unitarios diferidos. Siguiente integración visual 10B. Sin CI/producción.

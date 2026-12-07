@@ -229,3 +229,8 @@ Registro y consulta de conceptos/problemas en la Mesa de lecturas opt-in, fuente
 ## Fase 09 — cierre de implementación local
 
 Panel de posiciones y argumentos, objeciones/respuestas con objeto explícito, fuentes y relaciones tipadas, premisas y conclusión opcionales, revisión CAS e historial, mismo editor. Smoke ampliado y ocho unitarios del corte anterior pendientes. Siguiente fase 10. Sin CI/producción.
+
+
+## Fase 10 — Atlas y Tabloide, contrato local
+
+[Proyección candidata e inventario](WORKSPACE_ATLAS_BOARD_V1.md): reutiliza afinidades y layout legacy; nodos y relaciones académicas tipadas, aceptación explícita con origen conservado localmente, conexiones propias, CAS y coordenadas originales. Ocho unitarios diferidos. Siguiente integración visual 10B. Sin CI/producción.
