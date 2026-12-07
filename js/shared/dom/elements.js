@@ -1,5 +1,5 @@
 // Small, deliberately restricted DOM factory. Caller-supplied Nodes are trusted.
-const TAGS = new Set("a article aside button div dialog em fieldset footer form h1 h2 h3 h4 header hr input label legend li main nav ol option output p section select small span strong textarea time ul".split(" "));
+const TAGS = new Set("a article aside blockquote button dd div dialog dl dt em fieldset footer form h1 h2 h3 h4 header hr input label legend li main nav ol option output p section select small span strong textarea time ul".split(" "));
 const COMMON = new Set("id role title lang dir tabindex".split(" "));
 const BOOLEAN = new Set("disabled hidden checked required multiple selected readonly open inert".split(" "));
 const ATTRS = new Set("name value placeholder for min max step maxlength minlength rows cols autocomplete inputmode datetime".split(" "));

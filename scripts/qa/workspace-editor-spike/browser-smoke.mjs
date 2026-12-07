@@ -114,7 +114,7 @@ try{
   // Edit the document deliberately while the picker stays open.
   await paragraph.click();await page.keyboard.press("End");await page.keyboard.insertText(" cambio");
   assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
-  await page.getByText("El documento cambió. Cierre y vuelva a elegir el lugar de inserción.",{exact:true}).waitFor();
+  await page.getByRole("region",{name:"Referencias de mi investigación"}).getByText("El documento cambió. Cierre y vuelva a elegir el lugar de inserción.",{exact:true}).waitFor();
   await btn("Cancelar búsqueda de referencias").click();
   await btn("Deshacer cambio").click();
   await paragraph.click();await page.keyboard.press("Home");await page.keyboard.press("Shift+ArrowRight");
@@ -158,12 +158,12 @@ try{
   await page.getByLabel("Buscar en mi investigación",{exact:true}).fill("Obra histórica ficticia");
    await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("workProject:notebook-work");
   await btn("Vincular referencia seleccionada").click();
-  await editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})}).getByText("Obra histórica ficticia",{exact:true}).waitFor();
+  await editor.locator(".if-ws-reference-card").filter({has:page.getByRole("button",{name:"Consultar origen",exact:true})}).getByText("Obra histórica ficticia",{exact:true}).waitFor();
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   // The new read-only consultation moves the same node, never the editor.
   await page.setViewportSize({width:1440,height:900});
-  const historical=editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar evidencia histórica",exact:true})});
+  const historical=editor.locator(".if-ws-reference-card").filter({has:page.getByRole("button",{name:"Consultar evidencia histórica",exact:true})});
   await historical.getByRole("button",{name:"Consultar evidencia histórica",exact:true}).click();
   const consultation=page.getByRole("article",{name:"Contenido de consulta"});
   await consultation.waitFor();
@@ -181,7 +181,7 @@ try{
     assert.equal(await editor.count(),1);await overflow();
   }
   await btn("Cerrar consulta").click();assert.equal(await consultation.count(),0);
-  const linkedWork=editor.locator(".if-ws-reference-card").filter({hasText:"Obra histórica ficticia"}).filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})});
+  const linkedWork=editor.locator(".if-ws-reference-card").filter({hasText:"Obra histórica ficticia"}).filter({has:page.getByRole("button",{name:"Consultar origen",exact:true})});
   await linkedWork.getByRole("button",{name:"Consultar origen",exact:true}).click();
   await consultation.getByText("Lectura del proyecto",{exact:true}).waitFor();
   await presentation.selectOption("full");await btn("Volver al trabajo").click();
@@ -189,7 +189,7 @@ try{
   // Insert a live note reference, distinguish it from the historical citation.
   await paragraph.click();await btn("Buscar referencias").click();
   await categoryField.selectOption("notes");await targetField.selectOption("note:notebook-quote");await btn("Vincular referencia seleccionada").click();
-  await editor.getByRole("button",{name:"Consultar nota vinculada",exact:true}).click();
+  await editor.locator(".if-ws-reference-card").filter({has:page.getByText("Obra histórica ficticia",{exact:true})}).getByRole("button",{name:"Consultar nota vinculada",exact:true}).click();
   await consultation.getByText("Nota viva · contenido actual",{exact:true}).waitFor();
   const liveNode=await consultation.elementHandle();
   await btn("Simular edición de nota").click();
