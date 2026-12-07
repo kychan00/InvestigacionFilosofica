@@ -81,6 +81,20 @@ try{
   assert.equal(await article.evaluate((n,p)=>n===p,privateNode),true);
   assert.equal(await editor.evaluate((n,p)=>n===p,original),true);
  }
+ // Real browser network interruption; the local editor stays available.
+ await context.setOffline(true);
+ await status.getByText("Sin conexión. Consultas retiradas; borrador local disponible.",{exact:true}).waitFor({timeout:20000});
+ assert.equal(await article.count(),0);assert.equal(await privateNode.evaluate(n=>n.textContent),"");
+ assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
+ assert.equal(await btn("Actualizar lectura autorizada").isDisabled(),true);
+ assert.equal(await editor.evaluate((n,p)=>n===p,original),true);assert.equal(await editor.innerText(),draft);
+ await context.setOffline(false);
+ await status.getByText("Conexión disponible. Actualice la lectura para volver a consultar.",{exact:true}).waitFor({timeout:20000});
+ assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
+ await btn("Actualizar lectura autorizada").click();
+ await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
+ await mode.selectOption("inline");
  await btn("Cerrar sesión de prueba").click();
  await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
  assert.equal(await privateNode.evaluate(n=>n.textContent),"");

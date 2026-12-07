@@ -42,7 +42,7 @@ login.addEventListener("click",async()=>{
   if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
   const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
   let surface;
-  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,onSwitchAccount:()=>void switchAccount(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});}
+  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});}
   catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
   active={uid,driver,session,surface};panel.hidden=true;
   if(session.ended||!driver.readContext())void switchAccount(true);

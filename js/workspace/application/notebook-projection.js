@@ -112,8 +112,9 @@ function buildProjection({uid,owner,snapshot,identity}){
 // project checks before/after collections, and change-only owner events.
 // The driver contract is NOT a security boundary or proof of authentication.
 // No runtime Firebase import, write method, production flag or cache fallback.
-export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate=()=>{}}){
+export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate=()=>{},readTimeoutMs=15000}){
  safeRecordId(uid);
+ if(!Number.isSafeInteger(readTimeoutMs)||readTimeoutMs<1||readTimeoutMs>60000)readFail("INVALID","Plazo de lectura inválido.");
  const owner=freeze({...validateScope(scope)});
  if(driver?.environment!=="emulator"||typeof driver.readContext!=="function"||
     typeof driver.subscribeOwnerChange!=="function"||typeof driver.readBundle!=="function"||
@@ -176,8 +177,23 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  async function read(){
   assertOwner();clear("refresh");assertOwner();
   const token=generation,controller=new AbortController();pending=controller;
+  let timeout,stopAbort;
   try{
-   const bundle=await driver.readBundle(request,{signal:controller.signal});
+   // The SDK may not support physical request cancellation. Race the local
+   // lease, consuming late rejection/fulfilment without publishing it.
+   const cancelled=new Promise((_,reject)=>{
+    stopAbort=()=>reject(Object.assign(new Error("Lectura cancelada."),{code:"SESSION_ENDED"}));
+    controller.signal.addEventListener("abort",stopAbort,{once:true});
+   });
+   const deadline=new Promise((_,reject)=>{
+    timeout=setTimeout(()=>{
+     reject(Object.assign(new Error("Plazo de lectura agotado."),{code:"OFFLINE"}));
+    },readTimeoutMs);
+   });
+   let flight;
+   try{flight=Promise.resolve(driver.readBundle(request,{signal:controller.signal}));}
+   catch(error){flight=Promise.reject(error);}
+   const bundle=await Promise.race([flight,cancelled,deadline]);
    assertGeneration(token);
    const snapshot=checkedBundle(bundle);
    const projection=buildProjection({uid,owner,snapshot,identity});
@@ -188,7 +204,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
    // Never expose adapter errors that may contain document data.
    if(["SESSION_ENDED","CONFLICT","NOT_FOUND","OFFLINE","LIMIT","INVALID","READ_ONLY"].includes(error?.code))readFail(error.code,"No se pudo confirmar la lectura del cuaderno.");
    readFail("INVALID","No se pudo confirmar la lectura del cuaderno.");
-  }finally{if(pending===controller)pending=null;}
+  }finally{clearTimeout(timeout);if(stopAbort)controller.signal.removeEventListener("abort",stopAbort);if(pending===controller)pending=null;}
  }
  // Change-only notification, not an initial auth snapshot. Any owner event
  // terminates the lease even if the same UID later returns.
@@ -197,7 +213,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  if(ended){stop();readFail("SESSION_ENDED","La sesión de consulta terminó.");}
  unsubscribe=stop;
  try{assertOwner();}catch(error){clear("owner",true);throw error;}
- return Object.freeze({identity,read,invalidate(){clear("data");},
+ return Object.freeze({identity,read,invalidate(){clear("data");},disconnect(){clear("offline");},
   subscribeInvalidation(observer){assertOwner();if(typeof observer!=="function")readFail("INVALID","Observador inválido.");observers.add(observer);return()=>observers.delete(observer);},
   get current(){assertOwner();return current;},get ended(){return ended;},destroy(){clear("closed",true);}
  });

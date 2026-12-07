@@ -9,13 +9,13 @@ const n={id:"n",...newResearchNote(w,{type:"quote",body:"  Literal ficticio.\n  
 const noteRef={kind:"note",...scope,id:"n"};
 const part=records=>({fromCache:false,hasPendingWrites:false,records});
 const project=()=>({id:"p",exists:true,deleting:false,fromCache:false,hasPendingWrites:false});
-function setup({personal=false}={}){
+function setup({personal=false,readTimeoutMs=15000}={}){
  let context={uid,emailVerified:true,epoch:"a"},change=null,stops=0,bundle={uid,epoch:"a",projectId:personal?null:"p",library:part([w]),
   projectBefore:personal?null:project(),projectAfter:personal?null:project(),works:personal?null:part([w]),notes:personal?null:part([n])};
  const calls=[],reasons=[];
  const driver={environment:"emulator",readContext:()=>context,subscribeOwnerChange(cb){change=cb;return()=>{stops++;change=null;};},
   readBundle:async(request,options)=>{calls.push({request,...options});return bundle;}};
- const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,onInvalidate:r=>reasons.push(r)});
+ const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,readTimeoutMs,onInvalidate:r=>reasons.push(r)});
  return {session,driver,calls,reasons,patch:v=>{bundle={...bundle,...v};},owner:(v,notify=true)=>{context={...context,...v};if(notify)change?.();},stops:()=>stops};
 }
 test("emulator port requests only canonical owner collections, bounded without writes",async()=>{
@@ -77,4 +77,31 @@ test("production or unverified driver rejected and synthetic factory stays synth
  assert.throws(()=>createEmulatorNotebookReadSession({uid,scope,driver:{...driver,environment:"production"}}),{code:"INVALID"});
  assert.throws(()=>createEmulatorNotebookReadSession({uid,scope,driver:{...driver,readContext:()=>({uid,emailVerified:false,epoch:"a"})}}),{code:"READ_ONLY"});
  assert.throws(()=>createNotebookProjection({uid,scope,snapshot:{synthetic:false,uid,projectId:"p",library:[w],works:[w],notes:[n]}}));
+});
+
+test("disconnect settles a non-cooperative SDK read before the SDK returns",async()=>{
+ const {session,driver,reasons}=setup();let finish,signal;
+ driver.readBundle=(request,options)=>{signal=options.signal;return new Promise(resolve=>{finish=resolve;});};
+ const first=session.read(),rejected=assert.rejects(first,{code:"SESSION_ENDED"});
+ session.disconnect();await rejected;assert.equal(signal.aborted,true);
+ assert.equal(session.current,null);assert.equal(session.ended,false);assert.ok(reasons.includes("offline"));
+ finish({uid,epoch:"a",projectId:"p",projectBefore:project(),projectAfter:project(),library:part([w]),works:part([w]),notes:part([n])});
+ await Promise.resolve();assert.equal(session.current,null);session.destroy();
+});
+test("bounded deadline releases hung read and allows new confirmed read without stale overwrite",async()=>{
+ const {session,driver,reasons}=setup({readTimeoutMs:10});const original=driver.readBundle;let finish,signal;
+ driver.readBundle=(request,options)=>{signal=options.signal;return new Promise(resolve=>{finish=resolve;});};
+ await assert.rejects(session.read(),{code:"OFFLINE"});
+ assert.equal(signal.aborted,true);assert.equal(session.current,null);assert.ok(reasons.includes("readFailed"));
+ driver.readBundle=original;const fresh=await session.read();
+ finish({uid,epoch:"a",projectId:"p",projectBefore:project(),projectAfter:project(),library:part([]),works:part([]),notes:part([])});
+ await Promise.resolve();assert.equal(session.current,fresh);assert.equal(fresh.resolve(noteRef).body,n.body);session.destroy();
+});
+test("old SDK rejection after superseding read cannot invalidate current generation",async()=>{
+ const {session,driver}=setup();const original=driver.readBundle;let rejectOld;
+ driver.readBundle=()=>new Promise((resolve,reject)=>{rejectOld=reject;});
+ const old=session.read(),rejected=assert.rejects(old,{code:"SESSION_ENDED"});
+ driver.readBundle=original;const latest=await session.read();await rejected;
+ rejectOld(Error("late transport failure"));await Promise.resolve();
+ assert.equal(session.current,latest);session.destroy();
 });
