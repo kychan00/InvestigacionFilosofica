@@ -245,12 +245,21 @@ try{
   await btn("Cerrar consulta").click();
   await btn("Buscar referencias autorizadas").click();
   await authorizedPicker.getByLabel("Categoría de referencias").selectOption("notes");
-  await authorizedPicker.getByLabel("Resultado de referencia").selectOption("note:n");
-  await btn("Simular fin de sesión autorizada").click();
-  await page.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
-  assert.equal(await authorizedPicker.isVisible(),false);
-  assert.equal(await authorizedPicker.locator("option").filter({hasText:"Nota autorizada ficticia"}).count(),0);
-  assert.equal(await authorizedPicker.locator(".if-ws-unified-preview").textContent(),"");
+   await authorizedPicker.getByLabel("Resultado de referencia").selectOption("note:n");
+   // Role locators intentionally exclude hidden regions. Inspect the retained DOM
+   // independently of visibility so a concealed but uncleared record fails QA.
+   const retainedPicker=page.locator('section.if-ws-unified-picker[aria-label="Referencias de mi investigación"]');
+   assert.equal(await retainedPicker.count(),1);
+   assert.equal(await retainedPicker.isVisible(),true);
+   assert.ok((await retainedPicker.locator(".if-ws-unified-preview").textContent()).includes("Literal privado ficticio QA actualizado."));
+   assert.ok(await retainedPicker.locator('option[value="note:n"]').count()===1);
+   await btn("Simular fin de sesión autorizada").click();
+   await page.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
+   assert.equal(await retainedPicker.count(),1);
+   assert.equal(await retainedPicker.isVisible(),false);
+   assert.equal(await retainedPicker.locator("option").count(),0);
+   assert.equal(await retainedPicker.locator(".if-ws-unified-preview").textContent(),"");
+   assert.equal(await retainedPicker.locator('input[type="search"]').inputValue(),"");
   assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
   assert.equal(await editor.innerText(),draft);
   assert.equal(await editor.evaluate((node,previous)=>node===previous,authorizedEditor),true);
