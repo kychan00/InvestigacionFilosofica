@@ -147,7 +147,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
   return plain(part)&&part.fromCache===false&&part.hasPendingWrites===false;
  }
  function activeProject(part){
-  return verifiedPart(part)&&part.id===owner.projectId&&part.exists===true&&part.deleting!==true;
+  return verifiedPart(part)&&part.id===owner.projectId&&part.exists===true&&part.deleting!==true&&part.purging!==true;
  }
  function records(part){
   if(!verifiedPart(part)||!Array.isArray(part.records))readFail("OFFLINE","Se requiere lectura confirmada por el servidor.");
@@ -183,7 +183,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
   }catch(error){
    if(token===generation&&!ended)clear("readFailed");
    // Never expose adapter errors that may contain document data.
-   if(["SESSION_ENDED","CONFLICT","NOT_FOUND","OFFLINE","LIMIT","INVALID"].includes(error?.code))readFail(error.code,"No se pudo confirmar la lectura del cuaderno.");
+   if(["SESSION_ENDED","CONFLICT","NOT_FOUND","OFFLINE","LIMIT","INVALID","READ_ONLY"].includes(error?.code))readFail(error.code,"No se pudo confirmar la lectura del cuaderno.");
    readFail("INVALID","No se pudo confirmar la lectura del cuaderno.");
   }finally{if(pending===controller)pending=null;}
  }
