@@ -116,7 +116,7 @@ export function createSyntheticConceptProblemRegister({uid,scope,readProjection,
   })});
  }
  function list(kind){projection();if(!["concept","problem"].includes(kind))fail("INVALID","Tipo incompatible.");return Object.freeze([...records.values()].filter(r=>r.kind===kind));}
- return Object.freeze({identity,create,revise,get(kind,key){projection();return get(kind,key);},list,describe,
+ return Object.freeze({identity,create,revise,question(observation){projection();return protocol.question(observation);},get(kind,key){projection();return get(kind,key);},list,describe,
   history(kind,key){projection();get(kind,key);return Object.freeze(histories.get(kind+":"+key).slice());},
   close(){closed=true;records.clear();histories.clear();usedBytes=0;}});
 }

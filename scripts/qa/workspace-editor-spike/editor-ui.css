@@ -194,3 +194,12 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 .if-ws-protocol-value,.if-ws-protocol-details dd{white-space:pre-wrap;overflow-wrap:anywhere;}
 .if-ws-protocol-details dt{font-weight:600;}
 .if-ws-protocol-details dd{margin:0 0 .6rem;}
+
+/* 08: reuse the protocol/form layout; bound nested definition fields. */
+.if-ws-concept-content,.if-ws-concept-definitions,.if-ws-concept-definition{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-concept-definitions:not([hidden]),.if-ws-concept-definition{display:flex;flex-direction:column;gap:.55rem;}
+.if-ws-concept-definition{margin:0;padding:.6rem;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);}
+.if-ws-concept-definition legend{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;}
+
+.if-ws-concept-view [hidden]{display:none!important;}
+.if-ws-concept-view input{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}

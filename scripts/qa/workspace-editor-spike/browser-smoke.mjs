@@ -363,6 +363,44 @@ try{
   await formRegion.getByRole("button",{name:"Cancelar edición",exact:true}).click();
   assert.equal(await protocolEditor.evaluate((n,p)=>n===p,protocolEditorNode),true);
   assert.equal(await protocolEditor.evaluate(n=>n.textContent),originalDocument);await protocolEditorNode.dispose();
+  await page.goto(base+"/readings?concepts=1");await page.setViewportSize({width:1440,height:900});
+  const academic=page.getByRole("region",{name:"Conceptos y problemas",exact:true});
+  const academicEditor=await editor.elementHandle(),academicText=await editor.evaluate(n=>n.textContent);
+  await academic.getByRole("button",{name:"Nuevo concepto",exact:true}).click();
+  const conceptForm=academic.getByRole("region",{name:"Edición de concepto",exact:true});
+  await conceptForm.getByLabel("Nombre del concepto",{exact:true}).fill("Concepto QA");
+  await conceptForm.getByLabel("Idioma del concepto",{exact:true}).fill("es");
+  await conceptForm.getByRole("button",{name:"Añadir definición o reflexión",exact:true}).click();
+  const definition=conceptForm.getByRole("group",{name:"Definición o reflexión",exact:true});
+  await definition.getByLabel("Clase de definición",{exact:true}).selectOption("authorDefinition");
+  await definition.getByLabel("Texto de definición",{exact:true}).fill("Definición atribuida QA");
+  await definition.getByLabel("Autoría declarada",{exact:true}).fill("Autor ficticio");
+  await definition.getByLabel("Fuente de definición",{exact:true}).selectOption("workProject:primary");
+  await definition.getByLabel("Tipo de localizador",{exact:true}).selectOption("page");
+  await definition.getByLabel("Localizador de definición",{exact:true}).fill("12");
+  await conceptForm.getByRole("button",{name:"Añadir definición o reflexión",exact:true}).click();
+  await definition.nth(1).getByLabel("Texto de definición",{exact:true}).fill("Reflexión propia QA");
+  await conceptForm.getByRole("button",{name:"Guardar registro",exact:true}).click();
+  await academic.getByText("Definición atribuida QA",{exact:true}).waitFor();await academic.getByText("Reflexión propia QA",{exact:true}).waitFor();
+  await academic.getByRole("button",{name:"Editar registro",exact:true}).click();
+  await conceptForm.getByLabel("Nombre del concepto",{exact:true}).fill("Concepto revisado QA");
+  await conceptForm.getByRole("button",{name:"Guardar registro",exact:true}).click();
+  await academic.getByLabel("Revisión académica",{exact:true}).selectOption("1");
+  assert.equal(await academic.getByRole("button",{name:"Editar registro",exact:true}).isDisabled(),true);
+  await academic.getByLabel("Tipo de registro",{exact:true}).selectOption("problem");
+  await academic.getByRole("button",{name:"Nuevo problema",exact:true}).click();
+  const problemForm=academic.getByRole("region",{name:"Edición de problema",exact:true});
+  await problemForm.getByLabel("Origen de la formulación",{exact:true}).selectOption("linked");
+  await problemForm.getByRole("button",{name:"Guardar registro",exact:true}).click();
+  await academic.getByText("¿Qué significa comprender una obra filosófica?",{exact:true}).waitFor();
+  await btn("Simular cambio de pregunta del proyecto").click();
+  await academic.getByText("¿Cómo cambia la comprensión de una obra?",{exact:true}).waitFor();
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+  }
+  assert.equal(await editor.evaluate((n,p)=>n===p,academicEditor),true);
+  assert.equal(await editor.evaluate(n=>n.textContent),academicText);await academicEditor.dispose();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, local notebook capture, reading plan and protocol"}));
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol and concept/problem registry"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
