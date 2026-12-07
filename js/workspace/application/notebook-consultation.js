@@ -89,3 +89,9 @@ function describeReference({ref,projection,pages,base}){
   }
   return freeze({...base,kind,title,body,details,status,available:true,notices:[]});
 }
+
+// Inspect an existing synthetic notebook reference without inserting a block.
+export function describeSyntheticNotebookReference({projection,ref}){
+ if(projection?.identity?.synthetic!==true||!["note","workProject","workLibrary"].includes(ref?.kind))fail("READ_ONLY","Referencia sintética requerida.");
+ return describeReference({ref,projection,base:{readOnly:true,synthetic:true}});
+}

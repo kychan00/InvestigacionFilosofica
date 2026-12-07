@@ -7,8 +7,8 @@ import {clearRetiredReadingContent as scrub} from "./reading-private-dom.js";
 
 const labels={position:"Posición",argument:"Argumento",objection:"Objeción",response:"Respuesta",concept:"Concepto",problem:"Problema"};
 const predicates={supports:"Apoya",objects_to:"Objeta",responds_to:"Responde a",qualifies:"Matiza",reframes:"Reformula",transforms:"Transforma",presupposes:"Presupone",opens_problem:"Abre problema",exemplifies:"Ejemplifica",compares:"Compara"};
-export function createArgumentView({register,concepts,readProjection,allocateId,canEdit=()=>true},doc=globalThis.document){
- if(register?.identity?.synthetic!==true||!equal(register.identity,concepts?.identity)||![readProjection,allocateId,canEdit].every(f=>typeof f==="function"))throw TypeError("Registro sintético requerido.");
+export function createArgumentView({register,concepts,readProjection,allocateId,canEdit=()=>true,onChange=()=>{}},doc=globalThis.document){
+ if(register?.identity?.synthetic!==true||!equal(register.identity,concepts?.identity)||![readProjection,allocateId,canEdit,onChange].every(f=>typeof f==="function"))throw TypeError("Registro sintético requerido.");
  const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle(),scope=register.identity.scope;
  let contentLife=createScopeLifecycle(),kind="position",selected="",editing=false,disposed=false,composing=new Set(),save=null,cancel=null;
  const button=(props,owner=life)=>{const b=createButton(props,doc);owner.addCleanup(()=>b.destroy());return b;};
@@ -137,7 +137,7 @@ export function createArgumentView({register,concepts,readProjection,allocateId,
     const data={statement:statement.value,attribution:nullable(attribution.value),problemRef:problems.find(t=>t.key===problem.value)?.ref??null,evidenceRefs:ev.read(),links:links.map(l=>l.read()),...(k==="argument"?{kind:cls.value,premises:premises.map(p=>({id:p.id,text:p.read()})),conclusion:nullable(conclusion.value)}:{})};
     row=prior?register.revise(k,key,{expectedRevision:prior.revision,data}):register.create(k,key,data);
    }catch(error){feedback.textContent=error?.code==="CONFLICT"?"La formulación cambió; conserve su borrador.":error?.code==="LIMIT"?"Límite local alcanzado; se conserva el borrador.":"Revise formulación, evidencias y relaciones; se conserva el borrador.";return;}
-   selected=row.id;editing=false;refresh();feedback.textContent="Formulación argumental guardada · revisión "+row.revision+".";edit.element.focus();
+   selected=row.id;editing=false;refresh();feedback.textContent="Formulación argumental guardada · revisión "+row.revision+".";edit.element.focus();onChange();
   }},contentLife);
   cancel=button({label:"Cancelar formulación argumental",variant:"ghost",onPress(){if(!disposed&&editing&&!composing.size){editing=false;refresh();feedback.textContent="Edición cancelada.";add.element.focus();}}},contentLife);
   form.append(E("div",{className:"if-ws-reading-actions",children:[save.element,cancel.element]}));content.append(form);setEditing(true);feedback.textContent="";statement.focus();

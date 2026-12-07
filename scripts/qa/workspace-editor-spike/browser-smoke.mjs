@@ -363,7 +363,7 @@ try{
   await formRegion.getByRole("button",{name:"Cancelar edición",exact:true}).click();
   assert.equal(await protocolEditor.evaluate((n,p)=>n===p,protocolEditorNode),true);
   assert.equal(await protocolEditor.evaluate(n=>n.textContent),originalDocument);await protocolEditorNode.dispose();
-  await page.goto(base+"/readings?arguments=1");await page.setViewportSize({width:1440,height:900});
+  await page.goto(base+"/readings?atlas=1");await page.setViewportSize({width:1440,height:900});
   const academic=page.getByRole("region",{name:"Conceptos y problemas",exact:true});
   const academicEditor=await editor.elementHandle(),academicText=await editor.evaluate(n=>n.textContent);
   await academic.getByRole("button",{name:"Nuevo concepto",exact:true}).click();
@@ -441,8 +441,41 @@ try{
    await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
    await page.setViewportSize({width,height:900});await overflow();
   }
+  const graphics=page.getByRole("region",{name:"Atlas y Tabloide",exact:true});
+  await graphics.getByRole("button",{name:"Abrir Atlas",exact:true}).click();
+  const suggestion=graphics.locator('[data-relation-status="suggested"]').filter({hasText:"Autonomía QA"}).filter({hasText:"Afinidad QA"});
+  await suggestion.getByRole("button",{name:"Aceptar afinidad",exact:true}).click();
+  await graphics.locator('[data-relation-origin="suggested"][data-relation-status="accepted"]').filter({hasText:"Autonomía QA"}).getByText("Afinidad · Aceptada desde sugerencia",{exact:true}).waitFor();
+  await graphics.getByLabel("Desde nota",{exact:true}).selectOption("atlas-a");
+  await graphics.getByLabel("Hacia nota",{exact:true}).selectOption("atlas-c");
+  await graphics.getByLabel("Tipo de conexión",{exact:true}).selectOption("comparison");
+  await graphics.getByLabel("Descripción de conexión",{exact:true}).fill("Conexión propia QA");
+  await graphics.getByRole("button",{name:"Crear conexión propia",exact:true}).click();
+  await graphics.locator('[data-relation-origin="manual"][data-relation-status="accepted"]').getByText("Conexión propia QA",{exact:true}).waitFor();
+  await graphics.getByText("Objeción QA → Posición provisional QA",{exact:true}).waitFor();
+  await graphics.getByText("Respuesta QA → Objeción QA",{exact:true}).waitFor();
+  await graphics.locator("summary").click();
+  await graphics.getByRole("button",{name:"Concepto · Concepto revisado QA",exact:true}).click();
+  await consultation.getByText("Definición atribuida QA",{exact:true}).waitFor();
+  for(const mode of ["inline","side","modal","full","side"]){await presentation.selectOption(mode);await consultation.getByText("Concepto revisado QA",{exact:true}).waitFor();}
+  await btn("Cerrar consulta").click();
+  await graphics.getByRole("button",{name:"Abrir Tabloide",exact:true}).click();
+  const card=graphics.locator(".board-note").filter({has:page.getByText("Autonomía QA",{exact:true})});
+  assert.equal(await card.evaluate(n=>n.style.left),"80px");
+  await card.getByRole("button",{name:"Mover Autonomía QA con flechas",exact:true}).press("ArrowRight");
+  await graphics.locator('.board-note[style*="left: 92px"]').filter({has:page.getByText("Autonomía QA",{exact:true})}).waitFor();
+  await graphics.getByRole("button",{name:"Abrir Atlas",exact:true}).click();
+  await graphics.getByRole("button",{name:"Abrir Tabloide",exact:true}).click();
+  assert.equal(await card.evaluate(n=>n.style.left),"92px");
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+   await graphics.getByRole("button",{name:"Abrir Atlas",exact:true}).click();await overflow();
+   await graphics.getByRole("button",{name:"Abrir Tabloide",exact:true}).click();await overflow();
+  }
+  await graphics.getByRole("button",{name:"Cerrar vista gráfica",exact:true}).click();
   assert.equal(await editor.evaluate((n,p)=>n===p,debateEditor),true);
   assert.equal(await editor.evaluate(n=>n.textContent),debateText);await debateEditor.dispose();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts and arguments"}));
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas and board"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

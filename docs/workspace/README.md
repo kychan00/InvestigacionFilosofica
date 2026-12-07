@@ -82,3 +82,8 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 ## Fase 10 — Atlas y Tabloide, contrato local
 
 [Proyección candidata e inventario](WORKSPACE_ATLAS_BOARD_V1.md): reutiliza afinidades y layout legacy; nodos y relaciones académicas tipadas, aceptación explícita con origen conservado localmente, conexiones propias, CAS y coordenadas originales. Ocho unitarios diferidos. Siguiente integración visual 10B. Sin CI/producción.
+
+
+## Fase 10 — integración visual local
+
+[Atlas y Tabloide](WORKSPACE_ATLAS_BOARD_V1.md): renderer y controlador existentes compartidos sin dependencia Firebase en fixture, consulta tipada en PresentationHost, afinidad aceptada y conexión propia, coordenadas de nota, un único editor. Smoke A11 ampliado y diferido; ocho unitarios del corte anterior pendientes. Siguiente fase 11. Sin CI/producción.

@@ -203,3 +203,15 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 
 .if-ws-concept-view [hidden]{display:none!important;}
 .if-ws-concept-view input{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+
+/* 10B: existing private note graphics under the opt-in workspace tokens. */
+.if-ws-atlas-board{--theme-surface:var(--if-ui-surface);--theme-text:var(--if-ui-text);--theme-text-soft:var(--if-ui-muted);--theme-line:var(--if-ui-border);--profile-accent:var(--if-ui-accent);}
+.if-ws-atlas-board [hidden]{display:none!important;}
+.if-ws-atlas-board :is(.note-atlas-panel,.note-atlas-graph,.research-notes-board,.board-viewport,.note-atlas-list,.note-atlas-form,.note-atlas-relation){min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-atlas-board :is(.note-atlas-graph,.board-viewport){inline-size:100%;contain:inline-size;}
+.if-ws-atlas-board .board-toolbar{justify-content:flex-start;}
+.if-ws-atlas-board .note-atlas-list .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+.if-ws-atlas-board .note-atlas-form label{min-inline-size:0;}
+.if-ws-atlas-board .note-atlas-form .if-ui-button{max-inline-size:100%;white-space:normal;}
+/* Alias legacy colors locally without token cycles: shared tokens are inherited
+   from the root; avoid redefining their upstream names on that root. */
