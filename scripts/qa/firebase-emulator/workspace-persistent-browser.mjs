@@ -47,7 +47,7 @@ try{
  const base="http://127.0.0.1:"+server.address().port;
  assert.equal((await fetch(base+"/api/page")).status,403);
  browser=await require("playwright")[engine].launch({headless:true});
- context=await browser.newContext({viewport:{width:390,height:844}});const page=await context.newPage(),errors=[],outbound=[];
+ context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});const page=await context.newPage(),errors=[],outbound=[];
  page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/*",route=>{if(!route.request().url().startsWith(base+"/")){outbound.push(route.request().url());return route.abort();}return route.continue();});
  await page.goto(base+"/persistent");const editor=page.locator(".if-ws-rich-document .tiptap");
@@ -114,21 +114,26 @@ try{
  });
  await auto.check();
  await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" A");
- await Promise.race([arrived,new Promise((_,reject)=>setTimeout(()=>reject(Error("Autosave request missing")),15000))]);
- try{
+ let requestTimer;
+  try{
+   await Promise.race([arrived,new Promise((_,reject)=>{requestTimer=setTimeout(()=>reject(Error("Autosave request missing")),15000);})]);
   assert.equal(await status.textContent(),"Guardando…");
   await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" B");
   assert.equal(await editor.evaluate((node,previous)=>node===previous,automaticIdentity),true);
- }finally{release();}
+ }finally{clearTimeout(requestTimer);release();}
  await statusText(page,"Estado de guardado","Todos los cambios guardados.");
  assert.equal(ops.length,2);assert.equal(ops[1].expectedRevision,ops[0].expectedRevision+1);assert.notEqual(ops[0].operationId,ops[1].operationId);
  assert.equal((await session.readPage("b")).blocks[0].payload.content.map(s=>s.text).join(""),"Hipótesis inicial revisada A B");
  await page.unroute(base+"/api/save");
  // A conflict detected by autosave must not retry or overwrite.
- await session.saveBlock({operationId:"external-auto",blockId:"y",expectedRevision:4,payload:{content:[{text:"Cambio de otra sesión"}]}});
+ let conflictAttempts=0;
+  await page.route(base+"/api/save",async route=>{conflictAttempts++;await route.continue();});
+  await session.saveBlock({operationId:"external-auto",blockId:"y",expectedRevision:4,payload:{content:[{text:"Cambio de otra sesión"}]}});
  await editor.click();await page.keyboard.press("ControlOrMeta+End");await page.keyboard.insertText(" pendiente");
  await page.getByText("Guardado no confirmado. Borrador conservado; copie y compare antes de recargar.",{exact:true}).waitFor();
- await page.waitForTimeout(1500);
+ // Observe a full debounce window, including rejected retry attempts.
+  await page.waitForTimeout(1500);
+  assert.equal(conflictAttempts,1,"Autosave conflict must not retry");await page.unroute(base+"/api/save");
  assert.equal((await session.readPage("b")).blocks[0].revision,5);
  assert.match(await page.getByLabel("Borrador para recuperar").inputValue(),/pendiente/);
  await btn("Comparar versiones").click();await panel.waitFor();await btn("Usar versión guardada").click();

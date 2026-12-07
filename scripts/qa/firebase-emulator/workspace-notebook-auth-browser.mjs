@@ -10,6 +10,7 @@ import {doc,setDoc,deleteDoc} from "firebase/firestore";
 import {openNotebookEmulatorHarness} from "./workspace-notebook-read-emulator.mjs";
 import {notebookLoopbackAddress} from "./workspace-notebook-auth-client.mjs";
 import {createRichLabServer} from "../workspace-editor-spike/lab-server.mjs";
+import {assertFixtureAbsent,assertRetiredNode} from "../workspace-editor-spike/browser-privacy-assertions.mjs";
 import {newResearchNote} from "../../../js/research-notes-model.js";
 const projectId="demo-workspace-validation",project="qa-project",otherProject="qa-project-other";
 const a=notebookLoopbackAddress(process.env.FIREBASE_AUTH_EMULATOR_HOST),f=notebookLoopbackAddress(process.env.FIRESTORE_EMULATOR_HOST);
@@ -46,11 +47,11 @@ try{
  const response=await fetch(origin+"/notebook-authorized-sdk");
  assert.equal(response.status,200);assert.ok(response.headers.get("content-security-policy").includes("connect-src http://127.0.0.1:"+a.port+" http://127.0.0.1:"+f.port));
  browser=await require("playwright")[engine].launch({headless:true});
- context=await browser.newContext({viewport:{width:1440,height:900}});
+ context=await browser.newContext({viewport:{width:1440,height:900},serviceWorkers:"block"});
  const page=await context.newPage(),errors=[],outbound=[],seen=new Set();
  page.on("pageerror",e=>errors.push(e.message));
   page.on("console",m=>{if(m.type()==="warning"&&/^Notebook QA login failure (sign-in|auth-observer|verified-lease|project-read|surface-mount) (READ_ONLY|NOT_FOUND|CONFLICT|OFFLINE|LIMIT|INVALID|SESSION_ENDED|UNCLASSIFIED)$/.test(m.text()))console.log(m.text());});
- await page.route("**/*",route=>{
+ await context.route("**/*",route=>{
   const dest=new URL(route.request().url()).origin;
   if(dest===origin||allowedEmulators.has(dest)){seen.add(dest);return route.continue();}
   outbound.push(dest);return route.abort();
@@ -89,7 +90,8 @@ try{
  // Real browser network interruption; the local editor stays available.
  await context.setOffline(true);
  await status.getByText("Sin conexión. Consultas retiradas; borrador local disponible.",{exact:true}).waitFor({timeout:20000});
- assert.equal(await article.count(),0);assert.equal(await privateNode.evaluate(n=>n.textContent),"");
+ assert.equal(await article.count(),0);await assertRetiredNode(privateNode);
+  await assertFixtureAbsent(page,["Literal privado de cuenta A.","Obra privada ficticia A"]);
  assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
  assert.equal(await btn("Actualizar lectura autorizada").isDisabled(),true);
  assert.equal(await editor.evaluate((n,p)=>n===p,original),true);assert.equal(await editor.innerText(),draft);
@@ -99,14 +101,17 @@ try{
  await btn("Actualizar lectura autorizada").click();
  await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
- await mode.selectOption("inline");
+ const reconnectedArticle=await article.elementHandle();
+  await mode.selectOption("inline");
  await btn("Cerrar sesión de prueba").click();
  await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
- assert.equal(await privateNode.evaluate(n=>n.textContent),"");
+ await assertRetiredNode(privateNode);
+  await assertRetiredNode(reconnectedArticle,{detached:true});await reconnectedArticle.dispose();
  assert.equal(await article.count(),0);
  assert.equal(await btn("Buscar referencias autorizadas").count(),0);
  assert.equal(await editor.count(),0);assert.equal(await page.getByText("Borrador QA.",{exact:false}).count(),0);
- assert.equal(await original.evaluate(n=>n.isConnected),false);
+ await assertRetiredNode(original,{detached:true});
+  await assertFixtureAbsent(page,["Literal privado de cuenta A.","Obra privada ficticia A","Borrador QA."]);
  await privateNode.dispose();await original.dispose();
  const navigationCount=await page.evaluate(()=>performance.getEntriesByType("navigation").length);
  // New owner in the same browser document, never the old editor/model.
@@ -129,18 +134,23 @@ try{
  await auth.updateUser(users[0].account.uid,{emailVerified:false});
  await btn("Renovar token de prueba").evaluate(node=>node.click());
  await status.getByText("Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.",{exact:true}).waitFor({timeout:30000});
- assert.equal(await editor.count(),0);assert.equal(await revokedEditor.evaluate(n=>n.textContent),"");await revokedEditor.dispose();
+ assert.equal(await editor.count(),0);await assertRetiredNode(revokedEditor,{detached:true});await revokedEditor.dispose();
+  await assertFixtureAbsent(page,["Borrador QA.","未確定 QA A"]);
  await login(users[1]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
- assert.equal(await page.getByLabel("Evidencia de edición interrumpida").count(),0);
+ assert.equal(await page.locator('textarea[aria-label="Evidencia de edición interrumpida"]').count(),0);
  assert.ok(!(await editor.innerText()).includes("Borrador QA."));
  await btn("Cerrar sesión de prueba").click();
  await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
  await auth.updateUser(users[0].account.uid,{emailVerified:true});
  await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await editor.innerText(),draft);
- assert.ok((await page.getByLabel("Evidencia de edición interrumpida").inputValue()).includes("未確定 QA A"));
+ const recoveryField=page.getByLabel("Evidencia de edición interrumpida",{exact:true});
+  assert.ok((await recoveryField.inputValue()).includes("未確定 QA A"));
+  const recoveryNode=await recoveryField.elementHandle();
  await btn("Descartar evidencia de recuperación").click();
- assert.equal(await page.getByLabel("Evidencia de edición interrumpida").count(),0);
+  assert.equal(await recoveryNode.evaluate(n=>n.value),"");await recoveryNode.dispose();
+  await assertFixtureAbsent(page,["未確定 QA A"]);
+ assert.equal(await page.locator('textarea[aria-label="Evidencia de edición interrumpida"]').count(),0);
  // Same owner and identical note ID, different project and draft.
  await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
  const oldScopeArticle=await article.elementHandle(),oldScopeEditor=await editor.elementHandle();
@@ -148,7 +158,8 @@ try{
  await btn("Cambiar proyecto de prueba").click();
  await page.getByRole("heading",{name:"Proyecto de prueba B",exact:true}).waitFor();
  await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
- assert.equal(await oldScopeArticle.evaluate(n=>n.textContent),"");assert.equal(await oldScopeEditor.evaluate(n=>n.isConnected),false);
+ await assertRetiredNode(oldScopeArticle,{detached:true});await assertRetiredNode(oldScopeEditor,{detached:true});
+  await assertFixtureAbsent(page,["Literal privado de cuenta A.","Borrador QA."]);
  assert.ok(!(await editor.innerText()).includes("Borrador QA."));
  await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" Borrador alterno.");
  await inspect();await article.getByText("Literal del proyecto alterno A.",{exact:true}).waitFor();
@@ -159,7 +170,7 @@ try{
  assert.equal(await editor.innerText(),draft);await oldScopeArticle.dispose();await oldScopeEditor.dispose();
  // A second tab in the SAME browser context must not inherit auth or drafts.
  const tab=await context.newPage();tab.on("pageerror",e=>errors.push(e.message));
- await tab.route("**/*",route=>{const dest=new URL(route.request().url()).origin;if(dest===origin||allowedEmulators.has(dest))return route.continue();outbound.push(dest);return route.abort();});
+ // Context route covers this tab before its first navigation.
  await tab.goto(origin+"/notebook-authorized-sdk");
  await tab.getByText("Ingrese una cuenta ficticia del emulador.",{exact:true}).waitFor({timeout:20000});
  assert.equal(await tab.locator(".tiptap").count(),0);
@@ -175,7 +186,8 @@ try{
  await tab.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
  assert.equal(await editor.innerText(),draft);
  await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
- await tab.close();
+ const deletedProjectArticle=await article.elementHandle(),deletedProjectEditor=await editor.elementHandle();
+  await tab.close();
  // Explicit project deletion denies a refresh and does not display the parked draft on login.
  const rootPath=["users",users[0].account.uid,"projects",project];
  await seed.env.withSecurityRulesDisabled(async ctx=>deleteDoc(doc(ctx.firestore(),...rootPath)));
@@ -183,7 +195,11 @@ try{
  await btn("Actualizar lectura autorizada").click();
  await status.getByText("Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await editor.count(),0);assert.equal(await article.count(),0);
- await login(users[0]);await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:30000});
+ await assertRetiredNode(deletedProjectArticle,{detached:true});await assertRetiredNode(deletedProjectEditor,{detached:true});
+  await deletedProjectArticle.dispose();await deletedProjectEditor.dispose();
+  await assertFixtureAbsent(page,["Literal privado de cuenta A.","Borrador QA."]);
+  await login(users[0]);await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:30000});
+  await assertFixtureAbsent(page,["Literal privado de cuenta A.","Borrador QA."]);
  assert.equal(await editor.count(),0);
  await seed.env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),...rootPath),{title:"Proyecto QA",status:"active"}));
  await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});

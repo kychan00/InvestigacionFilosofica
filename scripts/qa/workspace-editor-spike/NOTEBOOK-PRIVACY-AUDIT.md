@@ -32,3 +32,9 @@ Scope: PR 426, baseline 585b5ab. QA only. This is a static review, not a passed 
 - Local text and candidate flush now recheck settlement after promise finalization and observer callbacks; newly staged evidence cannot inherit an older positive result. No additional remote writes or CAS schema changes.
 - Save controller coalesces reentrant notifications, skips removed observers, and stops publication if a subscriber closes the controller. An already-clean identical payload does not generate another notification.
 - Four regressions written for settlement races and observer closure/reentrancy. IndexedDB/journal authorization and CAS contracts inspected, not changed in this cut. No tests or workflow executions; runtime confirmation deferred.
+
+## G5.9 — Deferred browser assertion review
+- Compared visual smoke, SDK and persistent browser scenarios with current components and fixtures. Private result options and permanent category options are distinct. The literal query matches the indexed note body.
+- QA probes inspect hidden DOM and form values, and check the actual retired article/editor handles, including the second article after reconnect, deleted project and discarded recovery field. Project checks use project-specific markers because library records can legitimately be owner-wide.
+- Context routes cover all SDK tabs, service workers blocked for isolated contexts. Persistent conflict asserts number of requests as well as final revision; autosave gate releases even on arrival failure. No timeout increased or existing privacy check relaxed. Synthetic composition events are not physical keyboard evidence.
+- No test run; static review only. G5 remains open pending explicit authorization; no production rules or runtime changes.
