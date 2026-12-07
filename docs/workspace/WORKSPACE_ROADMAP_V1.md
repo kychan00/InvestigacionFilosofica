@@ -175,3 +175,8 @@ Plan update comparte frontera confiable y CAS existente, exige activación/epoch
 ## 06B.4b — adaptador transaccional de actualización
 
 Extensión del puerto de emulador existente para update CAS; solo wsReading, timestamp servidor, no-op sin hook, ACK_UNKNOWN sin replay. Seis regresiones de emulador diferidas. Siguiente 06B.4c conflicto y recuperación. Sin CI, reglas ni producción.
+
+
+## 06B.4c — recuperación de escrituras
+
+Coordinador candidato de intención y revisión fresca bajo lease existente, comparación base/intención/actual, sin replay ni rebase automático, bloqueo ante identidad distinta y retiro al revocar. Ocho unitarios diferidos. Siguiente 06B.4d interfaz de edición y recuperación; sin CI ni producción.
