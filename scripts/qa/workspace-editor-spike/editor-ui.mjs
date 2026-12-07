@@ -9,7 +9,7 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,onConsultBlock=null,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -252,7 +252,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
-    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,unifiedCatalog,contentOnly,onStructure,onCandidate,onStatus:state=>{report(state.message);onEditorStatus(state);}});
+    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,onConsultBlock,unifiedCatalog,contentOnly,onStructure,onCandidate,onStatus:state=>{report(state.message);onEditorStatus(state);}});
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});
@@ -265,5 +265,9 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
       if(event.key==="/"&&event.altKey&&!event.ctrlKey&&!event.metaKey&&!event.isComposing&&!mounted.blocked){event.preventDefault();select.focus();}
     });
     refresh();return true;
-  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;if(structureBlocked){closeActions();pointerActionTarget=null;}refresh();}},focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
+  },setStructureBlocked(value){if(structureBlocked!==!!value){structureBlocked=!!value;if(structureBlocked){closeActions();pointerActionTarget=null;}refresh();}},captureConsultationSelection(){return mounted&&!mounted.blocked?mounted.captureSelection():null;},restoreConsultationSelection(saved){
+    // Do not replace a caret deliberately moved while a non-modal consultation was open.
+    if(!mounted||!saved||JSON.stringify(mounted.editor.state.selection.toJSON())!==JSON.stringify(saved.json))return false;
+    return mounted.restoreCapturedSelection(saved);
+  },focusBlock(id,offset){return mounted?.focusBlock(id,offset)===true;},resync(){return mounted?.resync()===true;},isReady(){return !!mounted&&mounted.canSuspend();},canSuspend(){if(!mounted||mounted.canSuspend())return true;report("Resuelva el borrador, la composición o la sincronización antes de salir.");return false;},destroy(){if(life.disposed)return;try{life.dispose();}finally{element.remove();}}};
 }

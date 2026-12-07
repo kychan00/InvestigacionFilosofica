@@ -18,7 +18,7 @@ export function mount(element,json){return new Editor({element,extensions,conten
 
 // Experimental editable mount, not connected to workspace production or its existing lab.
 // Canonical history owns all undo/redo; native structural mutations are rejected.
-export function mountEditable(element,{model,allocateId,references,onOpenReference,unifiedCatalog=null,contentOnly=false,onStructure=null,onStatus=()=>{},onCandidate=null}){
+export function mountEditable(element,{model,allocateId,references,onOpenReference,onConsultBlock=null,unifiedCatalog=null,contentOnly=false,onStructure=null,onStatus=()=>{},onCandidate=null}){
   const controller=createRichEditorController({model,allocateId,references,unifiedCatalog});
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   let episode=0,candidateSource=null,compositionText=null;
@@ -45,7 +45,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }})];
   }});
   const referenceTypes=new Set(["pageRef","workRef","noteRef","citationRef"]);
-  const localExtensions=extensions.map(ext=>ext.name==="todo"?ext.extend({addNodeView(){return ({node})=>createRichTodoNodeView({node,execute:()=>execute({kind:"toggleTodo",id:node.attrs.blockId}),canEdit:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):referenceTypes.has(ext.name)?ext.extend({addNodeView(){return ({node})=>createRichReferenceNodeView({node,model,references,onOpenReference,canOpen:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):ext);
+  const localExtensions=extensions.map(ext=>ext.name==="todo"?ext.extend({addNodeView(){return ({node})=>createRichTodoNodeView({node,execute:()=>execute({kind:"toggleTodo",id:node.attrs.blockId}),canEdit:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):referenceTypes.has(ext.name)?ext.extend({addNodeView(){return ({node})=>createRichReferenceNodeView({node,model,references,onOpenReference,onConsultBlock,canOpen:()=>!viewFailed&&!controller.pending&&!controller.composing},element.ownerDocument);}}):ext);
   const editor=new Editor({element,extensions:[...localExtensions,guard],content:controller.json(),injectCSS:false,editable:true,
     editorProps:{
       attributes:{"aria-label":"Editor Tiptap experimental",role:"textbox","aria-multiline":"true"},

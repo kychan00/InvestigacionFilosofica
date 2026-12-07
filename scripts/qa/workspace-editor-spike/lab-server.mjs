@@ -50,7 +50,7 @@ const server=createServer(async(req,res)=>{
   }
   if(req.method!=="GET")return send(403,"text/plain","Local only");
   if(req.url==="/")return send(200,"text/html; charset=utf-8",html);
-  if(req.url==="/notebook")return send(200,"text/html; charset=utf-8",html.replace('<html lang="es">','<html lang="es" data-notebook="true">'));
+  if(req.url==="/notebook")return send(200,"text/html; charset=utf-8",html.replace('<html lang="es">','<html lang="es" data-notebook="true">').replace('<link rel="stylesheet" href="/shell.css">','<link rel="stylesheet" href="/surfaces.css"><link rel="stylesheet" href="/presentation.css"><link rel="stylesheet" href="/shell.css">'));
   if(req.url==="/performance")return send(200,"text/html; charset=utf-8",html.replace('<html lang="es">','<html lang="es" data-performance="true">'));
   if(req.url==="/shell")return send(200,"text/html; charset=utf-8",shellHtml);
   if(req.url==="/shell-client.js")return send(200,"text/javascript; charset=utf-8",shellBundle.outputFiles[0].contents);

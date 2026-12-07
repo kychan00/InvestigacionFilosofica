@@ -160,5 +160,27 @@ try{
   await editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})}).getByText("Obra histórica ficticia",{exact:true}).waitFor();
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  // The new read-only consultation moves the same node, never the editor.
+  await page.setViewportSize({width:1440,height:900});
+  const historical=editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar evidencia histórica",exact:true})});
+  await historical.getByRole("button",{name:"Consultar evidencia histórica",exact:true}).click();
+  const consultation=page.getByRole("article",{name:"Contenido de consulta"});
+  await consultation.waitFor();
+  assert.equal(await consultation.locator("blockquote").textContent(),"λόγος — cita histórica ficticia.");
+  const consultationNode=await consultation.elementHandle();
+  const presentation=page.getByLabel("Abrir en",{exact:true});
+  for(const mode of ["inline","side","modal","full","inline"]){
+    await presentation.selectOption(mode);
+    assert.equal(await consultation.evaluate((node,previous)=>node===previous&&node.isConnected,consultationNode),true);
+    assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
+    assert.equal(await editor.count(),1);await overflow();
+  }
+  await btn("Cerrar consulta").click();assert.equal(await consultation.count(),0);
+  const linkedWork=editor.locator(".if-ws-reference-card").filter({hasText:"Obra histórica ficticia"}).filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})});
+  await linkedWork.getByRole("button",{name:"Consultar origen",exact:true}).click();
+  await consultation.getByText("Lectura del proyecto",{exact:true}).waitFor();
+  await presentation.selectOption("full");await btn("Volver al trabajo").click();
+  assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
+  await consultationNode.dispose();await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await notebookEditor.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

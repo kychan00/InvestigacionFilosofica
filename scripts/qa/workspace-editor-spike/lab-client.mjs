@@ -1,3 +1,7 @@
+import {createPresentationHost} from "../../../js/shared/ui/presentation-host.js";
+import {createOverlayCoordinator} from "../../../js/shared/ui/overlay.js";
+import {createNotebookConsultation} from "../../../js/workspace/application/notebook-consultation.js";
+import {createNotebookConsultationView} from "../../../js/workspace/components/notebook-consultation-view.js";
 import {newResearchNote} from "../../../js/research-notes-model.js";
 import {createUnifiedReferenceCatalog} from "../../../js/workspace/application/unified-reference-catalog.js";
 import {createNotebookProjection} from "../../../js/workspace/application/notebook-projection.js";
@@ -32,10 +36,36 @@ const references=notebookMode?{
 }:legacyReferences;
 let sequence=0;
 const root=document.getElementById("spike"),consult=document.getElementById("consult");
-const ui=createTiptapEditorUI({model,notebookCitation,unifiedCatalog,allocateId:()=>"spike-new-"+(++sequence),references,onOpenReference:ref=>{
+const consultation=notebookMode?createNotebookConsultation({uid,model,pages,readProjection:notebookCitation.read}):null;
+let host=null,opened=null;
+function openConsultation(blockId,opener){
+  if(!host||!ui.canSuspend())return;
+  if(host.state){consult.textContent="Cierre la consulta actual antes de abrir otra.";return;}
+  try{
+    const item=consultation.describe(blockId),node=createNotebookConsultationView(item);
+    host.measure(host.element.getBoundingClientRect().width);
+    const saved=ui.captureConsultationSelection();
+    if(host.open({...item,node,opener})){opened={saved,opener};consult.textContent="";}
+    else consult.textContent="No se pudo abrir la consulta.";
+  }catch(error){consult.textContent=error.message;}
+}
+const ui=createTiptapEditorUI({model,notebookCitation,unifiedCatalog,onConsultBlock:notebookMode?openConsultation:null,allocateId:()=>"spike-new-"+(++sequence),references,onOpenReference:ref=>{
   const item=references.resolve(ref);consult.textContent=item?[item.title?.trim()||item.source?.title,item.text??item.body].filter(Boolean).join(" · "):"Origen no disponible";
 }});
-root.append(ui.element);ui.mount();
+if(notebookMode){
+  const main=document.createElement("div"),inlineSlot=document.createElement("div");
+  main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
+  main.append(ui.element,inlineSlot);
+  host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:consult,canLeaveMain:()=>ui.canSuspend(),onState:state=>{
+    if(!state&&opened){
+      const {saved,opener}=opened;opened=null;
+      // Host restores the opener first. Resume only if the text selection
+      // and canonical document are still current; otherwise keep that focus.
+      if(document.activeElement===opener)ui.restoreConsultationSelection(saved);
+    }
+  }});
+  consult.tabIndex=-1;root.append(host.element);ui.mount();host.mount();
+}else{root.append(ui.element);ui.mount();}
 document.getElementById("theme").addEventListener("change",e=>root.dataset.profileShell=e.target.value);
 document.getElementById("light").addEventListener("change",e=>root.dataset.theme=e.target.value);
-window.addEventListener("pagehide",()=>ui.destroy(),{once:true});
+window.addEventListener("pagehide",()=>{try{ui.destroy();}finally{host?.destroy();opened=null;}},{once:true});

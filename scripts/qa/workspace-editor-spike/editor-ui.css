@@ -132,3 +132,14 @@
 .if-ws-unified-picker .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
 .if-ws-unified-picker .if-ws-unified-preview{white-space:pre-wrap;overflow-wrap:anywhere;min-inline-size:0;}
 @media(max-width:600px){.if-ws-unified-picker .if-ws-editor-tools{display:flex;flex-direction:column;align-items:stretch;}.if-ws-unified-picker .if-ui-button{min-inline-size:0;max-inline-size:100%;}}
+
+/* Notebook consultation uses the shared PresentationHost; no new overlay. */
+html[data-notebook="true"] #spike{max-width:1320px;}
+html[data-notebook="true"] .if-ws-notebook-main{min-inline-size:0;max-inline-size:100%;}
+html[data-notebook="true"] .if-ws-notebook-consultation{display:flex;flex-direction:column;gap:.8rem;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+html[data-notebook="true"] .if-ws-notebook-consultation-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;}
+html[data-notebook="true"] blockquote.if-ws-notebook-consultation-body{border-inline-start:3px solid var(--if-ui-accent);padding:.7rem 1rem;background:var(--if-ui-surface);}
+html[data-notebook="true"] .if-ws-notebook-consultation-details{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem;margin:0;}
+html[data-notebook="true"] .if-ws-notebook-consultation-details dt{font-size:.85em;font-weight:600;}
+html[data-notebook="true"] .if-ws-notebook-consultation-details dd{margin:0 0 .6rem;white-space:pre-wrap;overflow-wrap:anywhere;}
+html[data-notebook="true"] .if-ws-notebook-main .if-ws-reference-card .if-ws-rich-citation{white-space:pre-wrap;overflow-wrap:anywhere;}
