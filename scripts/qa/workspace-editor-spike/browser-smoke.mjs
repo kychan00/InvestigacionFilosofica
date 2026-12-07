@@ -209,6 +209,8 @@ try{
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
   await liveNode.dispose();await consultationNode.dispose();await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await notebookEditor.dispose();
+  assert.equal((await fetch(base+"/notebook-authorized-sdk")).status,404);
+  assert.equal((await fetch(base+"/authorized-notebook-sdk-client.js")).status,404);
   await page.goto(base+"/notebook-authorized");await page.setViewportSize({width:1440,height:900});
   await editor.waitFor();const authorizedEditor=await editor.elementHandle();
   await page.getByText("Lectura de prueba confirmada. Solo consulta.",{exact:true}).waitFor();

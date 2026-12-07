@@ -1,0 +1,111 @@
+// Deferred end-to-end QA: actual browser SDK, Auth Emulator and Firestore rules.
+import assert from "node:assert/strict";
+import {once} from "node:events";
+import {createRequire} from "node:module";
+import {randomUUID} from "node:crypto";
+import path from "node:path";
+import {initializeApp,deleteApp} from "firebase-admin/app";
+import {getAuth} from "firebase-admin/auth";
+import {doc,setDoc,deleteDoc} from "firebase/firestore";
+import {openNotebookEmulatorHarness} from "./workspace-notebook-read-emulator.mjs";
+import {notebookLoopbackAddress} from "./workspace-notebook-auth-client.mjs";
+import {createRichLabServer} from "../workspace-editor-spike/lab-server.mjs";
+import {newResearchNote} from "../../../js/research-notes-model.js";
+const projectId="demo-workspace-validation",project="qa-project";
+const a=notebookLoopbackAddress(process.env.FIREBASE_AUTH_EMULATOR_HOST),f=notebookLoopbackAddress(process.env.FIRESTORE_EMULATOR_HOST);
+const allowedEmulators=new Set(["http://127.0.0.1:"+a.port,"http://127.0.0.1:"+f.port]);
+const engine=process.env.WORKSPACE_BROWSER??"chromium";
+if(!["chromium","webkit"].includes(engine))throw Error("Unsupported engine");
+const require=createRequire(path.resolve(process.env.WORKSPACE_PLAYWRIGHT_ROOT,"package.json"));
+const seed=await openNotebookEmulatorHarness(projectId);
+const admin=initializeApp({projectId},"notebook-browser-"+randomUUID()),auth=getAuth(admin);
+const users=[],password="fixture-"+randomUUID();
+let server,browser,context;
+try{
+ for(const [label,emailVerified] of [["A",true],["B",true],["U",false]]){
+  const account=await auth.createUser({email:"qa-"+label.toLowerCase()+"-"+randomUUID()+"@example.invalid",emailVerified,password});
+  users.push({label,account});
+ }
+ await seed.env.withSecurityRulesDisabled(async ctx=>{
+  const db=ctx.firestore();
+  for(const {label,account} of users){
+   const base=["users",account.uid,"projects",project],work={id:"w",title:"Obra privada ficticia "+label,authors:[{name:"Autor QA"}],year:1900,type:"book"};
+   const note=newResearchNote(work,{type:"quote",body:"Literal privado de cuenta "+label+".",locator:{type:"page",value:"12"}});
+   await setDoc(doc(db,...base),{title:"Proyecto QA",status:"active"});
+   await setDoc(doc(db,"users",account.uid,"library","w"),work);
+   await setDoc(doc(db,...base,"works","w"),work);
+   await setDoc(doc(db,...base,"notes","n"),note);
+  }
+ });
+ server=await createRichLabServer({authorizedEmulator:true});server.listen(0,"127.0.0.1");await once(server,"listening");
+ const origin="http://127.0.0.1:"+server.address().port;
+ const response=await fetch(origin+"/notebook-authorized-sdk");
+ assert.equal(response.status,200);assert.ok(response.headers.get("content-security-policy").includes("connect-src http://127.0.0.1:"+a.port+" http://127.0.0.1:"+f.port));
+ browser=await require("playwright")[engine].launch({headless:true});
+ context=await browser.newContext({viewport:{width:1440,height:900}});
+ const page=await context.newPage(),errors=[],outbound=[],seen=new Set();
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/*",route=>{
+  const dest=new URL(route.request().url()).origin;
+  if(dest===origin||allowedEmulators.has(dest)){seen.add(dest);return route.continue();}
+  outbound.push(dest);return route.abort();
+ });
+ const btn=name=>page.getByRole("button",{name,exact:true});
+ const editor=page.locator(".if-ws-rich-document .tiptap");
+ const article=page.getByRole("article",{name:"Contenido de consulta"});
+ const status=page.locator("#consult");
+ async function login(user){
+  await page.goto(origin+"/notebook-authorized-sdk");
+  await page.getByText("Ingrese una cuenta ficticia del emulador.",{exact:true}).waitFor({timeout:20000});
+  await page.getByLabel("Correo ficticio de QA").fill(user.account.email);
+  await page.getByLabel("Contraseña ficticia de QA").fill(password);
+  await btn("Iniciar sesión de emulador").click();
+ }
+ async function inspect(){
+  await btn("Buscar referencias autorizadas").click();
+  await page.getByLabel("Categoría de referencias").selectOption("notes");
+  await page.getByLabel("Resultado de referencia").selectOption("note:n");
+  await btn("Consultar referencia seleccionada").click();
+ }
+ await login(users[2]);await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:20000});
+ assert.equal(await editor.count(),0);assert.equal(await article.count(),0);
+ await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ await editor.waitFor();const original=await editor.elementHandle();
+ await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" Borrador QA.");
+ const draft=await editor.innerText();
+ await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Literal privado de cuenta B.",{exact:true}).count(),0);
+ const privateNode=await article.elementHandle(),mode=page.getByLabel("Abrir en",{exact:true});
+ for(const presentation of ["inline","side","modal","full","inline"]){
+  await mode.selectOption(presentation);
+  assert.equal(await article.evaluate((n,p)=>n===p,privateNode),true);
+  assert.equal(await editor.evaluate((n,p)=>n===p,original),true);
+ }
+ await btn("Cerrar sesión de prueba").click();
+ await status.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
+ assert.equal(await privateNode.evaluate(n=>n.textContent),"");
+ assert.equal(await article.count(),0);
+ assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
+ assert.equal(await editor.innerText(),draft);
+ assert.equal(await editor.evaluate((n,p)=>n===p,original),true);
+ await privateNode.dispose();await original.dispose();
+ // Explicit new page/session; cross-account switching without reload is 05B.4.
+ await login(users[1]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ await inspect();await article.getByText("Literal privado de cuenta B.",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Literal privado de cuenta A.",{exact:true}).count(),0);
+ assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
+ for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
+ console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));
+}finally{
+ await context?.close();await browser?.close();
+ if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+ try{
+  await seed.env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   for(const {account} of users){
+    const base=["users",account.uid,"projects",project];
+    for(const p of [[...base,"notes","n"],[...base,"works","w"],base,["users",account.uid,"library","w"]])await deleteDoc(doc(db,...p));
+   }
+  });
+ }finally{try{await Promise.all(users.map(({account})=>auth.deleteUser(account.uid)));}finally{await deleteApp(admin);await seed.close();}}
+}

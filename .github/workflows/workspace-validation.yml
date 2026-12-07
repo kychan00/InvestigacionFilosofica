@@ -142,6 +142,14 @@ jobs:
           set -o pipefail
           mkdir -p "$RUNNER_TEMP/workspace-validation"
           scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-persistent-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/persistent-browser.log"
+      - name: Exercise authorized notebook with actual browser Auth and Firestore SDK
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+          CI: 'true'
+        run: |
+          set -o pipefail
+          scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore,auth --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-notebook-auth-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/notebook-auth-browser.log"
       - name: Measure real IndexedDB and verify cross-connection CAS
         env:
           WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
