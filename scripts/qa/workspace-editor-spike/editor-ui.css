@@ -183,3 +183,14 @@ html[data-authorized-readings="true"] .if-ws-notebook-consultation :is(dt,dd){mi
 /* 06B.4e: independent edit panel shares the same bounded fields as the list. */
 html[data-authorized-readings="true"] .if-ws-reading-form :is(input,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
 html[data-authorized-readings="true"] .if-ws-reading-form :is(h3,p,dd,dt){margin:.2rem 0;min-inline-size:0;overflow-wrap:anywhere;}
+
+/* 07: local protocol shares existing form/action primitives. No clipping. */
+html[data-protocol="true"] #spike{inline-size:100%;min-inline-size:0;max-inline-size:min(1320px,100%);}
+html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-protocol-view{display:flex;flex-direction:column;gap:.6rem;padding:.8rem;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-protocol-view :is(h2,h3,p,dl){margin:.2rem 0;}
+.if-ws-protocol-view :is(select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-protocol-view textarea{resize:vertical;min-block-size:4.5rem;}
+.if-ws-protocol-value,.if-ws-protocol-details dd{white-space:pre-wrap;overflow-wrap:anywhere;}
+.if-ws-protocol-details dt{font-weight:600;}
+.if-ws-protocol-details dd{margin:0 0 .6rem;}

@@ -204,3 +204,8 @@ Run 47921544914 sobre 78da107 (solo comentario de workflow respecto a aed4127): 
 ## Fase 07 — protocolo y plantillas
 
 [Contrato local](WORKSPACE_PROTOCOL_V1.md): nueve enfoques optativos, formulación revisable sin tesis obligatoria, pregunta canónica Project.researchQuestion consultada sin duplicación, CAS e historial local acotado. Siete unitarios diferidos. Siguiente integración visual reutilizando Mesa y editor; sin nuevas subfases innecesarias, CI o producción.
+
+
+## Fase 07 — cierre de implementación local
+
+Panel opt-in en la Mesa de Trabajo de lecturas, nueve enfoques y campos opcionales, pregunta del proyecto consultada sin duplicar, guardado explícito e historial de formulaciones, cancelación y continuidad de Tiptap. Smoke ampliado (diferido); siete unitarios pendientes del corte previo. Siguiente 08 conceptos y problemas. Sin CI ni producción.
