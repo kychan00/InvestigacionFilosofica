@@ -86,7 +86,12 @@ export async function runAuthorizedReadingsBrowserScenario({context,origin,seed,
   await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" "+draftMarker);
   const draft=await editor.innerText();
   async function sameEditor(){assert.equal(await editor.evaluate((n,p)=>n===p,original),true);assert.equal(await editor.innerText(),draft);}
+  await btn("Buscar referencias autorizadas").click();
+  await page.getByLabel("Buscar en mi investigación",{exact:true}).fill("Consulta privada QA");
   let opened=await consult("w",privateA);
+  assert.equal(await page.locator(".if-ws-unified-picker").evaluate(n=>n.hidden),true);
+  await assertFixtureAbsent(page,["Consulta privada QA"]);
+  assert.equal(await opened.evaluate(n=>n===document.activeElement),true);
   const mode=page.getByLabel("Abrir en",{exact:true});
   for(const presentation of ["inline","side","modal","full","inline"]){
    await mode.selectOption(presentation);
@@ -94,17 +99,28 @@ export async function runAuthorizedReadingsBrowserScenario({context,origin,seed,
    await sameEditor();
   }
   await btn("Cerrar consulta").click();await retire(opened);
+  assert.equal(await row("w").getByRole("button",{name:"Consultar bibliografía",exact:true}).evaluate(n=>n===document.activeElement),true);
+  // Exercise all supported themes, light modes and viewports without clipping.
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});
+   const overflow=await page.evaluate(async()=>{await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));return document.documentElement.scrollWidth>document.documentElement.clientWidth;});
+   assert.equal(overflow,false,"Authorized readings overflow: "+theme+"/"+light+"/"+width);
+  }
+  await page.setViewportSize({width:1440,height:900});
   // A confirmed refresh retires the previous view, search field and open
   // bibliography; an assignment removed on another device must disappear.
   await search().fill("retirada");
   const oldField=await search().elementHandle(),oldView=await view.elementHandle(),oldRow=await row(extraIds[0]).elementHandle();
+  const oldHeading=await row(extraIds[0]).locator("h3").elementHandle();
   opened=await consult(extraIds[0],detachedSheet);
+  const oldCell=await article.getByText(detachedSheet,{exact:true}).elementHandle();
   await adminChange(async db=>{
    await deleteDoc(doc(db,...base(a),"works",extraIds[0]));
    await setDoc(doc(db,...base(a),"works","w"),{wsReading:stored(45,2)},{merge:true});
   });
   await btn("Actualizar lectura autorizada").click();await ready();
-  await retire(oldView);await retire(oldRow);await retire(opened);
+  await retire(oldView);await retire(oldRow);await retire(opened);await retire(oldHeading);await retire(oldCell);
   assert.equal(await oldField.evaluate(node=>node.value),"");await oldField.dispose();
   assert.equal(await search().inputValue(),"");
   assert.equal(await view.locator("[data-reading-id]").count(),3);

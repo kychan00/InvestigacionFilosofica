@@ -160,3 +160,8 @@ Vista compartida de lecturas y bibliografía, adaptador sin escritor vinculado a
 ## 06B.3c.2 — escenarios SDK de navegador
 
 Fixture autorizada activada, escenario opt-in independiente después del original, relectura de cambios externos, retirada de DOM/campos retenidos, offline/reconnect, aislamiento de cuenta/proyecto, revocación y eliminación. Continuidad Tiptap y modos PresentationHost, sin controles de escritura. Escenario adicional en runner existente (ambos motores), no ejecutado ni contabilizado como unitario/emulador independiente. Próximo 06B.3c.3 auditoría visual y de ciclo de vida. Sin CI/producción.
+
+
+## 06B.3c.3 — auditoría de interfaz y privacidad
+
+Editor primero, estilos opt-in, apertura con guarda de generación, exclusión del selector, foco contextual, retirada de descendientes y manejo de montaje fallido. Dos unitarios nuevos y escenario SDK ampliado con 24 combinaciones visuales; no ejecutados. 06B.4a contrato de escritura y recuperación aislado; sin producción/CI.

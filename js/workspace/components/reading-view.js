@@ -6,6 +6,7 @@ import {equalRepositoryPayload as equal} from "../application/workspace-reposito
 import {filterReadingRows} from "../application/reading-filter.js";
 import {createNotebookConsultationView,createAuthorizedNotebookConsultationView} from "./notebook-consultation-view.js";
 import {createAuthorizedReadingViewSource} from "../application/authorized-reading-view-source.js";
+import {clearRetiredReadingContent} from "./reading-private-dom.js";
 const roles=[["","Sin clasificar"],["primary","Fuente primaria"],["secondary","Fuente secundaria"]];
 const statuses=[["","Sin definir"],["toRead","Por leer"],["reading","En lectura"],["studied","Estudiada"]];
 const labelOf=(options,value)=>options.find(([key])=>key===(value??""))?.[1]??"Sin definir";
@@ -42,6 +43,8 @@ export function createAuthorizedReadingView({session,onConsult},doc=globalThis.d
 }
 function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,doc){
  if(typeof onConsult!=="function")throw TypeError("Consulta bibliográfica requerida");
+ guard();const bibliographyIssues=bibliography.issues().length,trackingIssues=authorized?plan.issues().length:0;guard();
+ let mounting=true;
  const life=createScopeLifecycle(),rowsLife=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const own=c=>{life.addCleanup(()=>c.destroy());return c;};
  const heading=E("h2",{text:"Lecturas de mi investigación",attrs:{tabindex:-1}});
@@ -70,7 +73,6 @@ function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,
  const save=own(createButton({label:"Guardar seguimiento",variant:"primary",onPress:commit},doc));
  const cancel=own(createButton({label:"Cancelar seguimiento",variant:"ghost",onPress:()=>finish("Edición cancelada.")},doc));
  const form=E("section",{className:"if-ws-reading-form",attrs:{hidden:true,"aria-label":"Editar seguimiento de lectura"},children:[editTitle,E("p",{text:"El progreso es una posición declarada, no una confirmación de lectura completa."}),role.element,status.element,current.element,total.element,formStatus,E("div",{className:"if-ws-reading-actions",children:[save.element,cancel.element]})]});
- const bibliographyIssues=bibliography.issues().length,trackingIssues=authorized?plan.issues().length:0;
  const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:authorized?"Emulador QA · seguimiento confirmado · solo consulta.":"Datos ficticios · seguimiento en memoria."}),...(bibliographyIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliographyIssues+" incidencias bibliográficas que requieren revisión."})]:[]),...(trackingIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+trackingIssues+" incidencias de seguimiento que requieren revisión."})]:[]),filters,feedback,...(authorized?[]:[form]),count,list,nav]});
  function clearForm(){draft=null;form.hidden=true;editTitle.textContent="";role.input.value="";status.input.value="";current.input.value="";total.input.value="";formStatus.textContent="";}
  function finish(message){const ref=draft?.ref;clearForm();render();feedback.textContent=message;const target=[...list.querySelectorAll("article")].find(n=>n.getAttribute("data-reading-id")===ref?.id)?.querySelector("button");(target??heading).focus();}
@@ -95,7 +97,7 @@ function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,
   try{rowsLife.reset();}finally{list.replaceChildren();}
   let result;
   try{guard();result=filterReadingRows(plan.list(),{query:search.input.value.slice(0,240),role:roleFilter.input.value,status:statusFilter.input.value,offset});guard();}
-  catch(error){if(!authorized)throw error;destroy();return;}
+  catch(error){if(!authorized)throw error;destroy();if(mounting)throw error;return;}
   if(life.disposed)return;
   offset=result.offset;count.textContent=result.total?"Lecturas "+(offset+1)+"–"+(offset+result.rows.length)+" de "+result.total:"No hay lecturas coincidentes.";
   previous.update({disabled:result.previousOffset===null});next.update({disabled:result.nextOffset===null});nav.hidden=result.total<=20;
@@ -107,15 +109,15 @@ function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,
    const consult=createButton({label:"Consultar bibliografía",variant:"ghost",onPress:()=>{
     if(life.disposed)return;
     let item;try{guard();item=bibliography.get(row.ref);guard();}catch(error){if(!authorized)throw error;destroy();return;}
-    if(!life.disposed)onConsult(item,consult.element);
+    if(!life.disposed){const accepted=onConsult(item,consult.element);if(authorized&&!life.disposed)feedback.textContent=accepted===false?"Cierre la consulta actual o termine la edición antes de abrir otra.":"";}
    }},doc);
    if(edit)rowsLife.addCleanup(()=>edit.destroy());rowsLife.addCleanup(()=>consult.destroy());
    const article=E("article",{className:"if-ws-reading-row",attrs:{"aria-label":row.title},children:[E("h3",{text:row.title}),E("p",{text:classification}),E("p",{className:"if-ws-kicker",text:progressText}),E("div",{className:"if-ws-reading-actions",children:[...(edit?[edit.element]:[]),consult.element]})]});
    article.setAttribute("data-reading-id",row.ref.id);list.append(article);
-   if(authorized)rowsLife.addCleanup(()=>{article.replaceChildren();article.removeAttribute("aria-label");article.removeAttribute("data-reading-id");});
+   if(authorized)rowsLife.addCleanup(()=>clearRetiredReadingContent(article));
   }
  }
- function destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();search.input.value="";element.replaceChildren();element.remove();}}}
- try{render();}catch(error){destroy();throw error;}
+ function destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();search.input.disabled=true;search.input.value="";if(authorized)clearRetiredReadingContent(element);element.replaceChildren();element.remove();}}}
+ try{render();}catch(error){destroy();throw error;}finally{mounting=false;}
  return Object.freeze({element,get hasPending(){return draft!==null;},destroy});
 }
