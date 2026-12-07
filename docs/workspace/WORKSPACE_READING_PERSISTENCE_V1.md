@@ -31,3 +31,8 @@ Ver [inventario y propuesta](WORKSPACE_READING_LEGACY_COMPAT_V1.md): match gené
 ## 06B.2c — inscripción y retirada protegida
 
 Ver [contrato candidato](WORKSPACE_READING_ENROLLMENT_V1.md): plan puro con identidad de activación, fences, alta vacía y timestamp anidado, detach CAS de asignación inscrita. Restore y migración legacy siguen bloqueos; no endpoint ni permiso nuevo. Trece unitarios diferidos.
+
+
+## 06B.4a — escritura candidata
+
+Ver [WORKSPACE_AUTHORIZED_READING_WRITE_V1.md](WORKSPACE_AUTHORIZED_READING_WRITE_V1.md). El plan confiable de actualización reutiliza CAS y contexto transaccional de inscripción, y la intención de edición se liga a la generación de consulta existente. No se habilita ninguna escritura remota ni se aprueba restauración/compatibilidad legacy.

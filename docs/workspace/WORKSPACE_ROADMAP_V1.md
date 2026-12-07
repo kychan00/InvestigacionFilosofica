@@ -165,3 +165,8 @@ Fixture autorizada activada, escenario opt-in independiente después del origina
 ## 06B.3c.3 — auditoría de interfaz y privacidad
 
 Editor primero, estilos opt-in, apertura con guarda de generación, exclusión del selector, foco contextual, retirada de descendientes y manejo de montaje fallido. Dos unitarios nuevos y escenario SDK ampliado con 24 combinaciones visuales; no ejecutados. 06B.4a contrato de escritura y recuperación aislado; sin producción/CI.
+
+
+## 06B.4a — contrato candidato de escritura autorizada
+
+Plan update comparte frontera confiable y CAS existente, exige activación/epoch/revisión y cinco observaciones; mapa wsReading únicamente, timestamp anidado de servidor, no-op sin escritura. Intención de formulario ligada a generación vigente, sin escritor ni rebase automático. Doce unitarios diferidos. Próximo 06B.4b adaptador transaccional aislado y escenarios de concurrencia/ACK; 06B.4c recuperación. Sin CI ni producción.

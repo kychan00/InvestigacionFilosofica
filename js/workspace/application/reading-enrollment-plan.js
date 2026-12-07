@@ -2,7 +2,7 @@ import {validateScope,validatePayload,validBlockId} from "../domain/block-schema
 import {workspaceDocumentPath,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {assertAccountUnfenced} from "./workspace-account-fence.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
-import {readPersistedReading,readingEnrollmentFields} from "./reading-persistence-contract.js";
+import {readPersistedReading,readingEnrollmentFields,validateReadingWrite,planReadingWrite} from "./reading-persistence-contract.js";
 
 // Pure trusted-boundary proposal. No SDK, authentication, write, entropy
 // generation or privileged endpoint. Observations must come from one
@@ -28,8 +28,9 @@ function target(actor,request,extraKeys=[]){
 // Derive all five document paths from a validated command and fixture actor.
 // No caller-supplied physical paths or UID.
 export function readingCommandPaths({actor,request,kind}){
- if(!["enroll","detach","inspect"].includes(kind))invalid();
- const {rootPath,ref}=target(actor,request,kind==="detach"?["expectedEpoch","expectedRevision"]:[]);
+ if(!["enroll","detach","inspect","update"].includes(kind))invalid();
+ const {rootPath,ref}=target(actor,request,kind==="update"?["expectedEpoch","expectedRevision","state"]:kind==="detach"?["expectedEpoch","expectedRevision"]:[]);
+ if(kind==="update")validateReadingWrite({ref,expectedEpoch:request.expectedEpoch,expectedRevision:request.expectedRevision,state:request.state},request.scope);
  return freeze({account:["users",actor.uid],accountFence:["workspaceAccountLifecycle",actor.uid],
   project:rootPath,projectFence:["users",actor.uid,"workspaceLifecycle","project-"+request.scope.projectId],
   assignment:[...rootPath,"works",ref.id]});
@@ -43,7 +44,8 @@ function context(actor,request,observation,extraKeys=[],allowMissing=false){
  if(!plain(account)||account.deleting===true||account.purging===true||
   ["deleting","purging"].includes(account.status)||
   ["deleting","purging"].some(k=>Object.hasOwn(account,k)&&typeof account[k]!=="boolean"))fail("NOT_FOUND","Cuenta no disponible.");
- if(!plain(project)||project.deleting===true||project.purging===true||["deleting","purging"].includes(project.status))fail("NOT_FOUND","Proyecto no disponible.");
+ if(!plain(project)||project.deleting===true||project.purging===true||["deleting","purging"].includes(project.status)||
+  ["deleting","purging"].some(k=>Object.hasOwn(project,k)&&typeof project[k]!=="boolean"))fail("NOT_FOUND","Proyecto no disponible.");
  const root=decodeWorkspaceRoot(request.scope,project);
  if(!safeId(project.workspaceActivationId)||project.workspaceActivationId!==request.expectedActivationId)fail("CONFLICT","La activación del proyecto cambió.");
  if(allowMissing&&observation.assignment===null)return {root,path:[...rootPath,"works",ref.id],record:Object.freeze({status:"missing",record:null})};
@@ -78,4 +80,21 @@ export function planTrustedReadingDetach({actor,request,observation}){
 export function inspectTrustedReading({actor,request,observation}){
  const {root,record}=context(actor,request,observation,[],true);
  return freeze({status:record.status,record:record.record,writable:root.writable&&record.status==="ready",canEnroll:root.writable&&record.status==="unenrolled",historicalOutcome:"notEstablished"});
+}
+
+// Trusted transaction candidate for an explicit, already-enrolled edit.
+// The prior timestamp is passed only to the existing pure CAS planner as a
+// valid placeholder. It is removed from the write descriptor; the actual
+// timestamp MUST be supplied by the server in the same transaction.
+export function planTrustedReadingUpdate({actor,request,observation}){
+ const {root,path,record}=context(actor,request,observation,["expectedEpoch","expectedRevision","state"]);
+ const op=validateReadingWrite({ref:request.ref,expectedEpoch:request.expectedEpoch,expectedRevision:request.expectedRevision,state:request.state},request.scope);
+ if(!root.writable)fail("READ_ONLY","Proyecto no editable.");
+ if(record.status!=="ready")fail("CONFLICT","Inicialice y vuelva a consultar la asignación.");
+ const prior=record.record;
+ const result=planReadingWrite(prior,op,request.scope,prior.updatedAt);
+ const envelope={protocol:"reading-update-v1",authorized:false,requiresSingleTransaction:true,requiresFreshRead:true};
+ if(!result.changed)return freeze({...envelope,writes:[]});
+ const {updatedAt,...fields}=result.record;
+ return freeze({...envelope,writes:[{method:"update",path,fields:{wsReading:fields},serverTimestampPaths:[["wsReading","updatedAt"]]}]});
 }
