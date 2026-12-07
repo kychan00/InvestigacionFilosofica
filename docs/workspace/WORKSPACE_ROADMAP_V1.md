@@ -209,3 +209,8 @@ Run 47921544914 sobre 78da107 (solo comentario de workflow respecto a aed4127): 
 ## Fase 07 — cierre de implementación local
 
 Panel opt-in en la Mesa de Trabajo de lecturas, nueve enfoques y campos opcionales, pregunta del proyecto consultada sin duplicar, guardado explícito e historial de formulaciones, cancelación y continuidad de Tiptap. Smoke ampliado (diferido); siete unitarios pendientes del corte previo. Siguiente 08 conceptos y problemas. Sin CI ni producción.
+
+
+## Fase 08 — conceptos y problemas
+
+[Contrato local](WORKSPACE_CONCEPTS_PROBLEMS_V1.md): definiciones atribuidas frente a reflexiones propias, fuente tipada y localizador declarado/desconocido; problemas independientes o vínculo a pregunta canónica, jerarquía opcional sin ciclos, CAS e historial acotado. Ocho unitarios diferidos. Siguiente integración visual local y 09; sin CI/producción.

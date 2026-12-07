@@ -69,3 +69,7 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Fase 07 — protocolo y plantillas
 [Contrato local](WORKSPACE_PROTOCOL_V1.md). Enfoques optativos y formulaciones revisables; pregunta canónica del proyecto, sin duplicación. Validación 06B exitosa (955 pruebas y 7/7 jobs); gates formales pendientes.
+
+
+## Fase 08 — conceptos y problemas
+[Contrato local](WORKSPACE_CONCEPTS_PROBLEMS_V1.md): procedencia explícita, reflexión propia y problemas revisables; integración visual pendiente.
