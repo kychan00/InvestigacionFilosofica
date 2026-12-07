@@ -118,3 +118,7 @@ Inventario con fence de ámbito previo a datos, identidad/etiquetas diferenciada
 ## 06A.5b — recursos y propuesta de persistencia
 
 Límites incrementales, revisión paginada y cierre reforzado; dos regresiones diferidas. [Diseño 06B](WORKSPACE_READING_PERSISTENCE_V1.md): wsReading en asignación existente, CAS/epoch y reglas explícitas; sin Firebase, migración ni producción. Próximo: 06B.1 contrato puro y simulación, con validación acumulada solo bajo autorización.
+
+## 06B.1 — contrato puro y simulación
+
+Inscripción separada sin borrador, epoch/revisión obligatorios, timestamps de frontera, CAS y no-op; simulación local de dos leases, revocación y recreación, 12 unitarios diferidos. Pendiente 06B.2a inventario de escritores, generación de encarnación y compatibilidad; ningún permiso ni escritura real.
