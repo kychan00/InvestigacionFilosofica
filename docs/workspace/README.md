@@ -87,3 +87,8 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 ## Fase 10 — integración visual local
 
 [Atlas y Tabloide](WORKSPACE_ATLAS_BOARD_V1.md): renderer y controlador existentes compartidos sin dependencia Firebase en fixture, consulta tipada en PresentationHost, afinidad aceptada y conexión propia, coordenadas de nota, un único editor. Smoke A11 ampliado y diferido; ocho unitarios del corte anterior pendientes. Siguiente fase 11. Sin CI/producción.
+
+
+## Fase 11A — archivo de proyecto local
+
+[Respaldo extendido](WORKSPACE_BACKUP_V1.md): envoltorio versionado sobre documento V1, fuentes intelectuales y notas, lecturas/fichas, pregunta, revisiones académicas y estado gráfico guardado con procedencia. Biblioteca solo referenciada, sin cuenta/autoridad; inspección no equivale a restauración. Ocho regresiones diferidas. Siguiente remapeo y restauración, escritura y revisión bibliográfica. Sin CI/producción.

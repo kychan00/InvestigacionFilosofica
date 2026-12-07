@@ -134,5 +134,6 @@ export function createSyntheticAtlasBoard({uid,scope,snapshot,readProjection,con
   return freeze({identity,revision,atlas:{nodes:atlasNodes,edges:atlasEdges,legacy},
    board:{nodes:boardNodes,edges:[...manual,...directed],positions:[...positions].map(([key,position])=>({key,position})),extent:boardExtent(positions)}});
  }
- return Object.freeze({identity,view,acceptSuggestion,connectNotes,moveNote,close(){closed=true;notes.length=0;byId.clear();links.clear();saved.clear();}});
+ function exportState(){guard();return freeze({revision,noteLinks:[...links.values()].map(l=>({...l})),noteBoards:[...saved].map(([id,position])=>({id,position:{...position}}))});}
+ return Object.freeze({identity,view,exportState,acceptSuggestion,connectNotes,moveNote,close(){closed=true;notes.length=0;byId.clear();links.clear();saved.clear();}});
 }
