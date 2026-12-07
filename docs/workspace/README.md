@@ -65,3 +65,7 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Fase 06A — lecturas y bibliografía
 [Contrato local de lectura](WORKSPACE_READING_PLAN_V1.md). Inicio aislado después de G5.11 (7/7 jobs); gates formales y producción pendientes.
+
+
+## Fase 07 — protocolo y plantillas
+[Contrato local](WORKSPACE_PROTOCOL_V1.md). Enfoques optativos y formulaciones revisables; pregunta canónica del proyecto, sin duplicación. Validación 06B exitosa (955 pruebas y 7/7 jobs); gates formales pendientes.

@@ -1,0 +1,7 @@
+# Fase 07 — protocolo y plantillas (contrato local)
+
+A08, gobernanza epistemológica y contrato lógico existentes. La pregunta canónica es Project.researchQuestion (user-data.js, límite existente 1200 caracteres); se consulta como observación explícita del mismo propietario y proyecto, no se almacena en el protocolo ni en sus revisiones. La plantilla de página protocol existente conserva su ID y no cambia reglas, estructura de bloques ni rutas.
+
+Nueve enfoques optativos: libre, analítico, hermenéutico, fenomenológico, dialéctico, genealógico, historiográfico, comparativo e interdisciplinario. Son preguntas orientadoras, no métodos impuestos, respuestas prefabricadas o criterios de calidad. Campos objeto, problemática, problema, justificación, objetivos, método, delimitación, hipótesis y tesis opcionales. Las formulaciones no requieren tesis ni hipótesis. Cambio de enfoque explícito; la interfaz deberá preservar los campos si solo cambia el enfoque.
+
+Modelo sintético aislado por proyecto, estado y formulaciones inmutables, revisión esperada incluso para no-op; historial local máximo 50 snapshots (incluido inicial), máximo 8 KiB por campo y 32 KiB por estado, sin truncar ni borrar historial. No persistencia, permisos, API, aprobación de contenido ni conexión a proyecto real. Siete unitarios escritos, no ejecutados. Siguiente: una única integración visual del protocolo con la Mesa existente y el editor, usando la pregunta canónica de la fixture; no construir otro sistema de páginas o ventanas. La persistencia productiva y sus gates permanecen pendientes.

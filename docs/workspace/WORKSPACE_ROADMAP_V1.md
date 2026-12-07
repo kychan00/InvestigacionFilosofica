@@ -195,3 +195,12 @@ Retirada antes del envío, guardas de relectura y revisión tras ACK, identidad 
 ## Validación acumulada 06B — resultado y reparación
 
 Run 47919304904 (143b957, mismo código que d76f686): 6/7 jobs, 827/827 unitarios y 128/128 emulador. WebKit SDK de lecturas falló por diferencia terminal de innerText durante presentación; snapshot DOM exacto sin sentinels de caret, identidad del editor y recuperación de borrador conservadas. Corrección estática sin reintento. Pendiente autorización para nueva validación; no merge/deploy.
+
+
+## Validación 06B — cierre automatizado
+
+Run 47921544914 sobre 78da107 (solo comentario de workflow respecto a aed4127): 7/7 jobs, 827/827 unitarios, 128/128 emulador, ambos navegadores y benchmarks. Gates formales y producción pendientes.
+
+## Fase 07 — protocolo y plantillas
+
+[Contrato local](WORKSPACE_PROTOCOL_V1.md): nueve enfoques optativos, formulación revisable sin tesis obligatoria, pregunta canónica Project.researchQuestion consultada sin duplicación, CAS e historial local acotado. Siete unitarios diferidos. Siguiente integración visual reutilizando Mesa y editor; sin nuevas subfases innecesarias, CI o producción.
