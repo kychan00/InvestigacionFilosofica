@@ -84,8 +84,18 @@ export async function runAuthorizedReadingsBrowserScenario({context,origin,seed,
   await assertFixtureAbsent(page,[titleB,privateB,unassigned]);
   const original=await editor.elementHandle();
   await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" "+draftMarker);
-  const draft=await editor.innerText();
-  async function sameEditor(){assert.equal(await editor.evaluate((n,p)=>n===p,original),true);assert.equal(await editor.innerText(),draft);}
+  // innerText depends on layout/focus (WebKit adds a final line separator
+  // before the presentation transition). Compare DOM content and markup
+  // instead; ignore only ProseMirror's synthetic caret sentinels, not actual
+  // hard breaks, paragraph boundaries, text whitespace or formatting.
+  const snapshotDraft=()=>editor.evaluate(node=>{
+   const copy=node.cloneNode(true);
+   for(const sentinel of copy.querySelectorAll("br.ProseMirror-trailingBreak,img.ProseMirror-separator"))sentinel.remove();
+   return {text:copy.textContent,markup:copy.innerHTML};
+  });
+  const draft=await snapshotDraft();
+  assert.ok(draft.text.includes(draftMarker),"Expected edited draft before consultation");
+  async function sameEditor(){assert.equal(await editor.evaluate((n,p)=>n===p,original),true);assert.deepEqual(await snapshotDraft(),draft);}
   await btn("Buscar referencias autorizadas").click();
   await page.getByLabel("Buscar en mi investigación",{exact:true}).fill("Consulta privada QA");
   let opened=await consult("w",privateA);
@@ -150,7 +160,7 @@ export async function runAuthorizedReadingsBrowserScenario({context,origin,seed,
   opened=await consult("w",privateA);await btn("Cerrar consulta").click();await retire(opened);
   await btn("Cambiar proyecto de prueba").click();await ready();
   await page.getByRole("heading",{name:"Proyecto de prueba A",exact:true}).waitFor();
-  assert.equal(await editor.innerText(),draft);
+  assert.deepEqual(await snapshotDraft(),draft);
   // Another owner must not inherit the previous query, article or draft.
   opened=await consult("w",privateA);const ownerView=await view.elementHandle();
   await btn("Cerrar sesión de prueba").click();
@@ -167,7 +177,7 @@ export async function runAuthorizedReadingsBrowserScenario({context,origin,seed,
   await retire(revokedView);await retire(opened);
   assert.equal(await view.count(),0);await assertFixtureAbsent(page,[titleB,privateB]);
   await auth.updateUser(b.account.uid,{emailVerified:true});
-  await login(a);await ready();assert.equal(await editor.innerText(),draft);
+  await login(a);await ready();assert.deepEqual(await snapshotDraft(),draft);
   // Removing the activated root must deny the next explicit read.
   opened=await consult("w",privateA);const deletedView=await view.elementHandle();
   await adminChange(db=>deleteDoc(doc(db,...base(a))));

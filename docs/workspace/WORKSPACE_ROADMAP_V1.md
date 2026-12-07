@@ -190,3 +190,8 @@ Vista compartida y panel de recuperación con puerto explícito de fixture en me
 ## 06B.4e — auditoría transversal y cierre de implementación 06B
 
 Retirada antes del envío, guardas de relectura y revisión tras ACK, identidad en reapertura, foco y ajuste de campos; cuatro unitarios y ampliación browser diferidos. Cierre de alcance 06B candidato, no aprobación efectiva. Siguiente: validación acumulada previa autorización, diagnóstico/reparación de fallos antes de reintento. No se habilita producción; bloqueos de transición permanecen.
+
+
+## Validación acumulada 06B — resultado y reparación
+
+Run 47919304904 (143b957, mismo código que d76f686): 6/7 jobs, 827/827 unitarios y 128/128 emulador. WebKit SDK de lecturas falló por diferencia terminal de innerText durante presentación; snapshot DOM exacto sin sentinels de caret, identidad del editor y recuperación de borrador conservadas. Corrección estática sin reintento. Pendiente autorización para nueva validación; no merge/deploy.
