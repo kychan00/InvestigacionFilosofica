@@ -90,3 +90,7 @@ Ejecución 47881474809 sobre 66ab2a9 (mismo código que 8ccf2a2): 713/713 unitar
 ## Inicio aislado 06A.1 — lecturas y bibliografía
 
 [Contrato de lectura](WORKSPACE_READING_PLAN_V1.md): rol, estado, página y total opcionales de asignación existente, identidad tipada, revisión local y progreso explícito. Fichas privadas y citas históricas intactas; sin persistencia. Ocho pruebas nuevas diferidas por política CI. Siguiente: 06A.2 proyección bibliográfica y procedencia, luego UI reutilizable.
+
+## 06A.2 — proyección bibliográfica aislada
+
+Vista sintética de asignaciones existentes y fichas privadas por ID exacto; procedencia registrada/privada diferenciada, consulta no establecida, APA existente sin fallback cruzado, incompatibilidad visible y advertencias de incompletitud. Diez pruebas nuevas diferidas. Siguiente 06A.3 vista y filtros; no cambios productivos ni aprobación de gates.
