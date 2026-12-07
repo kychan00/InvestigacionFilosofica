@@ -2,6 +2,7 @@ import {validateScope,validatePayload,validBlockId} from "../domain/block-schema
 import {noteDocumentId,noteScope,NOTE_SCHEMA_VERSION,NOTE_TYPES,LOCATOR_TYPES} from "../../research-notes-model.js";
 import {repositoryFail as readFail} from "./workspace-repository-contract.js";
 import {buildAuthorizedReadingProjection,checkReadingProjectBoundaries} from "./authorized-reading-projection.js";
+import {buildReadingBibliography,reconcileReadingBibliographies} from "./reading-bibliography-core.js";
 
 // Read-only boundary for the existing private notebook, not a second store.
 // Public synthetic factory remains isolated. The separate emulator-only
@@ -113,11 +114,11 @@ function buildProjection({uid,owner,snapshot,identity}){
 // project checks before/after collections, and change-only owner events.
 // The driver contract is NOT a security boundary or proof of authentication.
 // No runtime Firebase import, write method, production flag or cache fallback.
-export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate=()=>{},readTimeoutMs=15000,includeReadings=false}){
+export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate=()=>{},readTimeoutMs=15000,includeReadings=false,includeReadingBibliography=false}){
  safeRecordId(uid);
  if(!Number.isSafeInteger(readTimeoutMs)||readTimeoutMs<1||readTimeoutMs>60000)readFail("INVALID","Plazo de lectura inválido.");
  const owner=freeze({...validateScope(scope)});
- if(typeof includeReadings!=="boolean"||includeReadings&&owner.scopeKind!=="project")readFail("INVALID","Consulta de lecturas requiere proyecto.");
+ if(typeof includeReadingBibliography!=="boolean"||includeReadingBibliography&&!includeReadings||typeof includeReadings!=="boolean"||includeReadings&&owner.scopeKind!=="project")readFail("INVALID","Consulta de lecturas requiere proyecto.");
  if(driver?.environment!=="emulator"||typeof driver.readContext!=="function"||
     typeof driver.subscribeOwnerChange!=="function"||typeof driver.readBundle!=="function"||
     typeof onInvalidate!=="function")readFail("INVALID","Puerto de lectura de emulador requerido.");
@@ -125,7 +126,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  if(context?.uid!==uid||context.emailVerified!==true||typeof context.epoch!=="string"||!context.epoch)readFail("READ_ONLY","Se requiere propietario verificado.");
  const epoch=context.epoch,identity=freeze({uid,scope:owner,synthetic:false,environment:"emulator",epoch});
  const project=owner.scopeKind==="project"?noteScope(uid,owner.projectId):null;
- const request=freeze({uid,scope:owner,epoch,limit:MAX_RECORDS+1,...(includeReadings?{includeReadings:true}:{}),paths:{
+ const request=freeze({uid,scope:owner,epoch,limit:MAX_RECORDS+1,...(includeReadings?{includeReadings:true}:{}),...(includeReadingBibliography?{includeReadingBibliography:true}:{}),paths:{
   library:["users",uid,"library"],project,works:project?[...project,"works"]:null,notes:project?[...project,"notes"]:null
  }});
  let ended=false,generation=0,pending=null,current=null,backing=null,unsubscribe=null;
@@ -172,6 +173,10 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
    if(bundle.includeReadings!==true)readFail("INVALID","Capacidad de lecturas no confirmada.");
    snapshot.readingProject=checkReadingProjectBoundaries(bundle.projectBefore,bundle.projectAfter);
   }
+  if(includeReadingBibliography){
+   if(bundle.includeReadingBibliography!==true||!verifiedPart(bundle.bibliographies))readFail("OFFLINE","Fichas no confirmadas.");
+   snapshot.bibliographies=reconcileReadingBibliographies({works:snapshot.works,worksAfter:records(bundle.worksAfter),observations:bundle.bibliographies.records});
+  }
   return snapshot;
  }
  function wrap(token){
@@ -180,6 +185,9 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
    assertGeneration(token);if(!backing)readFail("SESSION_ENDED","La lectura dejó de estar vigente.");return backing[method](...args);
   };
   if(includeReadings)for(const method of ["readingList","readingGet","readingIssues"])result[method]=(...args)=>{
+   assertGeneration(token);if(!backing)readFail("SESSION_ENDED","La lectura dejó de estar vigente.");return backing[method](...args);
+  };
+  if(includeReadingBibliography)for(const method of ["readingBibliographyList","readingBibliographyGet","readingBibliographyIssues"])result[method]=(...args)=>{
    assertGeneration(token);if(!backing)readFail("SESSION_ENDED","La lectura dejó de estar vigente.");return backing[method](...args);
   };
   return Object.freeze(result);
@@ -211,7 +219,10 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
    if(includeReadings){
     const reading=buildAuthorizedReadingProjection({projection,works:snapshot.works,project:snapshot.readingProject});
     assertGeneration(token);
-    backing=Object.freeze({...projection,readingList:reading.list,readingGet:reading.get,readingIssues:reading.issues});
+    const bibliography=includeReadingBibliography?buildReadingBibliography({projection,works:snapshot.works,bibliographies:snapshot.bibliographies}):null;
+    assertGeneration(token);
+    backing=Object.freeze({...projection,readingList:reading.list,readingGet:reading.get,readingIssues:reading.issues,
+     ...(bibliography?{readingBibliographyList:bibliography.list,readingBibliographyGet:bibliography.get,readingBibliographyIssues:bibliography.issues}:{})});
    }else backing=projection;
    current=wrap(token);return current;
   }catch(error){

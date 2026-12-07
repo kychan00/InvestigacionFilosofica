@@ -111,4 +111,26 @@ test("opt-in SDK reading projection uses canonical assignment ID, strict timesta
   driver.revoke();assert.throws(()=>next.readingList(),{code:"SESSION_ENDED"});
  }finally{s.destroy();driver.revoke();}
 });
+test("opt-in SDK bibliography reads assigned exact IDs and preserves private provenance",async()=>{
+ await seed();const driver=connect(),s=createEmulatorNotebookReadSession({uid,scope,driver,includeReadings:true,includeReadingBibliography:true});
+ try{
+  await adminChange(async db=>{
+   await setDoc(doc(db,...path),{workspaceVersion:1,workspaceActivationId:"activation-a"},{merge:true});
+   await setDoc(doc(db,...path,"works","w"),{publisher:"Editorial registrada",doi:"10.1234/registered"},{merge:true});
+   await setDoc(doc(db,...path,"works","other"),work);
+   await setDoc(doc(db,"users",uid,"workBibliographies","w"),{id:"forged",edition:{year:2020,publisher:"Editorial privada"},bibliography:{kind:"book",authors:"QA, A.",title:"Edición privada"}});
+   await setDoc(doc(db,"users",uid,"workBibliographies","unassigned"),{edition:{year:1999},bibliography:{title:"No asignada"}});
+  });
+  const p=await s.read(),r={kind:"workProject",...scope,id:"w"};
+  assert.equal(p.readingBibliographyList().length,2);
+  assert.equal(p.readingBibliographyGet(r).registered.source.doi,"10.1234/registered");
+  assert.equal(p.readingBibliographyGet(r).privateRecord.fields.edition.year,2020);
+  assert.equal(p.readingBibliographyGet({...r,id:"other"}).privateStatus,"absent");
+  assert.throws(()=>p.readingBibliographyGet({...r,id:"unassigned"}),{code:"NOT_FOUND"});
+  await adminChange(db=>deleteDoc(doc(db,...path,"works","w")));
+  const next=await s.read();assert.equal(next.readingBibliographyList().length,1);
+  assert.throws(()=>p.readingBibliographyGet(r),{code:"SESSION_ENDED"});
+  assert.equal(next.citationEvidence(ref).literal,literal);
+ }finally{s.destroy();driver.revoke();}
+});
 test.after(()=>harness.close());

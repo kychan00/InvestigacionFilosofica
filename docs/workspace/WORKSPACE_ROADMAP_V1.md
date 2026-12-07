@@ -146,3 +146,7 @@ Corregidos estado editable vs inscribible, observaciones transaccionales por rut
 ## 06B.3a — proyección autorizada de seguimiento
 
 Opt-in de sesión de cuaderno existente (solo emulador/proyecto): proyección de asignaciones exactas con estado unenrolled/ready/incompatible, progreso explícito y bloqueo total de escritura; activación/status comparados antes/después, SDK timestamp estricto y generación compartida. Cinco unitarios y un emulador escritos y diferidos. Siguiente 06B.3b fichas privadas por asignación y reconciliación de cambios; no UI, reglas o producción.
+
+## 06B.3b — bibliografía autorizada por asignación
+
+Núcleo compartido con 06A; opt-in de sesión, lectura puntual de fichas por ID, máximo 200 y concurrencia 8, cobertura exacta, relectura y comparación de asignaciones, guardias de generación; no instantánea atómica. Seis regresiones diferidas. Próximo 06B.3c interfaz de consulta y reconciliación visual, sin guardar ni exportación autorizada todavía. Sin CI/producción.

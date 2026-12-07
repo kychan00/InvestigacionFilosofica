@@ -9,13 +9,13 @@ const n={id:"n",...newResearchNote(w,{type:"quote",body:"  Literal ficticio.\n  
 const noteRef={kind:"note",...scope,id:"n"};
 const part=records=>({fromCache:false,hasPendingWrites:false,records});
 const project=()=>({id:"p",exists:true,deleting:false,fromCache:false,hasPendingWrites:false});
-function setup({personal=false,readTimeoutMs=15000,includeReadings=false}={}){
+function setup({personal=false,readTimeoutMs=15000,includeReadings=false,includeReadingBibliography=false}={}){
  let context={uid,emailVerified:true,epoch:"a"},change=null,stops=0,bundle={uid,epoch:"a",projectId:personal?null:"p",library:part([w]),
   projectBefore:personal?null:project(),projectAfter:personal?null:project(),works:personal?null:part([w]),notes:personal?null:part([n])};
  const calls=[],reasons=[];
  const driver={environment:"emulator",readContext:()=>context,subscribeOwnerChange(cb){change=cb;return()=>{stops++;change=null;};},
   readBundle:async(request,options)=>{calls.push({request,...options});return bundle;}};
- const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,readTimeoutMs,includeReadings,onInvalidate:r=>reasons.push(r)});
+ const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,readTimeoutMs,includeReadings,includeReadingBibliography,onInvalidate:r=>reasons.push(r)});
  return {session,driver,calls,reasons,patch:v=>{bundle={...bundle,...v};},owner:(v,notify=true)=>{context={...context,...v};if(notify)change?.();},stops:()=>stops};
 }
 test("emulator port requests only canonical owner collections, bounded without writes",async()=>{
@@ -160,4 +160,52 @@ test("reading projection denies cached and duplicate assignments without truncat
  h.patch({works:{...part([w]),fromCache:true}});await assert.rejects(h.session.read(),{code:"OFFLINE"});
  h.patch({works:part([w,w])});await assert.rejects(h.session.read(),{code:"INVALID"});
  h.patch({works:part(Array.from({length:2001},()=>w))});await assert.rejects(h.session.read(),{code:"LIMIT"});h.session.destroy();
+});
+
+const privateSheet={id:"w",edition:{year:2020,publisher:"Editorial privada"},bibliography:{kind:"book",authors:"QA, A.",title:"Edición privada"}};
+function bibliographySetup(){
+ const h=setup({includeReadings:true,includeReadingBibliography:true});
+ const works=part([{...w,wsReading:persisted,publisher:"Editorial registrada"},{...w,id:"other"}]);
+ const observations=[{id:"w",exists:true,record:privateSheet},{id:"other",exists:false,record:null}];
+ h.patch({includeReadings:true,includeReadingBibliography:true,projectBefore:readingRoot(),projectAfter:readingRoot(),works,worksAfter:works,bibliographies:part(observations)});
+ return h;
+}
+test("authorized bibliography is opt-in, exact-ID and separate from historical notes",async()=>{
+ const h=bibliographySetup(),p=await h.session.read();
+ assert.equal(h.calls[0].request.includeReadingBibliography,true);
+ const row=p.readingBibliographyGet(workRef);
+ assert.equal(row.registered.source.year,1900);assert.equal(row.privateRecord.fields.edition.year,2020);
+ assert.equal(row.privateStatus,"available");assert.equal(row.consultation,"notEstablished");
+ assert.equal(p.readingBibliographyGet({...workRef,id:"other"}).privateStatus,"absent");
+ assert.throws(()=>p.readingBibliographyGet({...workRef,id:"unassigned"}),{code:"NOT_FOUND"});
+ assert.equal(p.citationEvidence(noteRef).literal,n.body);
+ h.session.destroy();assert.throws(()=>p.readingBibliographyList(),{code:"SESSION_ENDED"});
+});
+test("bibliographic coverage rejects extra, missing, duplicate and mismatched identities",async()=>{
+ const h=bibliographySetup(),valid={id:"w",exists:true,record:privateSheet},other={id:"other",exists:false,record:null};
+ for(const rows of [[valid],[valid,valid],[valid,{...other,id:"unassigned"}],[{...valid,record:{...privateSheet,id:"other"}},other]]){
+  h.patch({bibliographies:part(rows)});await assert.rejects(h.session.read(),{code:"INVALID"});
+ }
+ h.session.destroy();
+});
+test("changed assignments during private reads fail closed and revoke previous bibliography",async()=>{
+ const h=bibliographySetup(),p=await h.session.read();
+ h.patch({worksAfter:part([{...w,wsReading:persisted,publisher:"Changed"},{...w,id:"other"}])});
+ await assert.rejects(h.session.read(),{code:"CONFLICT"});
+ assert.throws(()=>p.readingBibliographyGet(workRef),{code:"SESSION_ENDED"});
+ assert.equal(h.session.current,null);h.session.destroy();
+});
+test("bibliography budget never silently truncates and cache never substitutes confirmed read",async()=>{
+ const h=bibliographySetup(),works=part(Array.from({length:201},(_,i)=>({...w,id:"w"+i})));
+ h.patch({works,worksAfter:works});await assert.rejects(h.session.read(),{code:"LIMIT"});
+ const j=bibliographySetup();j.patch({bibliographies:{...part([]),fromCache:true}});
+ await assert.rejects(j.session.read(),{code:"OFFLINE"});h.session.destroy();j.session.destroy();
+});
+test("incompatible private record is not replaced with registered metadata",async()=>{
+ const h=bibliographySetup();
+ h.patch({bibliographies:part([{id:"w",exists:true,record:{id:"w",incompatible:true}},{id:"other",exists:false,record:null}])});
+ const p=await h.session.read(),row=p.readingBibliographyGet(workRef);
+ assert.equal(row.privateStatus,"incompatible");assert.equal(row.privateRecord,null);
+ assert.deepEqual(p.readingBibliographyIssues(),[{id:"w",reason:"invalidPrivateRecord"}]);
+ h.session.destroy();
 });
