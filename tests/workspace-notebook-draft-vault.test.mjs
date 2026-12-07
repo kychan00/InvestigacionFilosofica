@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createNotebookDraftVault} from "../scripts/qa/workspace-editor-spike/notebook-draft-vault.mjs";
+import {createNotebookDraftVault,parkNotebookDraft} from "../scripts/qa/workspace-editor-spike/notebook-draft-vault.mjs";
 import {createBlockDocument} from "../js/workspace/domain/block-document.js";
 const scope={scopeKind:"project",projectId:"p"};
 const model=(s=scope)=>createBlockDocument({scope:s,pageId:"a"});
@@ -38,4 +38,21 @@ test("separate vault instances do not share even identical owner and project",()
  tabA.put("alice",scope,a);tabB.put("alice",scope,b);
  assert.equal(tabA.take("alice",scope),a);assert.equal(tabB.take("alice",scope),b);
  tabA.put("alice",scope,a);tabB.clear();assert.equal(tabA.take("alice",scope),a);
+});
+
+test("failed recovery capture preserves the canonical draft and explicitly marks incomplete evidence",()=>{
+ const vault=createNotebookDraftVault(),m=model();
+ m.insert({id:"a",payload:{content:[{text:"canonical QA"}]}});
+ const surface={model:m,captureRecovery(forced){assert.equal(forced,true);throw Error("unavailable");}};
+ parkNotebookDraft(vault,{uid:"alice",scope,surface},true);
+ assert.equal(vault.takeEntry("bob",scope),null);
+ const entry=vault.takeEntry("alice",scope);
+ assert.equal(entry.model,m);
+ assert.deepEqual(entry.recovery,{previous:null,current:null,unavailable:true});
+});
+test("successful parking keeps evidence without replaying or replacing the model",()=>{
+ const vault=createNotebookDraftVault(),m=model(),evidence={current:{compositionText:"draft QA"}};
+ parkNotebookDraft(vault,{uid:"alice",scope,surface:{model:m,captureRecovery(forced){assert.equal(forced,false);return evidence;}}});
+ const entry=vault.takeEntry("alice",scope);
+ assert.equal(entry.model,m);assert.equal(entry.recovery,evidence);
 });

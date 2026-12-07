@@ -2,7 +2,7 @@
 import {signInWithEmailAndPassword,signOut,onIdTokenChanged,getIdToken} from "firebase/auth";
 import {openNotebookAuthClient} from "../firebase-emulator/workspace-notebook-auth-client.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
-import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
+import {createNotebookDraftVault,parkNotebookDraft} from "./notebook-draft-vault.mjs";
 import {NOTEBOOK_QA_PROJECTS,notebookQaScope,otherNotebookQaScope} from "./notebook-project-scope.mjs";
 import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
 import {runNotebookCleanup} from "./notebook-cleanup.mjs";
@@ -73,7 +73,7 @@ login.addEventListener("click",async()=>{
    // QA diagnostics: stage and allowlisted code only, never token/document/error message.
    const code=["READ_ONLY","NOT_FOUND","CONFLICT","OFFLINE","LIMIT","INVALID","SESSION_ENDED"].includes(error?.code)?error.code:"UNCLASSIFIED";
    console.warn("Notebook QA login failure",stage,code);
-   try{runNotebookCleanup([()=>session?.destroy(),()=>driver?.revoke()]);}catch{/* continue closing the failed login */}
+   try{runNotebookCleanup([()=>{if(active&&active.session===session){const previous=active;try{parkNotebookDraft(vault,previous,true);}finally{retireScope(previous);}}},()=>session?.destroy(),()=>driver?.revoke()]);}catch{/* continue closing the failed login */}
    if(closed)return;let signedOut=false;
   try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){status.textContent=signedOut?"Sesión verificada no disponible.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";login.disabled=!signedOut;}
@@ -84,12 +84,11 @@ async function switchAccount(forced=false){
  if(closed||switching||!active)return;
  const previous=active,scope=previous.scope;
  if(!forced&&!previous.surface.canLeave())return;
- if(!vault.hasRoom(previous.uid,scope)){if(forced){login.disabled=true;panel.hidden=true;try{retireScope(previous);}catch{/* remain closed */}status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
+ if(!vault.hasRoom(previous.uid,scope)){if(forced){login.disabled=true;panel.hidden=true;try{retireScope(previous);}catch{/* remain closed */}const client=harness;harness=null;try{await client?.close();}catch{/* remain closed */}if(!closed)status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
  switching=true;login.disabled=true;
  // Keep only the canonical local model; no old picker, article or editor DOM.
  try{
-  const recovery=previous.surface.captureRecovery(forced);
-  vault.put(previous.uid,scope,previous.surface.model,recovery);
+  parkNotebookDraft(vault,previous,forced);
   retireScope(previous);
   if(!await resetAuth())return;
   if(!closed){panel.hidden=false;login.disabled=false;status.textContent=forced?"Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.":"Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
@@ -117,7 +116,7 @@ async function switchProject(){
  let driver,session;
  try{
   // Retire old scope before any asynchronous SDK action. No overlapping editor.
-  vault.put(previous.uid,previous.scope,previous.surface.model,previous.surface.captureRecovery());
+  parkNotebookDraft(vault,previous);
   retireScope(previous);
   status.textContent="Comprobando el nuevo proyecto…";
   driver=await harness.connect();
@@ -127,7 +126,7 @@ async function switchProject(){
   if(closed||driver.readContext()?.uid!==previous.uid||session.ended)throw Error("Owner changed");
   mountScope({uid:previous.uid,scope:next,driver,session});
  }catch{
-  try{runNotebookCleanup([()=>session?.destroy(),()=>driver?.revoke(),()=>retireScope(previous)]);}catch{/* do not leave the previous surface active */}
+  try{runNotebookCleanup([()=>{if(active&&active.session===session){const mounted=active;try{parkNotebookDraft(vault,mounted,true);}finally{retireScope(mounted);}}},()=>session?.destroy(),()=>driver?.revoke(),()=>retireScope(previous)]);}catch{/* do not leave a surface active */}
   if(closed)return;let signedOut=false;
   try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){panel.hidden=!signedOut;login.disabled=!signedOut;status.textContent=signedOut?"Proyecto no disponible. Borrador anterior aislado; vuelva a iniciar sesión.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}

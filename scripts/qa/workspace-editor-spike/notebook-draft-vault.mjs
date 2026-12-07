@@ -26,3 +26,13 @@ export function createNotebookDraftVault({capacity=3}={}){
   get size(){return drafts.size;}
  });
 }
+
+// Preserve the canonical model even when best-effort evidence capture fails.
+// The marker is not a recovered edit and must never be replayed.
+export function parkNotebookDraft(vault,{uid,scope,surface},forced=false){
+ const model=surface.model;
+ let evidence;
+ try{evidence=surface.captureRecovery(forced);}
+ catch{evidence={previous:null,current:null,unavailable:true};}
+ vault.put(uid,scope,model,evidence);
+}

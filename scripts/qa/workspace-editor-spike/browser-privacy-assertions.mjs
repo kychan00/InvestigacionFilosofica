@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 // Fixture-only assertions: inspect text and form values regardless of visibility.
 export async function assertFixtureAbsent(page,markers){
  const found=await page.evaluate(markers=>{
-  const root=document.getElementById("spike")??document.body;
+  const root=document.body;
   const text=root.textContent??"";
   const controls=[...root.querySelectorAll("input,textarea,select")].map(node=>node.value);
   return markers.map(marker=>text.includes(marker)||controls.some(value=>value.includes(marker)));
