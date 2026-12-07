@@ -134,3 +134,7 @@ Match works disjunto, preservación de wsReading y denegación de inscripción/C
 ## 06B.2c — contrato de inscripción confiable y retirada
 
 [Plan candidato](WORKSPACE_READING_ENROLLMENT_V1.md): inscripción sin borrador, activación exacta, observaciones de cuenta/proyecto/fences, timestamp anidado servidor y detach con epoch/revisión; paused legible en simulación. 13 unitarios escritos y diferidos. Próximo 06B.2d puerto aislado emulador y auditoría de restore/detach; sin permisos nuevos ni producción.
+
+## 06B.2d — puerto de transacción de lecturas (emulador)
+
+Adaptador Admin SDK loopback/demo, epoch aleatorio por invocación, lectura transaccional de cinco documentos, actualización de mapa con timestamp servidor, detach CAS, inspección actual sin recibo histórico y ACK_UNKNOWN sin replay. Diez casos emulador escritos, diferidos. Sigue bloqueo de detach legado y restore; próximo 06B.2e auditoría de integración/compatibilidad y diseño de transición antes de 06B.3. Sin producción ni CI.

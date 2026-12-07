@@ -1,0 +1,106 @@
+// Isolated Admin SDK transaction adapter for the local demo emulator only.
+// Fixture credentials are NOT Firebase Auth, IAM or production authority.
+import {Firestore,FieldValue,Timestamp} from "firebase-admin/firestore";
+import {randomBytes} from "node:crypto";
+import {readingCommandPaths,planTrustedReadingEnrollment,planTrustedReadingDetach,inspectTrustedReading} from "../../../js/workspace/application/reading-enrollment-plan.js";
+import {repositoryFail as fail,equalRepositoryPayload as equal} from "../../../js/workspace/application/workspace-repository-contract.js";
+
+const actor=Object.freeze({uid:"alice",emailVerified:true,allowed:true,revocationChecked:true});
+const credential="verified-alice-fixture";
+const plain=v=>v!==null&&typeof v==="object"&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
+function assignmentDto(data){
+ const raw=data.wsReading;
+ if(!plain(raw))return data;
+ // Only convert the actual SDK Timestamp, without recursively transforming
+ // unrelated academic data or coercing malformed timestamp maps.
+ const updatedAt=raw.updatedAt;
+ return {...data,wsReading:{...raw,updatedAt:updatedAt instanceof Timestamp
+  ?{seconds:updatedAt.seconds,nanoseconds:updatedAt.nanoseconds}:null}};
+}
+export function createReadingTrustedEmulator(projectId,{afterCommit=null}={}){
+ const host=process.env.FIRESTORE_EMULATOR_HOST||"";
+ if(!/^demo-workspace-[a-z0-9-]+$/.test(projectId)||!/^(127\.0\.0\.1|localhost):\d+$/.test(host))throw Error("Only loopback demo Firestore allowed");
+ if(afterCommit!==null&&typeof afterCommit!=="function")throw Error("Invalid fixture hook");
+ const db=new Firestore({projectId,host,ssl:false});
+ let closed=false;
+ function guard(token){
+  if(closed)fail("SESSION_ENDED","Puerto de laboratorio cerrado.");
+  if(token!==credential)fail("UNAUTHENTICATED","Credencial de fixture no autorizada.");
+ }
+ function command(kind,request,token){
+  guard(token);
+  readingCommandPaths({actor,request,kind});
+  // Copy validated request synchronously before any await, including nested refs.
+  const cmd=structuredClone(request);
+  const paths=readingCommandPaths({actor,request:cmd,kind});
+  return {cmd,paths};
+ }
+ async function observe(tx,paths){
+  const keys=Object.keys(paths),snapshots=await tx.getAll(...keys.map(k=>db.doc(paths[k].join("/"))));
+  return Object.fromEntries(keys.map((k,i)=>{
+   const s=snapshots[i],data=s.exists?s.data():null;
+   return [k,k==="assignment"&&data!==null?assignmentDto(data):data];
+  }));
+ }
+ async function inspect(request,token){
+  const {cmd,paths}=command("inspect",request,token);
+  const result=await db.runTransaction(async tx=>{
+   guard(token);
+   const observation=await observe(tx,paths);
+   guard(token);
+   return inspectTrustedReading({actor,request:cmd,observation});
+  },{readOnly:true});
+  guard(token);
+  return result;
+ }
+ async function execute(kind,request,token){
+  if(!["enroll","detach"].includes(kind))fail("INVALID","Comando de lectura desconocido.");
+  const {cmd,paths}=command(kind,request,token);
+  // One candidate per invocation, outside retryable transaction callback.
+  const candidateEpoch=kind==="enroll"?randomBytes(24).toString("hex"):null;
+  let stagedEver=false;
+  try{
+   const result=await db.runTransaction(async tx=>{
+    guard(token);
+    const observation=await observe(tx,paths);
+    guard(token);
+    const plan=kind==="enroll"?planTrustedReadingEnrollment({actor,request:cmd,observation,candidateEpoch}):planTrustedReadingDetach({actor,request:cmd,observation});
+    if(plan.authorized!==false||plan.requiresSingleTransaction!==true||plan.requiresFreshRead!==true||plan.protocol!==(kind==="enroll"?"reading-enrollment-v1":"reading-detach-v1")||plan.writes.length>1)fail("INVALID","Plan de lectura incompatible.");
+    if(plan.writes.length===0){
+     if(kind!=="enroll")fail("INVALID","Retirada sin escritura.");
+     return Object.freeze({status:"alreadyEnrolled",requiresFreshRead:true});
+    }
+    const w=plan.writes[0];
+    if(!equal(w.path,paths.assignment))fail("INVALID","Ruta de escritura incompatible.");
+    const ref=db.doc(paths.assignment.join("/"));
+    if(kind==="enroll"){
+     if(w.method!=="update"||!equal(Object.keys(w.fields),["wsReading"])||
+      !equal(w.serverTimestampPaths,[["wsReading","updatedAt"]])||Object.hasOwn(w.fields.wsReading,"updatedAt"))fail("INVALID","Escritura de inscripción incompatible.");
+     const value={...w.fields.wsReading,updatedAt:FieldValue.serverTimestamp()};
+     // A single update of the map, never set/merge the entire document.
+     tx.update(ref,{wsReading:value});
+    }else{
+     if(w.method!=="delete"||!equal(Object.keys(w).sort(),["method","path"]))fail("INVALID","Retirada incompatible.");
+     tx.delete(ref);
+    }
+    stagedEver=true;
+    return Object.freeze({status:kind==="enroll"?"enrolled":"detached",requiresFreshRead:true});
+   },{maxAttempts:3});
+   // Fault injection only after native transaction returns successfully.
+   if(afterCommit&&result.status!=="alreadyEnrolled")await afterCommit(result);
+   guard(token);
+   return result;
+  }catch(error){
+   // A staged attempt may have committed. Conservatively classify even a
+   // later retry failure as ambiguous; never auto-resubmit after this.
+   if(stagedEver)fail("ACK_UNKNOWN","Resultado de escritura no confirmado; consulte el estado actual.");
+   throw error;
+  }
+ }
+ return Object.freeze({
+  enroll:(request,token)=>execute("enroll",request,token),
+  detach:(request,token)=>execute("detach",request,token),
+  inspect,
+  async close(){if(!closed){closed=true;await db.terminate();}}
+ });
+}

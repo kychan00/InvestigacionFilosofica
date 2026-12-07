@@ -12,7 +12,7 @@ const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(
 const safeId=v=>validBlockId(v)&&!/^__.*__$/.test(v)&&!["constructor","prototype"].includes(v);
 const freeze=v=>{if(v&&typeof v==="object"&&!Object.isFrozen(v)){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 function invalid(){fail("INVALID","Solicitud de inscripción incompatible.");}
-function context(actor,request,observation,extraKeys=[]){
+function target(actor,request,extraKeys=[]){
  if(!actor||actor.emailVerified!==true||actor.allowed!==true||actor.revocationChecked!==true)fail("UNAUTHENTICATED","Identidad verificada requerida.");
  if(!exact(request,["scope","ref","expectedActivationId",...extraKeys])||!safeId(request.expectedActivationId))invalid();
  let scope,ref,rootPath;
@@ -23,6 +23,19 @@ function context(actor,request,observation,extraKeys=[]){
   if(ref.kind!=="workProject"||!safeId(ref.id))invalid();
   rootPath=workspaceDocumentPath(actor.uid,request.scope,"wsPages",ref.id).slice(0,-2);
  }catch{invalid();}
+ return {rootPath,ref};
+}
+// Derive all five document paths from a validated command and fixture actor.
+// No caller-supplied physical paths or UID.
+export function readingCommandPaths({actor,request,kind}){
+ if(!["enroll","detach","inspect"].includes(kind))invalid();
+ const {rootPath,ref}=target(actor,request,kind==="detach"?["expectedEpoch","expectedRevision"]:[]);
+ return freeze({account:["users",actor.uid],accountFence:["workspaceAccountLifecycle",actor.uid],
+  project:rootPath,projectFence:["users",actor.uid,"workspaceLifecycle","project-"+request.scope.projectId],
+  assignment:[...rootPath,"works",ref.id]});
+}
+function context(actor,request,observation,extraKeys=[],allowMissing=false){
+ const {rootPath,ref}=target(actor,request,extraKeys);
  if(!exact(observation,["account","accountFence","project","projectFence","assignment"]))invalid();
  assertAccountUnfenced(observation.accountFence);
  if(observation.projectFence!==null)fail("NOT_FOUND","Proyecto no disponible durante eliminación.");
@@ -33,6 +46,7 @@ function context(actor,request,observation,extraKeys=[]){
  if(!plain(project)||project.deleting===true||project.purging===true||["deleting","purging"].includes(project.status))fail("NOT_FOUND","Proyecto no disponible.");
  const root=decodeWorkspaceRoot(request.scope,project);
  if(!safeId(project.workspaceActivationId)||project.workspaceActivationId!==request.expectedActivationId)fail("CONFLICT","La activación del proyecto cambió.");
+ if(allowMissing&&observation.assignment===null)return {root,path:[...rootPath,"works",ref.id],record:Object.freeze({status:"missing",record:null})};
  if(!plain(observation.assignment))fail("NOT_FOUND","Asignación no disponible.");
  // Path is derived from authenticated UID + typed target, never request path.
  return {root,path:[...rootPath,"works",ref.id],record:readPersistedReading(observation.assignment.wsReading)};
@@ -56,4 +70,10 @@ export function planTrustedReadingDetach({actor,request,observation}){
  if(typeof request.expectedEpoch!=="string"||!Number.isSafeInteger(request.expectedRevision)||request.expectedRevision<1)invalid();
  if(record.status!=="ready"||record.record.assignmentEpoch!==request.expectedEpoch||record.record.revision!==request.expectedRevision)fail("CONFLICT","La asignación o el seguimiento cambiaron.");
  return freeze({protocol:"reading-detach-v1",authorized:false,requiresSingleTransaction:true,requiresFreshRead:true,writes:[{method:"delete",path}]});
+}
+
+// Inspection is a current observation, not a receipt of any earlier mutation.
+export function inspectTrustedReading({actor,request,observation}){
+ const {root,record}=context(actor,request,observation,[],true);
+ return freeze({status:record.status,record:record.record,writable:root.writable&&record.status!=="missing",historicalOutcome:"notEstablished"});
 }
