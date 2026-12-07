@@ -5,6 +5,7 @@ import {createRequire} from "node:module";
 import path from "node:path";
 import {createRichLabServer} from "./lab-server.mjs";
 import {assertFixtureAbsent,assertRetiredNode} from "./browser-privacy-assertions.mjs";
+import {exerciseReadingView} from "./reading-browser-scenario.mjs";
 const require=createRequire(process.env.WORKSPACE_PLAYWRIGHT_ROOT?path.resolve(process.env.WORKSPACE_PLAYWRIGHT_ROOT,"package.json"):import.meta.url);
 const {chromium,webkit}=require("playwright"),engine=process.env.WORKSPACE_BROWSER??"chromium";
 if(!["chromium","webkit"].includes(engine))throw new Error("Unsupported engine");
@@ -287,5 +288,7 @@ try{
   assert.equal(await editor.evaluate((node,previous)=>node===previous,authorizedEditor),true);
   await authorizedArticle.dispose();await authorizedEditor.dispose();
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
+  await exerciseReadingView({page,base,overflow});
+  assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, local notebook capture and reading plan"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}

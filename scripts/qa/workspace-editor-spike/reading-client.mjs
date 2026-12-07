@@ -1,0 +1,49 @@
+import {createPresentationHost} from "../../../js/shared/ui/presentation-host.js";
+import {createOverlayCoordinator} from "../../../js/shared/ui/overlay.js";
+import {createScopeLifecycle} from "../../../js/shared/lifecycle/scope.js";
+import {createNotebookProjection} from "../../../js/workspace/application/notebook-projection.js";
+import {createSyntheticReadingPlan} from "../../../js/workspace/application/reading-plan.js";
+import {createSyntheticReadingBibliography} from "../../../js/workspace/application/reading-bibliography.js";
+import {createReadingView,createReadingBibliographyArticle} from "../../../js/workspace/components/reading-view.js";
+import {createBlockDocument} from "../../../js/workspace/domain/block-document.js";
+import {normalizeWorkBibliography} from "../../../js/research-work-bibliography.js";
+import {createTiptapEditorUI} from "./editor-ui.mjs";
+const uid="reading-lab",scope={scopeKind:"project",projectId:"reading-project"};
+const works=[
+ {id:"primary",title:"Ontología ficticia",type:"book",year:1900,publisher:"Editorial registrada QA",authors:[{name:"Autor QA",sourceName:"QA, Autor"}]},
+ {id:"secondary",title:"Comentario crítico ficticio",type:"book",authors:[{name:"Autora QA",sourceName:"QA, Autora"}]},
+ {id:"unknown",title:"Fenomenología ficticia",type:"book"}
+];
+const snapshot={synthetic:true,uid,projectId:scope.projectId,library:works,works,notes:[],bibliographies:[
+ {id:"primary",...normalizeWorkBibliography({edition:{year:2020,translator:"Traductora QA",publisher:"Editorial privada QA"},bibliography:{kind:"book",title:"Edición privada ficticia",authors:"QA, A."}})}
+]};
+const projection=createNotebookProjection({uid,scope,snapshot}),plan=createSyntheticReadingPlan({uid,scope,projection}),bibliography=createSyntheticReadingBibliography({uid,scope,snapshot});
+const ref=id=>({kind:"workProject",...scope,id});
+plan.update(ref("primary"),{expectedRevision:0,state:{role:"primary",status:"reading",currentPage:30,totalPages:200}});
+plan.update(ref("secondary"),{expectedRevision:0,state:{role:"secondary",status:"toRead",currentPage:null,totalPages:null}});
+const root=document.getElementById("spike"),feedback=document.getElementById("consult"),life=createScopeLifecycle();
+feedback.tabIndex=-1;
+const model=createBlockDocument({scope,pageId:"reading-page"});model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador ficticio de investigación."}]}});
+let sequence=0,opened=null;
+const ui=createTiptapEditorUI({model,allocateId:()=>"reading-new-"+(++sequence)});
+const main=document.createElement("div"),inlineSlot=document.createElement("div");main.className="if-ws-reading-main";
+const view=createReadingView({plan,bibliography,onConsult(row,opener){
+ if(host.state){feedback.textContent="Cierre la consulta actual antes de abrir otra.";return;}
+ if(!ui.canSuspend())return;
+ const saved=ui.captureConsultationSelection(),node=createReadingBibliographyArticle(row);
+ host.measure(host.element.getBoundingClientRect().width);
+ if(host.open({id:"reading-bibliography",title:"Consulta bibliográfica",node,opener,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"inline"})){opened={node,saved,opener};feedback.textContent="";}
+ else{node.replaceChildren();feedback.textContent="No se pudo abrir la consulta.";}
+}});
+main.append(view.element,inlineSlot,ui.element);
+const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:feedback,canLeaveMain:()=>ui.canSuspend(),onState(state){
+ if(!state&&opened){const previous=opened;opened=null;previous.node.replaceChildren();if(document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);}
+}});
+function destroy(){
+ try{life.dispose();}finally{try{view.destroy();}finally{try{ui.destroy();}finally{try{opened?.node.replaceChildren();opened=null;host.destroy();}finally{plan.close();bibliography.close();}}}}
+}
+root.append(host.element);
+try{if(!ui.mount()||!host.mount())throw Error("Reading lab mount unavailable");}catch(error){destroy();throw error;}
+life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
+life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
+life.listen(window,"pagehide",destroy,{once:true});

@@ -19,3 +19,7 @@ Smoke manual del shell integrado: WORKSPACE_BROWSER=chromium npm run smoke o WOR
 
 ## Revisión de dependencias (diferida)
 Después de generar lock v3 y antes de instalar: npm run review:dependencies. Informe .output/dependencies.json con hash del lock, errores e inventario para revisión manual. No acredita ausencia de vulnerabilidades. Ver docs/workspace/WORKSPACE_G3_DEPENDENCIES_V1.md. npm run measure ahora incluye shell integrado y CSS; npm run performance usa /performance. Los mounts enriquecidos del laboratorio son editables, a diferencia del round-trip de esquema.
+
+## Lecturas (06A.3)
+
+`/readings` en el servidor loopback: asignaciones ficticias, filtros y seguimiento local, consulta bibliográfica mediante PresentationHost y Tiptap montado. Sin conexiones ni persistencia. Smoke acumulado ampliado, ejecución diferida.

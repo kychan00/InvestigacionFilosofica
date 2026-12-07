@@ -94,3 +94,7 @@ Ejecución 47881474809 sobre 66ab2a9 (mismo código que 8ccf2a2): 713/713 unitar
 ## 06A.2 — proyección bibliográfica aislada
 
 Vista sintética de asignaciones existentes y fichas privadas por ID exacto; procedencia registrada/privada diferenciada, consulta no establecida, APA existente sin fallback cruzado, incompatibilidad visible y advertencias de incompletitud. Diez pruebas nuevas diferidas. Siguiente 06A.3 vista y filtros; no cambios productivos ni aprobación de gates.
+
+## 06A.3 — vista local de lecturas
+
+/readings en laboratorio loopback: filtros, paginación, seguimiento local, consulta bibliográfica de solo lectura en PresentationHost y continuidad de Tiptap. Pruebas diferidas; próximo 06A.4.

@@ -143,3 +143,19 @@ html[data-notebook="true"] .if-ws-notebook-consultation-details{display:grid;gri
 html[data-notebook="true"] .if-ws-notebook-consultation-details dt{font-size:.85em;font-weight:600;}
 html[data-notebook="true"] .if-ws-notebook-consultation-details dd{margin:0 0 .6rem;white-space:pre-wrap;overflow-wrap:anywhere;}
 html[data-notebook="true"] .if-ws-notebook-main .if-ws-reference-card .if-ws-rich-citation{white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* 06A.3: reading lab; bounded wrapping without clipping. */
+html[data-readings="true"] #spike{max-width:1320px;}
+.if-ws-reading-main,.if-ws-reading-view,.if-ws-reading-list,.if-ws-reading-row,.if-ws-reading-form,.if-ws-reading-filters,.if-ws-reading-field{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-reading-view,.if-ws-reading-list,.if-ws-reading-filters,.if-ws-reading-form:not([hidden]),.if-ws-reading-field{display:flex;flex-direction:column;gap:.55rem;}
+.if-ws-reading-row,.if-ws-reading-form:not([hidden]){padding:.8rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-reading-view :is(h2,h3,p){margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-reading-view :is(input,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-reading-actions:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;min-inline-size:0;}
+.if-ws-reading-actions .if-ui-button{max-inline-size:100%;min-inline-size:0;}
+.if-ws-reading-actions .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation{min-inline-size:0;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation dd{margin:0 0 .7rem;white-space:pre-wrap;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation dt{font-weight:600;}
+@media(min-width:760px){.if-ws-reading-filters{flex-direction:row;flex-wrap:wrap;align-items:end;}.if-ws-reading-filters>*{flex:1 1 10rem;min-inline-size:0;}}
+@media(max-width:600px){.if-ws-reading-actions:not([hidden]){flex-direction:column;align-items:stretch;}}

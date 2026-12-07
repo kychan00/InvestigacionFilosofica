@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+export async function exerciseReadingView({page,base,overflow}){
+ await page.setViewportSize({width:1440,height:900});await page.goto(base+"/readings");
+ const editor=page.locator(".if-ws-rich-document .tiptap");await editor.waitFor();
+ const editorNode=await editor.elementHandle();
+ await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" Continuidad QA.");
+ const draft=await editor.innerText();
+ const region=page.getByRole("region",{name:"Lecturas de mi investigación"});
+ const row=title=>region.getByRole("article",{name:title,exact:true});
+ const primary=row("Ontología ficticia");
+ await primary.getByText("Página 30 de 200 · 15 %",{exact:true}).waitFor();
+ await region.getByLabel("Filtrar clasificación",{exact:true}).selectOption("secondary");
+ assert.equal(await primary.count(),0);assert.equal(await row("Comentario crítico ficticio").count(),1);
+ await region.getByLabel("Filtrar clasificación",{exact:true}).selectOption("all");
+ await region.getByLabel("Buscar lectura",{exact:true}).fill("fenomenologia");
+ assert.equal(await row("Fenomenología ficticia").count(),1);assert.equal(await primary.count(),0);
+ await region.getByLabel("Buscar lectura",{exact:true}).fill("");
+ await primary.getByRole("button",{name:"Editar seguimiento",exact:true}).click();
+ const form=region.getByRole("region",{name:"Editar seguimiento de lectura"});
+ await form.getByLabel("Página actual",{exact:true}).fill("201");
+ await form.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
+ await form.getByText("Revise las páginas y los datos del seguimiento.",{exact:true}).waitFor();
+ await form.getByLabel("Página actual",{exact:true}).fill("60");
+ await region.getByLabel("Filtrar estado",{exact:true}).selectOption("toRead");
+ assert.equal(await form.getByLabel("Página actual",{exact:true}).inputValue(),"60");
+ await region.getByLabel("Filtrar estado",{exact:true}).selectOption("all");
+ await primary.getByRole("button",{name:"Consultar bibliografía",exact:true}).click();
+ const article=page.getByRole("article",{name:"Contenido de consulta",exact:true});await article.waitFor();
+ await article.getByText("Traductora QA",{exact:true}).waitFor();const node=await article.elementHandle();
+ for(const mode of ["inline","side","modal","full","inline"]){
+  await page.getByLabel("Abrir en",{exact:true}).selectOption(mode);
+  assert.equal(await article.evaluate((n,p)=>n===p,node),true);
+  assert.equal(await editor.evaluate((n,p)=>n===p&&n.isConnected,editorNode),true);
+  assert.equal(await editor.count(),1);await overflow();
+ }
+ await page.getByRole("button",{name:"Cerrar consulta",exact:true}).click();
+ assert.equal(await node.evaluate(n=>n.textContent),"");await node.dispose();
+ assert.equal(await form.getByLabel("Página actual",{exact:true}).inputValue(),"60");
+ await form.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
+ await primary.getByText("Página 60 de 200 · 30 %",{exact:true}).waitFor();
+ await primary.getByRole("button",{name:"Editar seguimiento",exact:true}).click();
+ await form.getByLabel("Total de páginas",{exact:true}).fill("");
+ await form.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
+ await primary.getByText("Página 60 · extensión sin registrar",{exact:true}).waitFor();
+ for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+  await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+  await page.setViewportSize({width,height:900});await overflow();
+ }
+ assert.equal(await editor.innerText(),draft);assert.equal(await editor.evaluate((n,p)=>n===p,editorNode),true);await editorNode.dispose();
+}
