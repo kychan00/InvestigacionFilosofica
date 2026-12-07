@@ -62,3 +62,6 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Fase 03B — escritura local provisional
 [Evaluación y primer adaptador nativo](WORKSPACE_EDITOR_SPIKE_V1.md). ADR 004 pendiente; sin persistencia ni validación nueva.
+
+## Fase 06A — lecturas y bibliografía
+[Contrato local de lectura](WORKSPACE_READING_PLAN_V1.md). Inicio aislado después de G5.11 (7/7 jobs); gates formales y producción pendientes.

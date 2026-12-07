@@ -82,3 +82,11 @@ Contrato de repositorio y adaptador sintético de CAS por bloque; ver WORKSPACE_
 ## Inicio aislado 05A.1 — cuaderno, citas y fuentes
 
 Validación acumulada de recuperación 04B.3 aprobada en 9f391c5 (598 unitarios, 84 emulador, ambos navegadores y benchmark); gates formales G3/G4 pendientes. Primer adaptador de lectura sintética del cuaderno existente; ver [WORKSPACE_NOTEBOOK_PROJECTION_V1.md](WORKSPACE_NOTEBOOK_PROJECTION_V1.md). No duplica almacén, no usa Firebase ni genera citas sin contrato de captura explícita. Tests diferidos, sin producción.
+
+## Fase 05 — resultado de validación acumulada G5.11
+
+Ejecución 47881474809 sobre 66ab2a9 (mismo código que 8ccf2a2): 713/713 unitarios, 98/98 emulador y 7/7 jobs, Chromium/WebKit con SDK real de emulador, sin reintentos. Cierre de reparación automatizada; G3/G4/G5 formales, dispositivos físicos y activación productiva no aprobados.
+
+## Inicio aislado 06A.1 — lecturas y bibliografía
+
+[Contrato de lectura](WORKSPACE_READING_PLAN_V1.md): rol, estado, página y total opcionales de asignación existente, identidad tipada, revisión local y progreso explícito. Fichas privadas y citas históricas intactas; sin persistencia. Ocho pruebas nuevas diferidas por política CI. Siguiente: 06A.2 proyección bibliográfica y procedencia, luego UI reutilizable.
