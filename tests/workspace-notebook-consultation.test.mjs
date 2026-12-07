@@ -6,6 +6,7 @@ import {createBlockDocument,createLocalNotebookBlockDocument} from "../js/worksp
 import {createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
 import {prepareNotebookCitation,confirmNotebookCitationBlock} from "../js/workspace/application/notebook-citation-capture.js";
 import {createNotebookConsultation} from "../js/workspace/application/notebook-consultation.js";
+import {createNotebookConsultationSession} from "../js/workspace/application/notebook-consultation-session.js";
 const uid="alice",scope={scopeKind:"project",projectId:"p"};
 const work={id:"w",title:"Obra ficticia",authors:[{name:"Autor ficticio"}],year:1900,type:"book"};
 const literal="  λόγος — literal ficticio.\n  ";
@@ -64,4 +65,26 @@ test("legacy V1 consultation preserves original format without upgrading it",()=
  const {consultation,model}=setup();
  model.insert({id:"legacy",type:"citationRef",payload:{literal:"Fragmento anterior",sourceRef:{kind:"workProject",...scope,id:"w"},edition:{title:"Edición anterior"},locator:{kind:"page",value:"1"}}});
  const v=consultation.describe("legacy");assert.equal(v.kind,"legacyCitation");assert.equal(v.body,"Fragmento anterior");assert.equal(model.get("legacy").typeVersion,1);
+});
+
+test("open consultation session refreshes live content without implicit reselection",()=>{
+ const {consultation,update}=setup(),session=createNotebookConsultationSession({consultation});
+ const first=session.open("note");assert.equal(session.refresh().kind,"unchanged");
+ assert.throws(()=>session.open("project"));
+ const n=note();n.body="Actualizada";update({notes:[n]});
+ const changed=session.refresh();assert.equal(changed.kind,"updated");assert.equal(changed.item.id,first.id);assert.equal(changed.item.body,"Actualizada");
+ update({notes:[]});assert.equal(session.refresh().item.available,false);
+ session.close();assert.equal(session.current,null);assert.equal(session.refresh().kind,"idle");
+});
+test("open historical session preserves literal when source changes and clears on owner loss",()=>{
+ const {consultation,update}=setup(),session=createNotebookConsultationSession({consultation});
+ session.open("capture");update({works:[],notes:[]});
+ const changed=session.refresh();assert.equal(changed.kind,"updated");assert.equal(changed.item.body,literal);
+ update({uid:"bob"});assert.deepEqual(session.refresh(),{kind:"invalidated"});assert.equal(session.current,null);
+ assert.equal(session.refresh().kind,"idle");assert.throws(()=>session.open("capture"),{code:"CONFLICT"});
+});
+test("archived block invalidates session and destroy is terminal",()=>{
+ const {consultation,model}=setup(),session=createNotebookConsultationSession({consultation});
+ session.open("page");model.trash("page");assert.deepEqual(session.refresh(),{kind:"invalidated"});
+ assert.equal(session.current,null);session.destroy();assert.throws(()=>session.open("note"));
 });

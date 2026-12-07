@@ -27,7 +27,7 @@ export function createRichReferenceNodeView({node,model,references,onOpenReferen
       dom.append(E("p",{className:"if-ws-rich-citation",text:p.literal}),E("small",{text:[p.edition.author,p.locator.kind+": "+p.locator.value].filter(Boolean).join(" · ")}));
     }
     if(onConsultBlock&&b.typeVersion===1){
-      button=createButton({label:b.type==="pageRef"?"Consultar página vinculada":"Consultar origen",variant:"ghost",onPress:()=>{if(canOpen())onConsultBlock(b.id,button.element);}},doc);
+      button=createButton({label:b.type==="pageRef"?"Consultar página vinculada":b.type==="noteRef"?"Consultar nota vinculada":"Consultar origen",variant:"ghost",onPress:()=>{if(canOpen())onConsultBlock(b.id,button.element);}},doc);
       dom.append(button.element);
       if(!resolved?.available)dom.append(E("small",{text:"Origen no disponible; vínculo conservado."}));
     }else if(resolved?.available&&onOpenReference){

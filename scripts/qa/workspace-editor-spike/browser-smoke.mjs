@@ -169,6 +169,10 @@ try{
   assert.equal(await consultation.locator("blockquote").textContent(),"λόγος — cita histórica ficticia.");
   const consultationNode=await consultation.elementHandle();
   const presentation=page.getByLabel("Abrir en",{exact:true});
+  await page.setViewportSize({width:320,height:900});
+  await btn("Volver al trabajo").waitFor();assert.equal(await presentation.inputValue(),"side");
+  assert.equal(await consultation.evaluate((node,previous)=>node===previous&&node.isConnected,consultationNode),true);await overflow();
+  await page.setViewportSize({width:1440,height:900});await btn("Cerrar consulta").waitFor();
   for(const mode of ["inline","side","modal","full","inline"]){
     await presentation.selectOption(mode);
     assert.equal(await consultation.evaluate((node,previous)=>node===previous&&node.isConnected,consultationNode),true);
@@ -181,6 +185,28 @@ try{
   await consultation.getByText("Lectura del proyecto",{exact:true}).waitFor();
   await presentation.selectOption("full");await btn("Volver al trabajo").click();
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
-  await consultationNode.dispose();await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
+  // Insert a live note reference, distinguish it from the historical citation.
+  await paragraph.click();await btn("Buscar referencias").click();
+  await categoryField.selectOption("notes");await targetField.selectOption("note:notebook-quote");await btn("Vincular referencia seleccionada").click();
+  await editor.getByRole("button",{name:"Consultar nota vinculada",exact:true}).click();
+  await consultation.getByText("Nota viva · contenido actual",{exact:true}).waitFor();
+  const liveNode=await consultation.elementHandle();
+  await btn("Simular edición de nota").click();
+  await consultation.getByText("Nota ficticia actualizada.",{exact:true}).waitFor();
+  assert.equal(await consultation.evaluate((node,previous)=>node===previous,liveNode),true);
+  await btn("Simular retirada de nota").click();
+  await consultation.getByText("El vínculo se conserva.",{exact:true}).waitFor();
+  assert.equal(await consultation.getByText("Nota ficticia actualizada.",{exact:true}).count(),0);
+  await btn("Cerrar consulta").click();
+  await historical.getByRole("button",{name:"Consultar evidencia histórica",exact:true}).click();
+  await btn("Simular retirada de lectura").click();
+  await consultation.getByText("La lectura original ya no está disponible.",{exact:true}).waitFor();
+  await consultation.getByText("La nota de origen ya no está disponible.",{exact:true}).waitFor();
+  assert.equal(await consultation.locator("blockquote").textContent(),"λόγος — cita histórica ficticia.");
+  await btn("Simular pérdida de ámbito de consulta").click();
+  await page.getByText("Consulta cerrada: el registro o su ámbito ya no está disponible.",{exact:true}).waitFor();
+  assert.equal(await consultation.count(),0);
+  assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
+  await liveNode.dispose();await consultationNode.dispose();await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await notebookEditor.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
