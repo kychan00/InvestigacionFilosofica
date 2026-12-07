@@ -43,12 +43,22 @@ export async function openNotebookEmulatorHarness(projectId){
    if(ended||signal?.aborted)fail("SESSION_ENDED","Sesión de prueba terminada.");
    if(emailVerified!==true)fail("READ_ONLY","Propietario no verificado.");
   }
-  async function readBundle(request,{signal}={}){
+  const readBundle=createNotebookSdkReadBundle({db,uid,readContext:()=>context,check});
+  const driver=Object.freeze({environment:"emulator",readContext:()=>context,readBundle,
+   subscribeOwnerChange(cb){if(ended||typeof cb!=="function")throw new Error("Inactive fixture");listeners.add(cb);return()=>listeners.delete(cb);},revoke});
+  drivers.add(driver);return driver;
+ }
+ return Object.freeze({env,connect,async close(){if(closed)return;closed=true;for(const driver of [...drivers])driver.revoke();await env.cleanup();}});
+}
+
+// Shared server-only reader; authorization and lifecycle remain in each QA driver.
+export function createNotebookSdkReadBundle({db,uid,readContext,check}){
+ return async function readBundle(request,{signal}={}){
    check(signal);
    const owner=validateScope(request?.scope);
    const project=owner.scopeKind==="project"?noteScope(uid,owner.projectId):null;
    const paths={library:["users",uid,"library"],project,works:project?[...project,"works"]:null,notes:project?[...project,"notes"]:null};
-   if(request.uid!==uid||request.epoch!==context.epoch||request.limit!==2001||!equal(request.paths,paths))fail("CONFLICT","Solicitud fuera del ámbito de prueba.");
+   if(request.uid!==uid||request.epoch!==readContext()?.epoch||request.limit!==2001||!equal(request.paths,paths))fail("CONFLICT","Solicitud fuera del ámbito de prueba.");
    async function readProject(){
     check(signal);const s=await getDocFromServer(doc(db,...project));check(signal);
     const data=s.exists()?s.data():null;
@@ -70,17 +80,12 @@ export async function openNotebookEmulatorHarness(projectId){
     const [library,works,notes]=await Promise.all([readCollection("library"),project?readCollection("works"):null,project?readCollection("notes"):null]);
     const projectAfter=project?await readProject():null;
     check(signal);
-    return {uid,epoch:context.epoch,projectId:owner.projectId??null,projectBefore,projectAfter,library,works,notes};
+    return {uid,epoch:readContext()?.epoch,projectId:owner.projectId??null,projectBefore,projectAfter,library,works,notes};
    }catch(error){
     check(signal);
     if(["permission-denied","unauthenticated"].includes(error?.code))fail("READ_ONLY","Lectura denegada por reglas.");
     if(["unavailable","deadline-exceeded"].includes(error?.code))fail("OFFLINE","Servidor no disponible.");
     throw error;
    }
-  }
-  const driver=Object.freeze({environment:"emulator",readContext:()=>context,readBundle,
-   subscribeOwnerChange(cb){if(ended||typeof cb!=="function")throw new Error("Inactive fixture");listeners.add(cb);return()=>listeners.delete(cb);},revoke});
-  drivers.add(driver);return driver;
- }
- return Object.freeze({env,connect,async close(){if(closed)return;closed=true;for(const driver of [...drivers])driver.revoke();await env.cleanup();}});
+ };
 }
