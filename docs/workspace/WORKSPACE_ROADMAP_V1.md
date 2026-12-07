@@ -122,3 +122,7 @@ Límites incrementales, revisión paginada y cierre reforzado; dos regresiones d
 ## 06B.1 — contrato puro y simulación
 
 Inscripción separada sin borrador, epoch/revisión obligatorios, timestamps de frontera, CAS y no-op; simulación local de dos leases, revocación y recreación, 12 unitarios diferidos. Pendiente 06B.2a inventario de escritores, generación de encarnación y compatibilidad; ningún permiso ni escritura real.
+
+## 06B.2a — inventario de compatibilidad
+
+[Auditoría dirigida y estrategia de inscripción](WORKSPACE_READING_LEGACY_COMPAT_V1.md): separar concesión de works, preservar wsReading en escritores legacy, evitar replay tras restore; servicio confiable propuesto, no implementado. Siguiente 06B.2b candidata de compatibilidad y pruebas negativas diferidas. Sin reglas activas ni CI.
