@@ -175,6 +175,18 @@ try{
  assert.equal(await editor.innerText(),draft);
  await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
  await tab.close();
+ // Explicit project deletion denies a refresh and does not display the parked draft on login.
+ const rootPath=["users",users[0].account.uid,"projects",project];
+ await seed.env.withSecurityRulesDisabled(async ctx=>deleteDoc(doc(ctx.firestore(),...rootPath)));
+ await page.getByLabel("Abrir en",{exact:true}).selectOption("inline");
+ await btn("Actualizar lectura autorizada").click();
+ await status.getByText("Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.count(),0);assert.equal(await article.count(),0);
+ await login(users[0]);await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.count(),0);
+ await seed.env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),...rootPath),{title:"Proyecto QA",status:"active"}));
+ await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.innerText(),draft);
  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
  for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
  console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));

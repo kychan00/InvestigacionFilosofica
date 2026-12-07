@@ -126,11 +126,11 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  const request=freeze({uid,scope:owner,epoch,limit:MAX_RECORDS+1,paths:{
   library:["users",uid,"library"],project,works:project?[...project,"works"]:null,notes:project?[...project,"notes"]:null
  }});
- let ended=false,generation=0,pending=null,current=null,unsubscribe=null;
+ let ended=false,generation=0,pending=null,current=null,backing=null,unsubscribe=null;
  const observers=new Set();
  function clear(reason,terminal=false){
   if(ended)return;
-  ended=terminal;generation++;const flight=pending;pending=null;current=null;flight?.abort();
+  ended=terminal;generation++;const flight=pending;pending=null;current=null;backing=null;flight?.abort();
   if(terminal){const stop=unsubscribe;unsubscribe=null;try{stop?.();}catch{/* invalidate locally even if adapter cleanup fails */}}
   try{onInvalidate(reason);}catch{/* UI failure does not restore authority */}
   for(const observer of [...observers]){try{observer(reason);}catch{/* notify other consumers */}}
@@ -139,7 +139,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  function assertOwner(){
   if(ended)readFail("SESSION_ENDED","La sesión de consulta terminó.");
   let next;try{next=driver.readContext();}catch{clear("owner",true);readFail("SESSION_ENDED","La sesión de consulta terminó.");}
-  if(next?.uid!==uid||next.emailVerified!==true||next.epoch!==epoch){
+  if(ended||next?.uid!==uid||next.emailVerified!==true||next.epoch!==epoch){
    clear("owner",true);readFail("SESSION_ENDED","La sesión de consulta terminó.");
   }
  }
@@ -167,10 +167,10 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
   }
   return {library:records(bundle.library),works:project?records(bundle.works):[],notes:project?records(bundle.notes):[]};
  }
- function wrap(projection,token){
+ function wrap(token){
   const result={identity};
   for(const method of ["resolve","entries","select","describe","citationEvidence","issues"])result[method]=(...args)=>{
-   assertGeneration(token);return projection[method](...args);
+   assertGeneration(token);if(!backing)readFail("SESSION_ENDED","La lectura dejó de estar vigente.");return backing[method](...args);
   };
   return Object.freeze(result);
  }
@@ -198,7 +198,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
    const snapshot=checkedBundle(bundle);
    const projection=buildProjection({uid,owner,snapshot,identity});
    assertGeneration(token);
-   current=wrap(projection,token);return current;
+   backing=projection;current=wrap(token);return current;
   }catch(error){
    if(token===generation&&!ended)clear("readFailed");
    // Never expose adapter errors that may contain document data.

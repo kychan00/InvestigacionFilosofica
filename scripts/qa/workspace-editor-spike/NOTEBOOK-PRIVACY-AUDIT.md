@@ -1,0 +1,18 @@
+# 05B.4e — Static privacy review (2026-12-06)
+Scope: PR 426, baseline 585b5ab. QA only. This is a static review, not a passed security gate.
+
+## Findings and remediation
+- High: initial login could mount a parked draft before server confirmation of the project. Require a fresh server read before mounting, including on reauthentication. The initial project selector is a fixed two-project allowlist, not a user-controlled path.
+- High: an authoritative READ_ONLY/NOT_FOUND/CONFLICT refresh could leave the editor visible after project access failed. Retire the surface and isolate the local draft through the existing forced transition. Stale failures must not trigger retirement.
+- Medium: issued projections captured the full index in closures even after invalidation. Keep only a generation token in wrappers and release the backing index on clear. Previously returned values held by callers cannot be retroactively erased; DOM consumers must scrub them.
+- Medium: Firestore memory cache persisted in the same SDK application across account transitions. Confirm sign-out, close the old app/Firestore instance and initialize a fresh demo client before offering login. Never restore an old client after failed teardown.
+- Medium: queued events on hidden/destroyed picker could search again. Guard refresh and selection; suppress raw exception details in authorized mode.
+- Medium: failed mounting could leave partial DOM; destroy the surface if the editor/host mount fails. Guard deferred token renewal against a retired driver.
+- UX: allow choosing either fixed QA project on login so a parked draft is not inaccessible solely because the default project is missing or capacity is reached.
+
+## Boundaries reviewed
+- Actual SDK reads use getDocFromServer/getDocsFromServer, canonical UID paths, bounded collection queries, project before/after and verified claims. No write command from the authorized selector; historical capture remains synthetic-only.
+- QA endpoint disabled by default, demo project and loopback hosts required, CSP restricts connections. Candidate rules untouched; owner-scoped legacy child reads are intentionally broader than the notebook adapter's project check. This is not a security boundary for production.
+- Per-tab memory-only auth, Firestore cache and draft vault. No cross-tab draft synchronization, global logout or durable recovery. An offline hint is not proof of connectivity; remote revocation is not instantaneous. A local draft is not a remote save.
+- Static review cannot establish WebKit layout, mobile behavior, race timing, SDK behavior or absence of all leaks. Browser devtools, copied content and references already returned cannot be retroactively scrubbed. No claim of complete memory erasure. Natural expiry and remote project mutation without refresh remain limitations.
+- Existing and additional unit, emulator and Chromium/WebKit tests are written but not executed in this cut. Run the accumulated suite only after maintainer authorization. Do not merge, deploy, or change production rules until appropriate gates are approved.

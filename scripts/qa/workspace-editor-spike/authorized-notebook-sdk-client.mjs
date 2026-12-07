@@ -3,28 +3,38 @@ import {signInWithEmailAndPassword,signOut,onIdTokenChanged,getIdToken} from "fi
 import {openNotebookAuthClient} from "../firebase-emulator/workspace-notebook-auth-client.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
 import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
-import {notebookQaScope,otherNotebookQaScope} from "./notebook-project-scope.mjs";
+import {NOTEBOOK_QA_PROJECTS,notebookQaScope,otherNotebookQaScope} from "./notebook-project-scope.mjs";
 import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
 const root=document.getElementById("spike"),status=document.getElementById("consult");
 const cfg=document.documentElement.dataset;
-const defaultScope=notebookQaScope("qa-project");
+
 const label=(text,type)=>{const node=document.createElement("label"),input=document.createElement("input");node.textContent=text+" ";input.type=type;input.autocomplete="off";node.append(input);return {node,input};};
 const email=label("Correo ficticio de QA","email"),password=label("Contraseña ficticia de QA","password");
 const login=document.createElement("button");login.type="button";login.textContent="Iniciar sesión de emulador";login.disabled=true;
-const panel=document.createElement("section");panel.setAttribute("aria-label","Autenticación de prueba");panel.append(email.node,password.node,login);root.append(panel);
+const projectField=document.createElement("label"),projectSelect=document.createElement("select");projectField.textContent="Proyecto de prueba ";projectSelect.setAttribute("aria-label","Proyecto inicial de prueba");
+for(const [i,id] of NOTEBOOK_QA_PROJECTS.entries()){const option=document.createElement("option");option.value=id;option.textContent="Proyecto "+(i===0?"A":"B");projectSelect.append(option);}projectField.append(projectSelect);
+const panel=document.createElement("section");panel.setAttribute("aria-label","Autenticación de prueba");panel.append(email.node,password.node,projectField,login);root.append(panel);
 let harness,closed=false,active=null,switching=false;
+const openHarness=()=>openNotebookAuthClient(cfg.qaProject,{authAddress:cfg.qaAuth,firestoreAddress:cfg.qaFirestore});
+async function resetAuth(){
+ const previous=harness;harness=null;
+ if(previous){try{await signOut(previous.auth);if(previous.auth.currentUser)throw Error("Sign-out not confirmed");}finally{await previous.close();}}
+ if(closed)return false;
+ const next=await openHarness();if(closed){await next.close();return false;}harness=next;return true;
+}
 const vault=createNotebookDraftVault();
 function clearInputs(){email.input.value="";password.input.value="";}
 async function dispose(){if(closed)return;closed=true;clearInputs();vault.clear();active?.surface.destroy();active=null;try{await harness?.close();}catch{/* local QA cleanup */}}
 window.addEventListener("pagehide",()=>{void dispose();},{once:true});
 try{
  if(location.hostname!=="127.0.0.1"||cfg.qaProject!=="demo-workspace-validation")throw Error("Invalid QA route");
- harness=await openNotebookAuthClient(cfg.qaProject,{authAddress:cfg.qaAuth,firestoreAddress:cfg.qaFirestore});
+ harness=await openHarness();
  if(closed)await harness.close();else{login.disabled=false;status.textContent="Ingrese una cuenta ficticia del emulador.";}
 }catch{status.textContent="Emuladores no disponibles.";}
 login.addEventListener("click",async()=>{
  if(closed||active||switching||login.disabled||!harness)return;
  const address=email.input.value.trim(),secret=password.input.value;
+ let scope;try{scope=notebookQaScope(projectSelect.value);}catch{clearInputs();status.textContent="Proyecto de prueba inválido.";return;}
  clearInputs();
  if(!/^[a-z0-9._+-]{1,100}@example\.invalid$/i.test(address)||!secret||secret.length>256){status.textContent="Solo cuentas ficticias de QA.";return;}
  login.disabled=true;
@@ -39,12 +49,14 @@ login.addEventListener("click",async()=>{
   driver=await harness.connect();
   if(closed){driver.revoke();return;}
   const uid=driver.readContext().uid;
-  session=createEmulatorNotebookReadSession({uid,scope:defaultScope,driver});
-  mountScope({uid,scope:defaultScope,driver,session});
+  session=createEmulatorNotebookReadSession({uid,scope,driver});
+  await session.read(); // No recovered draft before confirmed project access.
+  if(closed||session.ended||driver.readContext()?.uid!==uid)throw Error("Inactive scope");
+  mountScope({uid,scope,driver,session});
   if(session.ended||!driver.readContext())void switchAccount(true);
  }catch{
-  session?.destroy();driver?.revoke();let signedOut=false;
-  try{await signOut(harness.auth);signedOut=!harness.auth.currentUser;}catch{/* fail closed */}
+  session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
+  try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){status.textContent=signedOut?"Sesión verificada no disponible.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";login.disabled=!signedOut;}
  }
 });
@@ -60,22 +72,21 @@ async function switchAccount(forced=false){
   const recovery=previous.surface.captureRecovery(forced);
   vault.put(previous.uid,scope,previous.surface.model,recovery);
   previous.session.destroy();
-  previous.surface.destroy();previous.driver.revoke();active=null;
-  await signOut(harness.auth);
-  if(harness.auth.currentUser)throw Error("Sign-out not confirmed");
+  active=null;try{previous.surface.destroy();}finally{previous.driver.revoke();}
+  if(!await resetAuth())return;
   if(!closed){panel.hidden=false;login.disabled=false;status.textContent=forced?"Autorización terminada. Borrador aislado; vuelva a autenticar su cuenta.":"Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
  }catch{
-  if(!closed){status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
+  if(!closed){try{previous.session.destroy();previous.surface.destroy();}finally{previous.driver.revoke();active=null;}status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
  }finally{switching=false;}
 }
 
 function mountScope({uid,scope,driver,session}){
- if(closed||!driver.readContext()||driver.readContext().uid!==uid||session.ended)throw Error("Inactive scope");
+ if(closed||driver.readContext()?.uid!==uid||session.ended||!session.current)throw Error("Inactive scope");
  if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
  const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
  let surface;
  try{
-  surface=mountAuthorizedNotebook({session,uid,scope,existingModel,projectLabel:scope.projectId==="qa-project"?"Proyecto de prueba A":"Proyecto de prueba B",labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios · borradores por pestaña.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onSwitchProject:()=>void switchProject(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});
+  surface=mountAuthorizedNotebook({session,uid,scope,existingModel,projectLabel:scope.projectId==="qa-project"?"Proyecto de prueba A":"Proyecto de prueba B",labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios · borradores por pestaña.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onSwitchProject:()=>void switchProject(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{if(active?.driver!==driver||!driver.readContext())return;const user=harness?.auth.currentUser;try{if(user)await getIdToken(user,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});
  }catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
  active={uid,scope,driver,session,surface};panel.hidden=true;
 }
@@ -89,7 +100,7 @@ async function switchProject(){
  try{
   // Retire old scope before any asynchronous SDK action. No overlapping editor.
   vault.put(previous.uid,previous.scope,previous.surface.model,previous.surface.captureRecovery());
-  previous.session.destroy();previous.surface.destroy();previous.driver.revoke();active=null;
+  previous.session.destroy();active=null;try{previous.surface.destroy();}finally{previous.driver.revoke();}
   status.textContent="Comprobando el nuevo proyecto…";
   driver=await harness.connect();
   if(closed||driver.readContext()?.uid!==previous.uid)throw Error("Owner changed");
@@ -98,8 +109,8 @@ async function switchProject(){
   if(closed||driver.readContext()?.uid!==previous.uid||session.ended)throw Error("Owner changed");
   mountScope({uid:previous.uid,scope:next,driver,session});
  }catch{
-  session?.destroy();driver?.revoke();let signedOut=false;
-  try{await signOut(harness.auth);signedOut=!harness.auth.currentUser;}catch{/* fail closed */}
+  session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
+  try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){panel.hidden=!signedOut;login.disabled=!signedOut;status.textContent=signedOut?"Proyecto no disponible. Borrador anterior aislado; vuelva a iniciar sesión.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
  }finally{switching=false;if(!closed&&active&&(active.session.ended||!active.driver.readContext()))void switchAccount(true);}
 }

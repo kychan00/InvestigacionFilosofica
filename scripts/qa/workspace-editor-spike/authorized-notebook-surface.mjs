@@ -20,6 +20,7 @@ export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labe
 const catalog=createAuthorizedNotebookCatalog({uid,scope,pageId,pages,session});
 const consultation=createAuthorizedNotebookSelectionConsultation({uid,scope,pageId,pages,session});
 const root=document.getElementById("spike"),status=document.getElementById("consult"),life=createScopeLifecycle();
+const container=document.createElement("section");
 status.tabIndex=-1;
 const main=document.createElement("div"),inlineSlot=document.createElement("div");
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
@@ -64,15 +65,16 @@ life.addCleanup(session.subscribeInvalidation(reason=>{
  scrub(reason);
  if(reason==="owner"&&onRevoked&&!disposed){container.hidden=true;onRevoked();}
 }));
-readController=createAuthorizedNotebookReadController({session,online:!observeNetwork||navigator.onLine!==false,onState:state=>{
+readController=createAuthorizedNotebookReadController({session,online:!observeNetwork||navigator.onLine!==false,onDenied:()=>{if(onRevoked&&!disposed){container.hidden=true;onRevoked();}},onState:state=>{
  if(disposed||session.ended)return;
  reading=state==="reading";
- reload.disabled=reading||state==="offline";if(change)change.disabled=reload.disabled;
+ reload.disabled=reading||state==="offline"||state==="denied";if(change)change.disabled=reload.disabled;
  search.disabled=state!=="ready"||!!host.state;
  if(state==="ready")status.textContent=readStatus;
  else if(state==="offline")status.textContent="Sin conexión. Consultas retiradas; borrador local disponible.";
  else if(state==="idle")status.textContent="Conexión disponible. Actualice la lectura para volver a consultar.";
  else if(state==="unavailable")status.textContent="Servidor no disponible. Actualice la lectura cuando vuelva la conexión.";
+ else if(state==="denied")status.textContent="Acceso al proyecto no confirmado. Consultas retiradas.";
  else if(state==="failed")status.textContent="Lectura no disponible. No se conservaron resultados.";
 }});
 function load(){return readController.load();}
@@ -86,7 +88,7 @@ if(initialRecovery){
  const discard=button("Descartar evidencia de recuperación",()=>{recovery.discard();field.value="";recoveredPanel.replaceChildren();recoveredPanel.hidden=true;});
  recoveredPanel.append(heading,message,field,discard);
 }else recoveredPanel.hidden=true;
-main.append(controls,picker.element,recoveredPanel,ui.element,inlineSlot);const container=document.createElement("section");if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);ui.mount();host.mount();
+main.append(controls,picker.element,recoveredPanel,ui.element,inlineSlot);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
 function destroy(){if(disposed)return;disposed=true;readController.destroy();for(const field of recoveredPanel.querySelectorAll("textarea"))field.value="";recoveredPanel.replaceChildren();scrub("closed");session.destroy();try{picker.destroy();}finally{try{const editable=ui.element.querySelector(".tiptap");try{ui.destroy();}finally{editable?.replaceChildren();ui.element.replaceChildren();}}finally{host.destroy();container.remove();}life.dispose();onDispose();}}}
