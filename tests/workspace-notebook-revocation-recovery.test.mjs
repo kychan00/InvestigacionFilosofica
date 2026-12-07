@@ -27,3 +27,31 @@ test("revocation evidence follows exact owner and project, not the next account"
  const entry=vault.takeEntry("a",scope);assert.equal(entry.model,model);assert.equal(entry.recovery,evidence);
  assert.equal(vault.takeEntry("a",scope),null);
 });
+
+test("oversized subsequent candidate retains the last complete evidence and marks loss",()=>{
+ const r=createNotebookRevocationRecovery(null,{maxBytes:1024});
+ r.observe({source:"composition",key:1,compositionText:"last complete"});
+ r.observe({source:"composition",key:1,compositionText:"x".repeat(2048)});
+ const evidence=r.capture(true);
+ assert.equal(evidence.current.compositionText,"last complete");
+ assert.equal(evidence.unavailable,true);
+ r.observe(null);
+ assert.equal(r.capture(),null);
+});
+test("failed candidate never erases previously recovered material",()=>{
+ const previous={current:{compositionText:"prior recovery"},unavailable:false};
+ const r=createNotebookRevocationRecovery(previous,{maxBytes:1024});
+ r.observe({source:"rejected",candidateJson:{text:"x".repeat(2048)}});
+ const evidence=r.capture(true);
+ assert.equal(evidence.previous,previous);
+ assert.equal(evidence.current,null);
+ assert.equal(evidence.unavailable,true);
+});
+test("fresh bounded evidence replaces incomplete live candidate without replay",()=>{
+ const r=createNotebookRevocationRecovery(null,{maxBytes:1024});
+ r.observe({source:"composition",compositionText:"x".repeat(2048)});
+ assert.equal(r.capture().unavailable,true);
+ r.observe({source:"composition",compositionText:"complete"});
+ assert.equal(r.capture().current.compositionText,"complete");
+ assert.equal(r.capture().unavailable,false);
+});

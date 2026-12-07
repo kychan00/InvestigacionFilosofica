@@ -22,3 +22,8 @@ Scope: PR 426, baseline 585b5ab. QA only. This is a static review, not a passed 
 - Authoritative denial stays terminal through connectivity events and manual invalidation; no retry without fresh scope.
 - Hide the retiring surface before cleanup, erase captured form values including editor recovery fields, attempt each independent teardown step even after a failure, and suppress raw error details. Account/project/pagehide paths retire old scope and attempt SDK closure independently.
 - New regressions written for denial and cleanup failure; browser validation remains deferred by maintainer instruction. No formal privacy gate approval; native IME and references already copied outside the DOM are not proven erased.
+
+## G5.7 — Deferred editor and evidence review
+- Retired Tiptap surfaces reject document-changing transactions and late commands, clipboard and composition callbacks; teardown cancels pending composition completion before attempting selection memory. Selection-memory failure cannot prevent editor destruction.
+- Recovery keeps the latest complete bounded candidate if a newer capture exceeds the budget or is invalid, and marks that the evidence is incomplete. A finished/discarded episode resets the incomplete flag; this evidence is not replayable. The legacy oversized-envelope fallback remains explicitly incomplete.
+- Three additional recovery regressions written. No workflow or tests launched; real native IME and teardown behavior remain unverified for this cut. Persistent CAS and storage rules unchanged.

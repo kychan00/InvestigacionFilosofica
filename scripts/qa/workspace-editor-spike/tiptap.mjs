@@ -23,12 +23,13 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   let syncing=false,destroyed=false,compositionTimer=null,compositionGeneration=0,compositionEnded=false,viewFailed=false,forcePlainPaste=false;
   let episode=0,candidateSource=null,compositionText=null;
   function evidence(source,json,text=null){
-    if(!onCandidate)return;
+    if(destroyed||!onCandidate)return;
     if(candidateSource!==source){candidateSource=source;episode++;}
     try{onCandidate({key:episode,source,baseJson:controller.json(),candidateJson:json,compositionText:text});}catch{/* evidence cannot change editor transaction */}
   }
-  function finishEvidence(){if(!candidateSource)return;candidateSource=null;compositionText=null;try{onCandidate?.(null);}catch{}}
+  function finishEvidence(){if(destroyed||!candidateSource)return;candidateSource=null;compositionText=null;try{onCandidate?.(null);}catch{}}
   const notify=(message)=>{
+    if(destroyed)return;
     if(onCandidate){
       const rejected=controller.rejected;
       if(rejected)evidence("rejected",rejected.json);
@@ -38,6 +39,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   };
   const guard=Extension.create({name:"ifCanonicalGuard",addProseMirrorPlugins(){
     return [new Plugin({key:new PluginKey("ifCanonicalGuard"),filterTransaction(tr){
+      if(destroyed)return !tr.docChanged;
       if(syncing||!tr.docChanged)return true;
       if(viewFailed)return false;
       try{controller.prepare(tr.doc.toJSON());return true;}
@@ -53,6 +55,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       handlePaste(){return true;},
       handleDrop(){return true;},
       handleKeyDown(view,event){
+        if(destroyed){event.preventDefault();return true;}
         if(event.isComposing||event.keyCode===229||controller.composing)return false;
         if((event.ctrlKey||event.metaKey)&&!event.altKey&&["z","y"].includes(event.key.toLowerCase())){
           event.preventDefault();execute({kind:event.key.toLowerCase()==="y"||event.shiftKey?"redo":"undo"});return true;
@@ -84,6 +87,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
         cut(view,event){return writeClipboard(view,event,true);},
         paste(view,event){
           event.preventDefault();
+          if(destroyed)return true;
           if(controller.pending||viewFailed||controller.composing){notify("Resuelva la edición pendiente antes de pegar.");return true;}
           const sel=view.state.selection;
           if(!(sel instanceof TextSelection)||!sel.$from.sameParent(sel.$to)||!sel.$from.parent.isTextblock){
@@ -104,15 +108,18 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
           return true;
         },
         compositionstart(){
+          if(destroyed)return true;
           clearTimeout(compositionTimer);compositionGeneration++;compositionEnded=false;compositionText=null;
           try{controller.startComposition();notify("Componiendo texto…");}catch(error){notify(error.message);}
           return false;
         },
         compositionupdate(view,event){
+          if(destroyed)return true;
           if(onCandidate&&controller.composing&&!controller.rejected){compositionText=typeof event.data==="string"?event.data:null;evidence("composition",view.state.doc.toJSON(),compositionText);}
           return false;
         },
         compositionend(view,event){
+          if(destroyed)return true;
           if(onCandidate&&controller.composing&&!controller.rejected){compositionText=typeof event.data==="string"?event.data:compositionText;evidence("composition",view.state.doc.toJSON(),compositionText);}
           compositionEnded=true;const generation=++compositionGeneration;
           clearTimeout(compositionTimer);scheduleCompositionFinish(generation);return false;
@@ -120,7 +127,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
       }
     },
     onTransaction({editor,transaction}){
-      if(syncing||!transaction.docChanged)return;
+      if(destroyed||syncing||!transaction.docChanged)return;
       try{controller.accept(editor.getJSON());if(onCandidate&&controller.composing&&!controller.rejected)evidence("composition",editor.getJSON(),compositionText);notify("Contenido local actualizado.");}
       catch(error){viewFailed=true;notify(error.message);}
     }
@@ -138,6 +145,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     },attempt?25:0);
   }
   function writeClipboard(view,event,cut){
+    if(destroyed){event.preventDefault();return true;}
     const sel=view.state.selection;
     if(sel.empty)return false;
     event.preventDefault();
@@ -210,6 +218,7 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     }finally{syncing=false;}
   }
   function execute(intent,preservedSelection=null){
+    if(destroyed)return false;
     if(contentOnly&&!["listEdit","listKind","headingLevel","toggleTodo","undo","redo"].includes(intent.kind)){
       if(onStructure&&!viewFailed&&!controller.pending&&!controller.composing&&["insert","move","duplicate","split","join","archive","restore","convertSlash"].includes(intent.kind)){
         onStructure(intent);return false; // No speculative local structure.
@@ -235,16 +244,18 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
   }
   return {editor,controller,execute,selection,listPoint,
     captureSelection(){
+      if(destroyed)return null;
       const s=editor.state.selection,points=selection();
       if(!(s instanceof TextSelection)||!points.anchor||!points.head||points.anchor.id!==points.head.id)return null;
       return {points,json:s.toJSON(),doc:editor.state.doc};
     },
     restoreCapturedSelection(saved){
-      if(!saved||!editor.state.doc.eq(saved.doc)||viewFailed||controller.pending||controller.composing)return false;
+      if(destroyed||!saved||!editor.state.doc.eq(saved.doc)||viewFailed||controller.pending||controller.composing)return false;
       editor.view.focus();
       editor.view.dispatch(editor.state.tr.setSelection(Selection.fromJSON(editor.state.doc,saved.json)));
       return true;
     },focusBlock(id,offset=0){
+    if(destroyed)return false;
     let point=null;
     editor.state.doc.forEach((n,pos)=>{if(n.attrs.blockId===id)point={n,pos};});
     if(!point)return false;
@@ -264,11 +275,18 @@ export function mountEditable(element,{model,allocateId,references,onOpenReferen
     editor.view.dispatch(editor.view.state.tr.setSelection(sel));
     const actual=selection();
     return actual.anchor?.id===id&&actual.head?.id===id&&editor.view.hasFocus();
-  },setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return viewFailed||controller.pending||controller.composing;},canSuspend:()=>!viewFailed&&!controller.composing&&!controller.pending,
-    get compositionCanFinish(){return compositionEnded&&controller.composing;},
-    finishComposition(){if(!compositionEnded||!controller.composing)return false;clearTimeout(compositionTimer);scheduleCompositionFinish(++compositionGeneration);return true;},
-    resync(){if(controller.pending||controller.composing)return false;try{sync(controller.resyncCanonical(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
-    discardRejected(){try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
-    destroy(){if(destroyed)return;destroyed=true;clearTimeout(compositionTimer);if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());editor.destroy();}
+  },setPlainPaste(value){forcePlainPaste=value===true;},get blocked(){return destroyed||viewFailed||controller.pending||controller.composing;},canSuspend:()=>!destroyed&&!viewFailed&&!controller.composing&&!controller.pending,
+    get compositionCanFinish(){return !destroyed&&compositionEnded&&controller.composing;},
+    finishComposition(){if(destroyed||!compositionEnded||!controller.composing)return false;clearTimeout(compositionTimer);scheduleCompositionFinish(++compositionGeneration);return true;},
+    resync(){if(destroyed||controller.pending||controller.composing)return false;try{sync(controller.resyncCanonical(),selection());viewFailed=false;notify("Vista sincronizada.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
+    discardRejected(){if(destroyed)return false;try{sync(controller.discardRejected(),selection());viewFailed=false;notify("Borrador rechazado descartado.");return true;}catch(error){viewFailed=true;notify(error.message);return false;}},
+    destroy(){
+      if(destroyed)return;
+      destroyed=true;compositionGeneration++;clearTimeout(compositionTimer);compositionTimer=null;
+      // Selection memory is best effort; never let it prevent engine teardown.
+      try{if(!viewFailed&&!controller.pending&&!controller.composing)rememberRichView(model,editor.state.selection.toJSON());}
+      catch{/* keep canonical content, without restoring an uncertain selection */}
+      finally{candidateSource=null;compositionText=null;editor.destroy();}
+    }
   };
 }
