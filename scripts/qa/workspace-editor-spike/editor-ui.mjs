@@ -131,14 +131,15 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     insertion.append(referenceTrigger.element);
   }
   // One entry point for search and historical review in the opt-in laboratory.
-  let citationReview=null,citationPanel=null,citationConfirm=null,unifiedPicker=null,unifiedTrigger=null,anchor=null;
+  let citationReview=null,citationPanel=null,citationConfirm=null,citationNotice=null,unifiedPicker=null,unifiedTrigger=null,anchor=null;
   const version=()=>JSON.stringify([model.structureRevision,model.active().map(b=>[b.id,b.revision])]);
-  if(unifiedCatalog&&notebookCitation&&!contentOnly&&!onStructure&&model.acceptsLocalNotebookIdentity?.(unifiedCatalog.identity)){
+  if(unifiedCatalog&&unifiedCatalog.pageId===model.pageId&&notebookCitation&&!contentOnly&&!onStructure&&model.acceptsLocalNotebookIdentity?.(unifiedCatalog.identity)){
     const title=E("h3",{text:"Revisar cita académica",attrs:{tabindex:"-1"}});
     const details=E("div",{className:"if-ws-notebook-review-details"});
+    citationNotice=E("p",{className:"if-ws-kicker",attrs:{role:"status",hidden:true}});
     function finish(restore){
       const previous=anchor;anchor=null;citationReview=null;citationPanel.hidden=true;details.replaceChildren();
-      unifiedPicker.close(false);unifiedTrigger.element.setAttribute("aria-expanded","false");
+      unifiedPicker.close();unifiedTrigger.element.setAttribute("aria-expanded","false");
       if(restore&&mounted&&!mounted.blocked){
         if(previous?.version!==version()||!mounted.restoreCapturedSelection(previous.selection))unifiedTrigger.element.focus();
       }else if(restore)unifiedTrigger.element.focus();
@@ -154,7 +155,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
         ...notebookCitationDetails(p).map(({label,value})=>E("p",{text:label+": "+value})),
         E("p",{text:"Vista previa APA: "+review.preview.reference}),
         ...review.preview.warnings.map(w=>E("p",{className:"if-ws-kicker",text:w})));
-      unifiedPicker.close(false);citationPanel.hidden=false;refresh();title.focus();
+      unifiedPicker.close({preserve:true});citationPanel.hidden=false;refresh();title.focus();
     }
     unifiedPicker=own(createUnifiedReferencePicker({catalog:unifiedCatalog,onSelect:key=>{
       if(!current()){report("El documento cambió. Cierre el selector y elija nuevamente el lugar de inserción.");return false;}
@@ -183,7 +184,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     },{variant:"primary"});
     const cancel=button("Cancelar revisión de cita",()=>finish(true));
     const back=button("Volver a referencias",()=>{citationReview=null;citationPanel.hidden=true;details.replaceChildren();unifiedPicker.open({reset:false});refresh();});
-    citationPanel=E("section",{className:"if-ws-notebook-review",attrs:{hidden:true,"aria-label":"Revisión de cita académica"},children:[title,details,E("div",{className:"if-ws-editor-tools",children:[citationConfirm.element,back.element,cancel.element]})]});
+    citationPanel=E("section",{className:"if-ws-notebook-review",attrs:{hidden:true,"aria-label":"Revisión de cita académica"},children:[title,details,citationNotice,E("div",{className:"if-ws-editor-tools",children:[citationConfirm.element,back.element,cancel.element]})]});
     life.listen(citationPanel,"keydown",event=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();finish(true);}});
     insertion.append(unifiedTrigger.element);
   }
@@ -231,8 +232,10 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     if(referenceTrigger)referenceTrigger.update({disabled:blocked});
     if(unifiedTrigger)unifiedTrigger.update({disabled:structuralBlocked});
     const stale=structuralBlocked||!anchor||anchor.version!==version();
-    unifiedPicker?.setBlocked(stale);
+    const reason=structuralBlocked?"Resuelva la edición pendiente antes de insertar.":anchor&&stale?"El documento cambió. Cierre y vuelva a elegir el lugar de inserción.":"";
+    unifiedPicker?.setBlocked(stale,reason);
     if(citationConfirm)citationConfirm.update({disabled:stale||!citationReview});
+    if(citationNotice){citationNotice.hidden=!reason;citationNotice.textContent=reason;}
     const pending=mounted.controller.rejected;
     recovery.hidden=!pending;
     if(pending){const json=JSON.stringify(pending.json,null,2);if(rejected.value!==json)rejected.value=json;}

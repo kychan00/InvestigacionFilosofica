@@ -9,16 +9,21 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  const heading=E("h3",{text:"Referencias de mi investigación"});
  const category=E("select",{className:"if-ui-input",attrs:{"aria-label":"Categoría de referencias"},children:categories.map(([value,text])=>E("option",{text,attrs:{value}}))});
  const target=E("select",{className:"if-ui-input",attrs:{"aria-label":"Resultado de referencia"}});
- const detail=E("p",{className:"if-ws-unified-preview"}),status=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
- let offset=0,result=null,blocked=false;
+ const detail=E("p",{className:"if-ws-unified-preview"}),notice=E("p",{className:"if-ws-kicker",attrs:{role:"status",hidden:true}}),status=E("p",{className:"if-ws-kicker",attrs:{role:"status","aria-live":"polite"}});
+ let offset=0,result=null,blocked=false,blockReason="";
  const own=c=>{life.addCleanup(()=>c.destroy());return c;};
  const search=own(createSearchField({id:"if-ws-unified-search",label:"Buscar en mi investigación",placeholder:"Título, autor, nota, edición…",onChange:()=>{offset=0;refresh(false);}},doc));
  search.input.maxLength=240;
  const button=(label,onPress,variant="ghost")=>own(createButton({label,onPress,variant},doc));
  const choose=button("Vincular referencia seleccionada",()=>{
   if(blocked||!target.value)return;
-  try{if(onSelect(target.value)===false)status.textContent="No se pudo aplicar la selección. Revise el estado del documento.";}
-  catch(error){status.textContent=error.message;}
+  const key=target.value;
+  try{if(onSelect(key)===false)status.textContent="No se pudo aplicar la selección. Revise el estado del documento.";}
+  catch(error){
+   // A removed or incompatible record cannot remain a selected, actionable
+   // preview. Re-read without silently selecting another row.
+   refresh(false);status.textContent=error.message;
+  }
  },"primary");
  const cancel=button("Cancelar búsqueda de referencias",()=>onCancel());
  const previous=button("Resultados anteriores",()=>{offset=Math.max(0,offset-20);refresh(false);});
@@ -30,6 +35,7 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
   detail.textContent=entry?[entry.title,entry.detail,entry.preview].filter(Boolean).join("\n"):"";
   previous.update({disabled:!result||offset===0});next.update({disabled:!result||result.nextOffset===null});
   nav.hidden=!result||result.total<=20;
+  notice.hidden=!blocked;notice.textContent=blocked?blockReason:"";
  }
  function refresh(preserve=true){
   const selected=preserve?target.value:"";
@@ -44,6 +50,13 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  }
  life.listen(category,"change",()=>{offset=0;refresh(false);});life.listen(target,"change",describe);
  life.listen(element,"keydown",event=>{if(event.key==="Escape"&&!event.isComposing){event.preventDefault();event.stopPropagation();onCancel();}});
- element.append(heading,search.element,category,status,target,detail,nav,E("div",{className:"if-ws-editor-tools",children:[choose.element,cancel.element]}));
- return {element,open({reset=true}={}){if(reset){search.update({value:""});category.value="all";offset=0;}element.hidden=false;refresh(!reset);search.input.focus();},close(){element.hidden=true;},setBlocked(value){if(blocked!==!!value){blocked=!!value;describe();}},destroy(){life.dispose();element.remove();}};
+ element.append(heading,search.element,category,status,notice,target,detail,nav,E("div",{className:"if-ws-editor-tools",children:[choose.element,cancel.element]}));
+ function clear(){
+  result=null;offset=0;search.update({value:""});category.value="all";target.replaceChildren();
+  status.textContent="";describe();
+ }
+ return {element,open({reset=true}={}){if(reset)clear();element.hidden=false;refresh(!reset);search.input.focus();},
+  close({preserve=false}={}){element.hidden=true;if(!preserve)clear();},
+  setBlocked(value,reason=""){if(blocked!==!!value||blockReason!==reason){blocked=!!value;blockReason=reason;describe();}},
+  destroy(){clear();life.dispose();element.remove();}};
 }

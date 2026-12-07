@@ -52,7 +52,7 @@ export function createRichEditorController({model,allocateId,references,unifiedC
           return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});
         }
         case "unifiedReference":{
-          if(!model.acceptsLocalNotebookIdentity?.(unifiedCatalog?.identity))throw new Error("Catálogo local no autorizado.");
+          if(unifiedCatalog?.pageId!==model.pageId||!model.acceptsLocalNotebookIdentity?.(unifiedCatalog?.identity))throw new Error("Catálogo local no autorizado.");
           const entry=unifiedCatalog.select(intent.key);
           if(!model.acceptsLocalNotebookIdentity(entry.identity)||entry.action!=="link"||!["pageRef","workRef","noteRef"].includes(entry.type))throw new Error("Seleccione un vínculo vivo; las citas requieren revisión.");
           return model.insert({id:allocateId(),type:entry.type,payload:entry.payload,beforeId});

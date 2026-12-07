@@ -13,7 +13,9 @@ const uid="notebook-lab";
 const model=populate(notebookMode?createLocalNotebookBlockDocument({uid,pageId:"spike-page",scope}):createBlockDocument({pageId:"spike-page",scope}));
 const work={id:"notebook-work",title:"Obra histórica ficticia",authors:[{name:"Autor ficticio"}],year:1900,type:"book",publisher:"Editorial registrada"};
 const note={id:"notebook-quote",...newResearchNote(work,{type:"quote",body:"λόγος — cita histórica ficticia.",locator:{type:"page",value:"12–13"},edition:{label:"Segunda edición",year:2020,originalYear:1900,translator:"Traductor ficticio",publisher:"Editorial consultada"},bibliography:{kind:"book",title:"Obra consultada ficticia",authors:"Ficticio, A.",publisher:"Editorial consultada"}})};
-const notebookCitation=notebookMode?{noteRef:{kind:"note",...scope,id:note.id},read:()=>createNotebookProjection({uid,scope,snapshot:{synthetic:true,uid,projectId:scope.projectId,library:[work],works:[work],notes:[note]}})}:null;
+// Notebook-only synthetic inventory makes the real pagination controls reachable.
+const extraWorks=Array.from({length:25},(_,i)=>({id:"fixture-work-"+(i+1),title:"Lectura de paginación "+String(i+1).padStart(2,"0"),authors:[{name:"Autor de prueba"}],year:2000+i}));
+const notebookCitation=notebookMode?{noteRef:{kind:"note",...scope,id:note.id},read:()=>createNotebookProjection({uid,scope,snapshot:{synthetic:true,uid,projectId:scope.projectId,library:[work,...extraWorks],works:[work],notes:[note]}})}:null;
 const pages=createPageTree();pages.create({id:"spike-page",title:"Documento sintético"});pages.create({id:"another-page",title:"Página vinculada"});
 const fixture={synthetic:true,sources:[{id:"fake-work",scopeKind:"library",title:"Obra ficticia",text:"Fuente de laboratorio"}],notes:[{id:"fake-note",projectId:scope.projectId,title:"Nota ficticia",text:"Nota de laboratorio",revision:2,citations:[{id:"fake-citation",synthetic:true,literal:"Cita ficticia inmutable.",sourceRef:{kind:"workLibrary",scopeKind:"library",id:"fake-work"},edition:{title:"Edición ficticia"},locator:{kind:"page",value:"7"}}]}]};
 const legacyReferences=createLocalReferenceCatalog({scope,pages,fixture,pageId:model.pageId});

@@ -88,5 +88,5 @@ export function createUnifiedReferenceCatalog({uid,scope,pageId,pages,readProjec
   if(entry.action==="reviewCitation")return frozen({action:entry.action,identity,entry,review:prepareNotebookCitation({projection,noteRef:entry.ref})});
   return frozen({action:"link",identity,entry,type:entry.type,payload:validatePayload(entry.type,1,{ref:entry.ref},owner)});
  }
- return frozen({identity,search,select});
+ return frozen({identity,pageId,search,select});
 }

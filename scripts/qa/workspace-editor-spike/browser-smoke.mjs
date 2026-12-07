@@ -98,6 +98,27 @@ try{
     await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("capture:notebook-quote");
     await btn("Revisar cita seleccionada").click();
   };
+  // Search cancellation, pagination, empty state and stale anchor.
+  await btn("Buscar referencias").click();
+  const searchField=page.getByLabel("Buscar en mi investigación",{exact:true}),categoryField=page.getByLabel("Categoría de referencias",{exact:true}),targetField=page.getByLabel("Resultado de referencia",{exact:true});
+  await categoryField.selectOption("works");await searchField.fill("paginacion");
+  await page.getByText("Resultados 1–20 de 25",{exact:true}).waitFor();
+  await btn("Resultados siguientes").click();await page.getByText("Resultados 21–25 de 25",{exact:true}).waitFor();
+  assert.equal(await targetField.locator("option").count(),6);await targetField.selectOption("workLibrary:fixture-work-25");
+  await btn("Resultados anteriores").click();assert.equal(await targetField.inputValue(),"");
+  await searchField.fill("no existe esta referencia");await page.getByText("No hay referencias coincidentes.",{exact:true}).waitFor();
+  assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
+  await searchField.press("Escape");assert.equal(await page.evaluate(()=>getSelection().toString()),selected);
+  await btn("Buscar referencias").click();assert.equal(await searchField.inputValue(),"");assert.equal(await categoryField.inputValue(),"all");
+  await categoryField.selectOption("works");await targetField.selectOption("workProject:notebook-work");
+  // Edit the document deliberately while the picker stays open.
+  await paragraph.click();await page.keyboard.press("End");await page.keyboard.insertText(" cambio");
+  assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
+  await page.getByText("El documento cambió. Cierre y vuelva a elegir el lugar de inserción.",{exact:true}).waitFor();
+  await btn("Cancelar búsqueda de referencias").click();
+  await btn("Deshacer cambio").click();
+  await paragraph.click();await page.keyboard.press("Home");await page.keyboard.press("Shift+ArrowRight");
+  assert.equal(await page.evaluate(()=>getSelection().toString()),selected);
   await openCapture();
   const reviewPanel=page.getByRole("region",{name:"Revisión de cita académica"});
   await reviewPanel.getByText("Traductor: Traductor ficticio",{exact:true}).waitFor();
@@ -109,11 +130,15 @@ try{
   const picker=page.getByRole("region",{name:"Referencias de mi investigación"});
   for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"]){
     await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
-    for(const width of [390,768,1440]){await page.setViewportSize({width,height:900});await overflow();}
+    for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await overflow();}
   }
   await page.getByLabel("Categoría de referencias",{exact:true}).selectOption("citations");
   await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("capture:notebook-quote");
   await btn("Revisar cita seleccionada").click();
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"]){
+    await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+    for(const width of [320,390,768,1440]){await page.setViewportSize({width,height:900});await overflow();}
+  }
   await btn("Volver a referencias").click();await picker.waitFor();
   assert.equal(await page.getByLabel("Resultado de referencia",{exact:true}).inputValue(),"capture:notebook-quote");
   await btn("Revisar cita seleccionada").click();
@@ -132,7 +157,7 @@ try{
   await page.getByLabel("Categoría de referencias",{exact:true}).selectOption("works");
   await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("workProject:notebook-work");
   await btn("Vincular referencia seleccionada").click();
-  await editor.getByText("Obra histórica ficticia",{exact:true}).waitFor();
+  await editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})}).getByText("Obra histórica ficticia",{exact:true}).waitFor();
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await notebookEditor.dispose();console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback and local notebook capture"}));

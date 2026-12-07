@@ -89,3 +89,18 @@ test("unified command re-reads selected key and refuses historical capture as li
  update({notes:[]});assert.throws(()=>ctl.command({kind:"unifiedReference",key:"note:same"}),{code:"NOT_FOUND"});
  assert.equal(model.active().length,0);
 });
+
+test("unified controller rejects a catalog for another page in the same account and project",()=>{
+ const {catalog}=setup(),model=createLocalNotebookBlockDocument({uid,scope,pageId:"same"});
+ const ctl=createRichEditorController({model,unifiedCatalog:catalog,allocateId:()=>"link"});
+ assert.equal(catalog.pageId,"current");assert.throws(()=>ctl.command({kind:"unifiedReference",key:"note:same"}));
+ assert.equal(model.active().length,0);
+});
+test("out-of-range pagination is empty and never substitutes another selection",()=>{
+ const {catalog,update}=setup();
+ const first=catalog.search({category:"works",limit:1});assert.equal(first.total,2);assert.equal(first.nextOffset,1);
+ update({library:[],works:[]});
+ const empty=catalog.search({category:"works",limit:1,offset:first.nextOffset});
+ assert.equal(empty.total,0);assert.equal(empty.nextOffset,null);assert.deepEqual(empty.entries,[]);
+ assert.throws(()=>catalog.select(first.entries[0].key),{code:"NOT_FOUND"});
+});
