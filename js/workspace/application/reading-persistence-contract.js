@@ -33,13 +33,17 @@ export function validateReadingWrite(operation,scope){
  if(ref.kind!=="workProject")fail("READ_ONLY","La operación requiere una asignación del proyecto.");
  return Object.freeze({ref,expectedEpoch:operation.expectedEpoch,expectedRevision:operation.expectedRevision,state:validateReadingState(operation.state)});
 }
+// Shared fields before the actual server commit timestamp exists.
+export function readingEnrollmentFields(assignmentEpoch){
+ if(!epoch(assignmentEpoch))invalid();
+ return Object.freeze({schemaVersion:1,assignmentEpoch,revision:1,state:empty});
+}
 // Enrollment deliberately has NO draft/state/expectedRevision. A legacy
 // assignment must be enrolled, read again, and explicitly edited afterward.
 export function planReadingEnrollment(raw,assignmentEpoch,committedAt){
  const current=readPersistedReading(raw);
  if(current.status==="ready")return Object.freeze({changed:false,record:current.record});
- if(!epoch(assignmentEpoch))invalid();
- return Object.freeze({changed:true,record:Object.freeze({schemaVersion:1,assignmentEpoch,revision:1,state:empty,updatedAt:timestamp(committedAt)})});
+ return Object.freeze({changed:true,record:Object.freeze({...readingEnrollmentFields(assignmentEpoch),updatedAt:timestamp(committedAt)})});
 }
 export function planReadingWrite(raw,operation,scope,committedAt){
  const op=validateReadingWrite(operation,scope),current=readPersistedReading(raw);
@@ -110,7 +114,7 @@ export function createReadingPersistenceSimulation({uid,scope,assignmentIds=[],n
  return Object.freeze({open,
   attach(id){live();if(!validBlockId(id))invalid();if(project!=="active")fail("READ_ONLY","Proyecto no editable.");if(!records.has(id)){if(records.size>=2000)fail("LIMIT","Colección simulada llena.");records.set(id,undefined);lifecycleGeneration++;}},
   detach(id){live();if(!validBlockId(id))invalid();if(project!=="active")fail("READ_ONLY","Proyecto no editable.");if(records.delete(id))lifecycleGeneration++;},
-  setProjectState(next){live();if(!["active","archived","deleting","purging","missing"].includes(next))invalid();if(project!==next){project=next;lifecycleGeneration++;}if(next==="missing")records.clear();},
+  setProjectState(next){live();if(!["active","paused","archived","deleting","purging","missing"].includes(next))invalid();if(project!==next){project=next;lifecycleGeneration++;}if(next==="missing")records.clear();},
   revokeAll(){for(const lease of [...leases])lease.end();},
   close(){closed=true;for(const lease of [...leases])lease.end();records.clear();}
  });

@@ -87,3 +87,12 @@ test("reentrant fixture lifecycle change prevents enrollment on a recreated assi
  const a=sim.open(owner);assert.throws(()=>a.enroll(ref),{code:"CONFLICT"});assert.equal(a.read(ref).status,"unenrolled");
  assert.equal(a.enroll(ref).record.revision,1);
 });
+
+test("paused project remains readable but cannot enroll or update",()=>{
+ const sim=setup(),s=sim.open(owner),r=s.enroll(ref).record;
+ sim.attach("other");sim.setProjectState("paused");
+ assert.deepEqual(s.read(ref).record,r);
+ assert.throws(()=>s.enroll({...ref,id:"other"}),{code:"READ_ONLY"});
+ assert.throws(()=>s.update(op(r)),{code:"READ_ONLY"});
+ sim.setProjectState("active");assert.equal(s.read(ref).record.revision,1);
+});

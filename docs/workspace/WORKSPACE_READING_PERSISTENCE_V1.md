@@ -27,3 +27,7 @@ Refinamiento de la propuesta: ausencia de wsReading = unenrolled, no revisión c
 ## 06B.2a — auditoría de compatibilidad
 
 Ver [inventario y propuesta](WORKSPACE_READING_LEGACY_COMPAT_V1.md): match genérico works también permite bypass en candidata 04B; separar rutas, preservar mapas incluso futuros en escrituras legacy y negar inscripción cliente inicialmente. Frontera de inscripción confiable propuesta, no aprobada; revisión fresh antes de editar, restore no reutiliza epoch. Próximo 06B.2b reglas candidatas y negativas, sin activar CAS remoto.
+
+## 06B.2c — inscripción y retirada protegida
+
+Ver [contrato candidato](WORKSPACE_READING_ENROLLMENT_V1.md): plan puro con identidad de activación, fences, alta vacía y timestamp anidado, detach CAS de asignación inscrita. Restore y migración legacy siguen bloqueos; no endpoint ni permiso nuevo. Trece unitarios diferidos.

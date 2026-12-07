@@ -130,3 +130,7 @@ Inscripción separada sin borrador, epoch/revisión obligatorios, timestamps de 
 ## 06B.2b — reglas de compatibilidad aisladas
 
 Match works disjunto, preservación de wsReading y denegación de inscripción/CAS cliente, fences de cuenta/proyecto y lifecycle existente. Diez regresiones emulador escritas y diferidas, sin cambios en runtime ni reglas activas. Próximo 06B.2c inscripción/encarnación y restauración; pendiente validación autorizada.
+
+## 06B.2c — contrato de inscripción confiable y retirada
+
+[Plan candidato](WORKSPACE_READING_ENROLLMENT_V1.md): inscripción sin borrador, activación exacta, observaciones de cuenta/proyecto/fences, timestamp anidado servidor y detach con epoch/revisión; paused legible en simulación. 13 unitarios escritos y diferidos. Próximo 06B.2d puerto aislado emulador y auditoría de restore/detach; sin permisos nuevos ni producción.
