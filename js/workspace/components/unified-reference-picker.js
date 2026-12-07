@@ -31,7 +31,7 @@ export function createUnifiedReferencePicker({catalog,onSelect,onCancel},doc=glo
  const nav=E("div",{className:"if-ws-editor-tools",children:[previous.element,next.element]});
  function describe(){
   const entry=result?.entries.find(e=>e.key===target.value);
-  choose.update({label:entry?.action==="reviewCitation"?"Revisar cita seleccionada":"Vincular referencia seleccionada",disabled:blocked||!entry});
+  choose.update({label:entry?.action==="inspect"?"Consultar referencia seleccionada":entry?.action==="reviewCitation"?"Revisar cita seleccionada":"Vincular referencia seleccionada",disabled:blocked||!entry});
   detail.textContent=entry?[entry.title,entry.detail,entry.preview].filter(Boolean).join("\n"):"";
   previous.update({disabled:!result||offset===0});next.update({disabled:!result||result.nextOffset===null});
   nav.hidden=!result||result.total<=20;

@@ -1,3 +1,4 @@
+import {authorizedNotebookIdentity,currentAuthorizedNotebookProjection} from "./notebook-authorized-surfaces.js";
 import {validBlockId,validatePayload,isNotebookCitationBlock} from "../domain/block-schema.js";
 import {notebookCitationDetails} from "./notebook-citation-details.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
@@ -16,9 +17,15 @@ function bibliographyFields(list,b){
  for(const [label,key] of [["Título bibliográfico","title"],["Autoría bibliográfica","authors"],["Tipo bibliográfico","kind"],["Revista","journal"],["Volumen","volume"],["Número","issue"],["Páginas de publicación","pages"],["Editorial bibliográfica","publisher"],["Institución","institution"],["Tipo de tesis","thesisType"],["DOI bibliográfico","doi"],["URL bibliográfica","url"]])field(list,label,b?.[key]);
  if(b?.noAuthor===true)field(list,"Autoría APA","Sin autor declarado");
 }
-export function createNotebookConsultation({model,uid,pages,readProjection}){
- const scope=model?.scope,identity=freeze({uid,scope:{...scope},synthetic:true});
- if(!validBlockId(model?.pageId)||!model.acceptsLocalNotebookIdentity?.(identity)||!pages||typeof readProjection!=="function")fail("INVALID","Consulta local de cuaderno requerida.");
+export function createNotebookConsultation(options){return buildConsultation(options,null);}
+// Only the isolated local document may host this candidate read-only view.
+export function createAuthorizedNotebookConsultation({model,uid,pages,session}){
+ const identity=authorizedNotebookIdentity({uid,scope:model?.scope,session});
+ return buildConsultation({model,uid,pages,readProjection:()=>currentAuthorizedNotebookProjection(session,identity)},identity);
+}
+function buildConsultation({model,uid,pages,readProjection},authorized){
+ const scope=model?.scope,localIdentity=freeze({uid,scope:{...scope},synthetic:true}),identity=authorized??localIdentity;
+ if(!validBlockId(model?.pageId)||!model.acceptsLocalNotebookIdentity?.(localIdentity)||!pages||typeof readProjection!=="function")fail("INVALID","Consulta local de cuaderno requerida.");
  function read(){
   const p=readProjection();
   if(!equal(p?.identity,identity))fail("CONFLICT","La cuenta o el ámbito de consulta cambió.");
@@ -28,7 +35,7 @@ export function createNotebookConsultation({model,uid,pages,readProjection}){
  function describe(blockId){
   const projection=read(),block=model.get(blockId);
   if(!block||block.status!=="active")fail("NOT_FOUND","El bloque de referencia ya no está disponible.");
-  const base={id:"consult:"+block.id,blockId:block.id,pageId:model.pageId,readOnly:true,supportedModes:modes,defaultMode:"side",synthetic:true};
+  const base={id:"consult:"+block.id,blockId:block.id,pageId:model.pageId,readOnly:true,supportedModes:modes,defaultMode:"side",synthetic:!authorized};
   if(isNotebookCitationBlock(block)){
    const p=validatePayload(block.type,block.typeVersion,block.payload,scope);
    const sourceAvailable=!!projection.resolve(p.sourceRef),noteAvailable=!!projection.resolve(p.noteRef);

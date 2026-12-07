@@ -126,11 +126,14 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
   library:["users",uid,"library"],project,works:project?[...project,"works"]:null,notes:project?[...project,"notes"]:null
  }});
  let ended=false,generation=0,pending=null,current=null,unsubscribe=null;
+ const observers=new Set();
  function clear(reason,terminal=false){
   if(ended)return;
   ended=terminal;generation++;const flight=pending;pending=null;current=null;flight?.abort();
   if(terminal){const stop=unsubscribe;unsubscribe=null;try{stop?.();}catch{/* invalidate locally even if adapter cleanup fails */}}
   try{onInvalidate(reason);}catch{/* UI failure does not restore authority */}
+  for(const observer of [...observers]){try{observer(reason);}catch{/* notify other consumers */}}
+  if(terminal)observers.clear();
  }
  function assertOwner(){
   if(ended)readFail("SESSION_ENDED","La sesión de consulta terminó.");
@@ -195,6 +198,7 @@ export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate
  unsubscribe=stop;
  try{assertOwner();}catch(error){clear("owner",true);throw error;}
  return Object.freeze({identity,read,invalidate(){clear("data");},
+  subscribeInvalidation(observer){assertOwner();if(typeof observer!=="function")readFail("INVALID","Observador inválido.");observers.add(observer);return()=>observers.delete(observer);},
   get current(){assertOwner();return current;},get ended(){return ended;},destroy(){clear("closed",true);}
  });
 }

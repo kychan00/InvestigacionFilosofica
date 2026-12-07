@@ -1,4 +1,5 @@
 import {validateScope,validatePayload,validBlockId} from "../domain/block-schema.js";
+import {authorizedNotebookIdentity,currentAuthorizedNotebookProjection} from "./notebook-authorized-surfaces.js";
 import {prepareNotebookCitation} from "./notebook-citation-capture.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
 
@@ -11,10 +12,16 @@ const cmp=(a,b)=>a<b?-1:a>b?1:0;
 const frozen=value=>Object.freeze(value);
 const authorText=authors=>Array.isArray(authors)?authors.map(a=>typeof a?.name==="string"?a.name:"").join(" "):typeof authors==="string"?authors:"";
 const excerpt=text=>text.length>240?text.slice(0,239).replace(/[\uD800-\uDBFF]$/u,"")+"…":text;
-export function createUnifiedReferenceCatalog({uid,scope,pageId,pages,readProjection}){
+export function createUnifiedReferenceCatalog(options){return buildCatalog(options,null);}
+// Separate read-only entry point; never grants a local insertion capability.
+export function createAuthorizedNotebookCatalog({uid,scope,pageId,pages,session}){
+ const identity=authorizedNotebookIdentity({uid,scope,session});
+ return buildCatalog({uid,scope,pageId,pages,readProjection:()=>currentAuthorizedNotebookProjection(session,identity)},identity);
+}
+function buildCatalog({uid,scope,pageId,pages,readProjection},authorized){
  const owner=frozen({...validateScope(scope)});
  if(typeof uid!=="string"||!uid.trim()||!validBlockId(pageId)||!pages||typeof readProjection!=="function")fail("INVALID","Contexto de referencias inválido.");
- const identity=frozen({uid,scope:owner,synthetic:true});
+ const identity=authorized??frozen({uid,scope:owner,synthetic:true});
  function read(){
   const projection=readProjection();
   if(!projection||!equal(projection.identity,identity))fail("CONFLICT","La cuenta o el ámbito del catálogo cambió.");
@@ -25,7 +32,7 @@ export function createUnifiedReferenceCatalog({uid,scope,pageId,pages,readProjec
   const result=[];
   const include=c=>category==="all"||category===c;
   function add({key,category,type,title,detail,ref,action,preview="",search=[]}){
-   result.push({entry:frozen({key,category,type,title,detail,ref,action,preview}),fields:[normalize(title),normalize([detail,preview,...search].join(" "))]});
+   result.push({entry:frozen({key,category,type,title,detail,ref,action:authorized?"inspect":action,preview}),fields:[normalize(title),normalize([detail,preview,...search].join(" "))]});
   }
   if(include("pages")){
    for(const page of pages.snapshot()){
@@ -51,7 +58,7 @@ export function createUnifiedReferenceCatalog({uid,scope,pageId,pages,readProjec
     if(include("citations")&&note.type==="quote"){
      const evidence=projection.citationEvidence(ref);
      if(evidence)add({key:"capture:"+ref.id,category:"citations",type:"citationRef",title:entry.title,
-      detail:"Cita histórica · "+note.locator.value+(evidence.sourceAvailable?"":" · Obra no disponible"),
+      detail:(authorized?"Fragmento actual · captura no habilitada · ":"Cita histórica · ")+note.locator.value+(evidence.sourceAvailable?"":" · Obra no disponible"),
       ref,action:"reviewCitation",preview:excerpt(note.body),search});
     }
    }
@@ -85,6 +92,7 @@ export function createUnifiedReferenceCatalog({uid,scope,pageId,pages,readProjec
   const projection=read(),row=rows(projection,category).find(r=>r.entry.key===key);
   if(!row)fail("NOT_FOUND","Referencia no disponible.");
   const entry=row.entry;
+  if(authorized)return frozen({action:"inspect",identity,entry});
   if(entry.action==="reviewCitation")return frozen({action:entry.action,identity,entry,review:prepareNotebookCitation({projection,noteRef:entry.ref})});
   return frozen({action:"link",identity,entry,type:entry.type,payload:validatePayload(entry.type,1,{ref:entry.ref},owner)});
  }
