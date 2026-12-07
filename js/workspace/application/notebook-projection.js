@@ -1,9 +1,10 @@
 import {validateScope,validatePayload,validBlockId} from "../domain/block-schema.js";
-import {noteDocumentId,NOTE_SCHEMA_VERSION,NOTE_TYPES,LOCATOR_TYPES} from "../../research-notes-model.js";
+import {noteDocumentId,noteScope,NOTE_SCHEMA_VERSION,NOTE_TYPES,LOCATOR_TYPES} from "../../research-notes-model.js";
+import {repositoryFail as readFail} from "./workspace-repository-contract.js";
 
 // Read-only boundary for the existing private notebook, not a second store.
-// Only synthetic snapshots are accepted in this cut. Authorization of a
-// real snapshot must be established by a future owner-bound read port.
+// Public synthetic factory remains isolated. The separate emulator-only
+// session below owns authorization checks around the private index builder.
 const MAX_RECORDS=2000,MAX_BYTES=8*1024*1024;
 const kinds=new Set(["workLibrary","workProject","note"]);
 const plain=v=>v!==null&&typeof v==="object"&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null);
@@ -66,6 +67,9 @@ function buildIndex(records,read,kind,scope,issues,budget){
 export function createNotebookProjection({uid,scope,snapshot}){
  safeRecordId(uid);const owner=freeze({...validateScope(scope)});
  if(!plain(snapshot)||snapshot.synthetic!==true||snapshot.uid!==uid||snapshot.projectId!==(owner.projectId??null))fail("Snapshot sintético de cuenta y ámbito requerido.");
+ return buildProjection({uid,owner,snapshot,identity:freeze({uid,scope:owner,synthetic:true})});
+}
+function buildProjection({uid,owner,snapshot,identity}){
  if(owner.scopeKind==="personal"&&(!Array.isArray(snapshot.works)||snapshot.works.length||!Array.isArray(snapshot.notes)||snapshot.notes.length))fail("El cuaderno heredado requiere proyecto.");
  const issues=[],budget={bytes:0};
  const indexes=new Map([["workLibrary",buildIndex(snapshot.library,readWork,"workLibrary",owner,issues,budget)],["workProject",buildIndex(snapshot.works,readWork,"workProject",owner,issues,budget)],["note",buildIndex(snapshot.notes,readNote,"note",owner,issues,budget)]]);
@@ -90,7 +94,7 @@ export function createNotebookProjection({uid,scope,snapshot}){
   if(!["workRef","noteRef","citationRef"].includes(block?.type))return null;
   const ref=block.type==="citationRef"?block.payload?.sourceRef:block.payload?.ref;
   const item=resolve(ref);
-  return freeze({ref:ref?metadata(ref):null,item,title:item?.title||item?.source?.title||"Referencia no disponible",available:!!item,synthetic:true});
+  return freeze({ref:ref?metadata(ref):null,item,title:item?.title||item?.source?.title||"Referencia no disponible",available:!!item,synthetic:identity.synthetic});
  }
  function citationEvidence(ref){
   const note=resolve(ref);
@@ -100,5 +104,97 @@ export function createNotebookProjection({uid,scope,snapshot}){
   // not a citationRef payload and never auto-inserted.
   return freeze({noteRef:note.ref,noteRevision:note.revision,literal:note.body,source:note.source,edition:note.edition,bibliography:note.bibliography,locator:note.locator,sourceAvailable:!!resolve({kind:"workProject",...owner,id:note.source.workId})});
  }
- return Object.freeze({identity:freeze({uid,scope:owner,synthetic:true}),resolve,entries,select,describe,citationEvidence,issues:()=>freeze(issues.slice())});
+ return Object.freeze({identity,resolve,entries,select,describe,citationEvidence,issues:()=>freeze(issues.slice())});
+}
+
+// Emulator-only candidate port. The trusted adapter (next cut) must use
+// authenticated SDK server reads, canonical document IDs, limit+1 queries,
+// project checks before/after collections, and change-only owner events.
+// The driver contract is NOT a security boundary or proof of authentication.
+// No runtime Firebase import, write method, production flag or cache fallback.
+export function createEmulatorNotebookReadSession({uid,scope,driver,onInvalidate=()=>{}}){
+ safeRecordId(uid);
+ const owner=freeze({...validateScope(scope)});
+ if(driver?.environment!=="emulator"||typeof driver.readContext!=="function"||
+    typeof driver.subscribeOwnerChange!=="function"||typeof driver.readBundle!=="function"||
+    typeof onInvalidate!=="function")readFail("INVALID","Puerto de lectura de emulador requerido.");
+ const context=driver.readContext();
+ if(context?.uid!==uid||context.emailVerified!==true||typeof context.epoch!=="string"||!context.epoch)readFail("READ_ONLY","Se requiere propietario verificado.");
+ const epoch=context.epoch,identity=freeze({uid,scope:owner,synthetic:false,environment:"emulator",epoch});
+ const project=owner.scopeKind==="project"?noteScope(uid,owner.projectId):null;
+ const request=freeze({uid,scope:owner,epoch,limit:MAX_RECORDS+1,paths:{
+  library:["users",uid,"library"],project,works:project?[...project,"works"]:null,notes:project?[...project,"notes"]:null
+ }});
+ let ended=false,generation=0,pending=null,current=null,unsubscribe=null;
+ function clear(reason,terminal=false){
+  if(ended)return;
+  ended=terminal;generation++;const flight=pending;pending=null;current=null;flight?.abort();
+  if(terminal){const stop=unsubscribe;unsubscribe=null;try{stop?.();}catch{/* invalidate locally even if adapter cleanup fails */}}
+  try{onInvalidate(reason);}catch{/* UI failure does not restore authority */}
+ }
+ function assertOwner(){
+  if(ended)readFail("SESSION_ENDED","La sesión de consulta terminó.");
+  let next;try{next=driver.readContext();}catch{clear("owner",true);readFail("SESSION_ENDED","La sesión de consulta terminó.");}
+  if(next?.uid!==uid||next.emailVerified!==true||next.epoch!==epoch){
+   clear("owner",true);readFail("SESSION_ENDED","La sesión de consulta terminó.");
+  }
+ }
+ function assertGeneration(token){
+  assertOwner();
+  if(token!==generation)readFail("SESSION_ENDED","La lectura dejó de estar vigente.");
+ }
+ function verifiedPart(part){
+  return plain(part)&&part.fromCache===false&&part.hasPendingWrites===false;
+ }
+ function activeProject(part){
+  return verifiedPart(part)&&part.id===owner.projectId&&part.exists===true&&part.deleting!==true;
+ }
+ function records(part){
+  if(!verifiedPart(part)||!Array.isArray(part.records))readFail("OFFLINE","Se requiere lectura confirmada por el servidor.");
+  if(part.records.length>MAX_RECORDS)readFail("LIMIT","Colección fuera del límite; no se recortarán resultados.");
+  return part.records;
+ }
+ function checkedBundle(bundle){
+  if(!plain(bundle)||bundle.uid!==uid||bundle.epoch!==epoch||bundle.projectId!==(owner.projectId??null))readFail("CONFLICT","Respuesta de otra cuenta o ámbito.");
+  if(project){
+   if(!activeProject(bundle.projectBefore)||!activeProject(bundle.projectAfter))readFail("NOT_FOUND","El proyecto no está disponible o no está confirmado.");
+  }else if(bundle.projectBefore!==null||bundle.projectAfter!==null||bundle.works!==null||bundle.notes!==null){
+   readFail("INVALID","La mesa personal no admite notas de un proyecto.");
+  }
+  return {library:records(bundle.library),works:project?records(bundle.works):[],notes:project?records(bundle.notes):[]};
+ }
+ function wrap(projection,token){
+  const result={identity};
+  for(const method of ["resolve","entries","select","describe","citationEvidence","issues"])result[method]=(...args)=>{
+   assertGeneration(token);return projection[method](...args);
+  };
+  return Object.freeze(result);
+ }
+ async function read(){
+  assertOwner();clear("refresh");assertOwner();
+  const token=generation,controller=new AbortController();pending=controller;
+  try{
+   const bundle=await driver.readBundle(request,{signal:controller.signal});
+   assertGeneration(token);
+   const snapshot=checkedBundle(bundle);
+   const projection=buildProjection({uid,owner,snapshot,identity});
+   assertGeneration(token);
+   current=wrap(projection,token);return current;
+  }catch(error){
+   if(token===generation&&!ended)clear("readFailed");
+   // Never expose adapter errors that may contain document data.
+   if(["SESSION_ENDED","CONFLICT","NOT_FOUND","OFFLINE","LIMIT","INVALID"].includes(error?.code))readFail(error.code,"No se pudo confirmar la lectura del cuaderno.");
+   readFail("INVALID","No se pudo confirmar la lectura del cuaderno.");
+  }finally{if(pending===controller)pending=null;}
+ }
+ // Change-only notification, not an initial auth snapshot. Any owner event
+ // terminates the lease even if the same UID later returns.
+ const stop=driver.subscribeOwnerChange(()=>clear("owner",true));
+ if(typeof stop!=="function"){clear("owner",true);readFail("INVALID","Suscripción de propietario inválida.");}
+ if(ended){stop();readFail("SESSION_ENDED","La sesión de consulta terminó.");}
+ unsubscribe=stop;
+ try{assertOwner();}catch(error){clear("owner",true);throw error;}
+ return Object.freeze({identity,read,invalidate(){clear("data");},
+  get current(){assertOwner();return current;},get ended(){return ended;},destroy(){clear("closed",true);}
+ });
 }
