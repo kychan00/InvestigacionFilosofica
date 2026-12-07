@@ -24,6 +24,8 @@ const container=document.createElement("section");
 status.tabIndex=-1;
 const main=document.createElement("div"),inlineSlot=document.createElement("div");
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
+ // PresentationHost validates slot ownership at construction, not at mount.
+ main.append(inlineSlot);
 let opened=null,disposed=false,reading=false,readController=null;
 const recovery=createNotebookRevocationRecovery(initialRecovery);
 const ui=createTiptapEditorUI({model,onCandidate:candidate=>recovery.observe(candidate),allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
@@ -88,7 +90,7 @@ if(initialRecovery){
  const discard=button("Descartar evidencia de recuperación",()=>{recovery.discard();field.value="";recoveredPanel.replaceChildren();recoveredPanel.hidden=true;});
  recoveredPanel.append(heading,message,field,discard);
 }else recoveredPanel.hidden=true;
-main.append(controls,picker.element,recoveredPanel,ui.element,inlineSlot);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
+main.prepend(controls,picker.element,recoveredPanel,ui.element);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
  function destroy(){

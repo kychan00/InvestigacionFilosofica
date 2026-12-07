@@ -38,24 +38,31 @@ login.addEventListener("click",async()=>{
  clearInputs();
  if(!/^[a-z0-9._+-]{1,100}@example\.invalid$/i.test(address)||!secret||secret.length>256){status.textContent="Solo cuentas ficticias de QA.";return;}
  login.disabled=true;
- let driver,session;
- try{
-  const result=await signInWithEmailAndPassword(harness.auth,address,secret);
-  // Wait for the auth observer before obtaining a generation-bound lease.
+ let driver,session,stage="sign-in";
+  try{
+   const result=await signInWithEmailAndPassword(harness.auth,address,secret);
+  stage="auth-observer";
+   // Wait for the auth observer before obtaining a generation-bound lease.
   await new Promise((resolve,reject)=>{let stop;const timeout=setTimeout(()=>{stop?.();reject(Error("Auth observer timeout"));},5000);
    stop=onIdTokenChanged(harness.auth,user=>{if(user?.uid===result.user.uid){clearTimeout(timeout);stop?.();resolve();}},()=>{clearTimeout(timeout);stop?.();reject(Error("Auth observer failed"));});
   });
   if(closed)return;
-  driver=await harness.connect();
-  if(closed){driver.revoke();return;}
+  stage="verified-lease";
+   driver=await harness.connect();
+   if(closed){driver.revoke();return;}
   const uid=driver.readContext().uid;
   session=createEmulatorNotebookReadSession({uid,scope,driver});
-  await session.read(); // No recovered draft before confirmed project access.
+  stage="project-read";
+   await session.read(); // No recovered draft before confirmed project access.
   if(closed||session.ended||driver.readContext()?.uid!==uid)throw Error("Inactive scope");
-  mountScope({uid,scope,driver,session});
-  if(session.ended||!driver.readContext())void switchAccount(true);
- }catch{
-  session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
+  stage="surface-mount";
+   mountScope({uid,scope,driver,session});
+   if(session.ended||!driver.readContext())void switchAccount(true);
+ }catch(error){
+   // QA diagnostics: stage and allowlisted code only, never token/document/error message.
+   const code=["READ_ONLY","NOT_FOUND","CONFLICT","OFFLINE","LIMIT","INVALID","SESSION_ENDED"].includes(error?.code)?error.code:"UNCLASSIFIED";
+   console.warn("Notebook QA login failure",stage,code);
+   session?.destroy();driver?.revoke();if(closed)return;let signedOut=false;
   try{signedOut=await resetAuth();}catch{/* fail closed */}
   if(!closed){status.textContent=signedOut?"Sesión verificada no disponible.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";login.disabled=!signedOut;}
  }

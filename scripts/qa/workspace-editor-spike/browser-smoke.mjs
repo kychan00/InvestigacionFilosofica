@@ -110,7 +110,7 @@ try{
   assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
   await searchField.press("Escape");assert.equal(await page.evaluate(()=>getSelection().toString()),selected);
   await btn("Buscar referencias").click();assert.equal(await searchField.inputValue(),"");assert.equal(await categoryField.inputValue(),"all");
-  await categoryField.selectOption("works");await targetField.selectOption("workProject:notebook-work");
+  await categoryField.selectOption("works");await searchField.fill("Obra histórica ficticia");await targetField.selectOption("workProject:notebook-work");
   // Edit the document deliberately while the picker stays open.
   await paragraph.click();await page.keyboard.press("End");await page.keyboard.insertText(" cambio");
   assert.equal(await btn("Vincular referencia seleccionada").isDisabled(),true);
@@ -155,7 +155,8 @@ try{
   await overflow();assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   await paragraph.click();await btn("Buscar referencias").click();
   await page.getByLabel("Categoría de referencias",{exact:true}).selectOption("works");
-  await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("workProject:notebook-work");
+  await page.getByLabel("Buscar en mi investigación",{exact:true}).fill("Obra histórica ficticia");
+   await page.getByLabel("Resultado de referencia",{exact:true}).selectOption("workProject:notebook-work");
   await btn("Vincular referencia seleccionada").click();
   await editor.locator(".if-ws-reference-card").filter({has:editor.getByRole("button",{name:"Consultar origen",exact:true})}).getByText("Obra histórica ficticia",{exact:true}).waitFor();
   assert.equal(await editor.evaluate((node,previous)=>node===previous&&node.isConnected,notebookEditor),true);

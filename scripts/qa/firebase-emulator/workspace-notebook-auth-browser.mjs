@@ -49,6 +49,7 @@ try{
  context=await browser.newContext({viewport:{width:1440,height:900}});
  const page=await context.newPage(),errors=[],outbound=[],seen=new Set();
  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(m.type()==="warning"&&/^Notebook QA login failure (sign-in|auth-observer|verified-lease|project-read|surface-mount) (READ_ONLY|NOT_FOUND|CONFLICT|OFFLINE|LIMIT|INVALID|SESSION_ENDED|UNCLASSIFIED)$/.test(m.text()))console.log(m.text());});
  await page.route("**/*",route=>{
   const dest=new URL(route.request().url()).origin;
   if(dest===origin||allowedEmulators.has(dest)){seen.add(dest);return route.continue();}
