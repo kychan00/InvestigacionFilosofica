@@ -54,9 +54,9 @@ try{
  const editor=page.locator(".if-ws-rich-document .tiptap");
  const article=page.getByRole("article",{name:"Contenido de consulta"});
  const status=page.locator("#consult");
- async function login(user){
-  await page.goto(origin+"/notebook-authorized-sdk");
-  await page.getByText("Ingrese una cuenta ficticia del emulador.",{exact:true}).waitFor({timeout:20000});
+ async function login(user,{initial=false}={}){
+  if(initial){await page.goto(origin+"/notebook-authorized-sdk");await page.getByText("Ingrese una cuenta ficticia del emulador.",{exact:true}).waitFor({timeout:20000});}
+  await btn("Iniciar sesión de emulador").waitFor();
   await page.getByLabel("Correo ficticio de QA").fill(user.account.email);
   await page.getByLabel("Contraseña ficticia de QA").fill(password);
   await btn("Iniciar sesión de emulador").click();
@@ -67,7 +67,7 @@ try{
   await page.getByLabel("Resultado de referencia").selectOption("note:n");
   await btn("Consultar referencia seleccionada").click();
  }
- await login(users[2]);await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:20000});
+ await login(users[2],{initial:true});await status.getByText("Sesión verificada no disponible.",{exact:true}).waitFor({timeout:20000});
  assert.equal(await editor.count(),0);assert.equal(await article.count(),0);
  await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  await editor.waitFor();const original=await editor.elementHandle();
@@ -82,17 +82,23 @@ try{
   assert.equal(await editor.evaluate((n,p)=>n===p,original),true);
  }
  await btn("Cerrar sesión de prueba").click();
- await status.getByText("Consulta y resultados retirados.",{exact:true}).waitFor();
+ await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
  assert.equal(await privateNode.evaluate(n=>n.textContent),"");
  assert.equal(await article.count(),0);
- assert.equal(await btn("Buscar referencias autorizadas").isDisabled(),true);
- assert.equal(await editor.innerText(),draft);
- assert.equal(await editor.evaluate((n,p)=>n===p,original),true);
+ assert.equal(await btn("Buscar referencias autorizadas").count(),0);
+ assert.equal(await editor.count(),0);assert.equal(await page.getByText("Borrador QA.",{exact:false}).count(),0);
+ assert.equal(await original.evaluate(n=>n.isConnected),false);
  await privateNode.dispose();await original.dispose();
- // Explicit new page/session; cross-account switching without reload is 05B.4.
+ const navigationCount=await page.evaluate(()=>performance.getEntriesByType("navigation").length);
+ // New owner in the same browser document, never the old editor/model.
  await login(users[1]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  await inspect();await article.getByText("Literal privado de cuenta B.",{exact:true}).waitFor();
  assert.equal(await page.getByText("Literal privado de cuenta A.",{exact:true}).count(),0);
+ assert.ok(!(await editor.innerText()).includes("Borrador QA."));
+ await btn("Cerrar consulta").click();await btn("Cerrar sesión de prueba").click();
+ await status.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
+ await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.innerText(),draft);assert.equal(await page.evaluate(()=>performance.getEntriesByType("navigation").length),navigationCount);
  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
  for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
  console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));

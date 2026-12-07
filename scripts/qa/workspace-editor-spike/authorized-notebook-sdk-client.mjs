@@ -2,6 +2,7 @@
 import {signInWithEmailAndPassword,signOut,onIdTokenChanged} from "firebase/auth";
 import {openNotebookAuthClient} from "../firebase-emulator/workspace-notebook-auth-client.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
+import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
 import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
 const root=document.getElementById("spike"),status=document.getElementById("consult");
 const cfg=document.documentElement.dataset;
@@ -10,9 +11,10 @@ const label=(text,type)=>{const node=document.createElement("label"),input=docum
 const email=label("Correo ficticio de QA","email"),password=label("Contraseña ficticia de QA","password");
 const login=document.createElement("button");login.type="button";login.textContent="Iniciar sesión de emulador";login.disabled=true;
 const panel=document.createElement("section");panel.setAttribute("aria-label","Autenticación de prueba");panel.append(email.node,password.node,login);root.append(panel);
-let harness,closed=false,mounted=false;
+let harness,closed=false,active=null,switching=false;
+const vault=createNotebookDraftVault();
 function clearInputs(){email.input.value="";password.input.value="";}
-async function dispose(){if(closed)return;closed=true;clearInputs();try{await harness?.close();}catch{/* local QA cleanup */}}
+async function dispose(){if(closed)return;closed=true;clearInputs();vault.clear();active?.surface.destroy();active=null;try{await harness?.close();}catch{/* local QA cleanup */}}
 window.addEventListener("pagehide",()=>{void dispose();},{once:true});
 try{
  if(location.hostname!=="127.0.0.1"||cfg.qaProject!=="demo-workspace-validation")throw Error("Invalid QA route");
@@ -20,7 +22,7 @@ try{
  if(closed)await harness.close();else{login.disabled=false;status.textContent="Ingrese una cuenta ficticia del emulador.";}
 }catch{status.textContent="Emuladores no disponibles.";}
 login.addEventListener("click",async()=>{
- if(closed||mounted||login.disabled||!harness)return;
+ if(closed||active||switching||login.disabled||!harness)return;
  const address=email.input.value.trim(),secret=password.input.value;
  clearInputs();
  if(!/^[a-z0-9._+-]{1,100}@example\.invalid$/i.test(address)||!secret||secret.length>256){status.textContent="Solo cuentas ficticias de QA.";return;}
@@ -37,10 +39,34 @@ login.addEventListener("click",async()=>{
   if(closed){driver.revoke();return;}
   const uid=driver.readContext().uid;
   session=createEmulatorNotebookReadSession({uid,scope,driver});
-  mountAuthorizedNotebook({session,uid,scope,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",endSession:()=>signOut(harness.auth),onDispose:()=>{driver.revoke();void dispose();}});
-  mounted=true;panel.remove();
+  if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
+  const existingModel=vault.take(uid,scope);
+  let surface;
+  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",onSwitchAccount:()=>void switchAccount(),onDispose:()=>driver.revoke()});}
+  catch(error){if(existingModel)vault.put(uid,scope,existingModel);throw error;}
+  active={uid,driver,session,surface};panel.hidden=true;
  }catch{
-  session?.destroy();driver?.revoke();try{await signOut(harness.auth);}catch{/* no private surface mounted */}
-  if(!closed){status.textContent="Sesión verificada no disponible.";login.disabled=false;}
+  session?.destroy();driver?.revoke();let signedOut=false;
+  try{await signOut(harness.auth);signedOut=!harness.auth.currentUser;}catch{/* fail closed */}
+  if(!closed){status.textContent=signedOut?"Sesión verificada no disponible.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";login.disabled=!signedOut;}
  }
 });
+
+async function switchAccount(){
+ if(closed||switching||!active)return;
+ const previous=active;
+ if(!previous.surface.canLeave())return;
+ if(!vault.hasRoom(previous.uid,scope)){status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
+ switching=true;login.disabled=true;
+ // Keep only the canonical local model; no old picker, article or editor DOM.
+ try{
+  vault.put(previous.uid,scope,previous.surface.model);
+  previous.session.destroy();
+  previous.surface.destroy();previous.driver.revoke();active=null;
+  await signOut(harness.auth);
+  if(harness.auth.currentUser)throw Error("Sign-out not confirmed");
+  if(!closed){panel.hidden=false;login.disabled=false;status.textContent="Sesión cerrada. El borrador permanece aislado en memoria.";email.input.focus();}
+ }catch{
+  if(!closed){status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
+ }finally{switching=false;}
+}

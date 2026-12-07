@@ -10,9 +10,10 @@ import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 
 // Shared visual surface; caller owns session creation and authentication.
-export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{}}){
- const model=createBlockDocument({scope,pageId});
- model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador local independiente del cuaderno."}]}});
+export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null}){
+ const model=existingModel??createBlockDocument({scope,pageId});
+ if(!existingModel)model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador local independiente del cuaderno."}]}});
+ if(model.pageId!==pageId||model.scope.scopeKind!==scope.scopeKind||model.scope.projectId!==scope.projectId)throw Error("Invalid local draft scope");
  const pages=createPageTree();pages.create({id:pageId,title:"Documento de prueba"});pages.create({id:"other",title:"Página ficticia vinculada"});
 const catalog=createAuthorizedNotebookCatalog({uid,scope,pageId,pages,session});
 const consultation=createAuthorizedNotebookSelectionConsultation({uid,scope,pageId,pages,session});
@@ -20,14 +21,17 @@ const root=document.getElementById("spike"),status=document.getElementById("cons
 status.tabIndex=-1;
 const main=document.createElement("div"),inlineSlot=document.createElement("div");
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
-let serial=0,opened=null,disposed=false,reading=false;
-const ui=createTiptapEditorUI({model,allocateId:()=>"qa-new-"+(++serial)});
+let opened=null,disposed=false,reading=false;
+const ui=createTiptapEditorUI({model,allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
 function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;life.listen(b,"click",fn);return b;}
 const search=button("Buscar referencias autorizadas",()=>{if(!reading&&!session.ended&&session.current&&!host.state){picker.open();search.setAttribute("aria-expanded","true");}});
 search.disabled=true;search.setAttribute("aria-expanded","false");
 const reload=button("Actualizar lectura autorizada",()=>{void load();});
 const change=fixtureEdit?button("Simular edición de nota autorizada",()=>{fixtureEdit();void load();}):null;
-const revoke=button(endLabel,()=>{session.destroy();Promise.resolve().then(endSession).catch(()=>{if(!disposed)status.textContent="La consulta se retiró; cierre de autenticación no confirmado.";});});
+const revoke=button(endLabel,()=>{
+ if(onSwitchAccount){if(!ui.canSuspend())return;onSwitchAccount();return;}
+ session.destroy();Promise.resolve().then(endSession).catch(()=>{if(!disposed)status.textContent="La consulta se retiró; cierre de autenticación no confirmado.";});
+});
 const picker=createUnifiedReferencePicker({catalog,onSelect:key=>{
  if(reading||session.ended||host.state||!ui.canSuspend())return false;
  const item=consultation.describe(key),node=createAuthorizedNotebookConsultationView(item),saved=ui.captureConsultationSelection();
@@ -61,10 +65,10 @@ async function load(){
 }
 const label=document.createElement("p");label.textContent=labelText;
 const controls=document.createElement("div");controls.className="if-ws-editor-tools";controls.append(search,reload,...(change?[change]:[]),revoke);
-main.append(controls,picker.element,ui.element,inlineSlot);root.append(label,host.element);ui.mount();host.mount();
+main.append(controls,picker.element,ui.element,inlineSlot);const container=document.createElement("section");container.append(label,host.element);root.append(container);ui.mount();host.mount();
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
-function destroy(){if(disposed)return;disposed=true;scrub("closed");session.destroy();try{picker.destroy();}finally{try{ui.destroy();}finally{host.destroy();life.dispose();onDispose();}}}
+function destroy(){if(disposed)return;disposed=true;scrub("closed");session.destroy();try{picker.destroy();}finally{try{ui.destroy();}finally{host.destroy();container.remove();life.dispose();onDispose();}}}
 life.listen(window,"pagehide",destroy,{once:true});
-void load();return Object.freeze({destroy});
+void load();return Object.freeze({destroy,canLeave:()=>!disposed&&ui.canSuspend(),get model(){return model;}});
 }
