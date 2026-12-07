@@ -142,3 +142,7 @@ Adaptador Admin SDK loopback/demo, epoch aleatorio por invocación, lectura tran
 ## 06B.2e — auditoría de integración (primer corte)
 
 Corregidos estado editable vs inscribible, observaciones transaccionales por ruta, inspección actual y timestamp raíz atómico al retirar. Cuatro regresiones nuevas diferidas. [Plan de transición](WORKSPACE_READING_TRANSITION_V1.md) identifica bloqueo de detach legacy y restore; ningún permiso de cliente ampliado. Próximo 06B.3a lectura autorizada aislada, sin activación productiva; auditoría/validación de cierre aún pendiente.
+
+## 06B.3a — proyección autorizada de seguimiento
+
+Opt-in de sesión de cuaderno existente (solo emulador/proyecto): proyección de asignaciones exactas con estado unenrolled/ready/incompatible, progreso explícito y bloqueo total de escritura; activación/status comparados antes/después, SDK timestamp estricto y generación compartida. Cinco unitarios y un emulador escritos y diferidos. Siguiente 06B.3b fichas privadas por asignación y reconciliación de cambios; no UI, reglas o producción.

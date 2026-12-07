@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {assertFails} from "@firebase/rules-unit-testing";
-import {doc,collection,getDocFromServer,getDocsFromServer,setDoc,deleteDoc} from "firebase/firestore";
+import {doc,collection,getDocFromServer,getDocsFromServer,setDoc,deleteDoc,Timestamp} from "firebase/firestore";
 import {openNotebookEmulatorHarness} from "./workspace-notebook-read-emulator.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
 import {newResearchNote} from "../../../js/research-notes-model.js";
@@ -85,5 +85,30 @@ test("driver rejects forged collection paths and epoch before SDK requests",asyn
  await assert.rejects(driver.readBundle(request),{code:"CONFLICT"});
  request.paths.library=["users",uid,"library"];request.epoch="wrong";await assert.rejects(driver.readBundle(request),{code:"CONFLICT"});
  }finally{driver.revoke();}
+});
+test("opt-in SDK reading projection uses canonical assignment ID, strict timestamp and existing lease",async()=>{
+ await seed();const driver=connect();
+ const s=createEmulatorNotebookReadSession({uid,scope,driver,includeReadings:true});
+ try{
+  const stored={schemaVersion:1,assignmentEpoch:"fixture-epoch-000001",revision:2,state:{role:"primary",status:"reading",currentPage:10,totalPages:100},updatedAt:Timestamp.fromMillis(1000)};
+  await adminChange(async db=>{
+   await setDoc(doc(db,...path),{workspaceVersion:1,workspaceActivationId:"activation-a"},{merge:true});
+   await setDoc(doc(db,...path,"works","w"),{wsReading:stored},{merge:true});
+   await setDoc(doc(db,...path,"works","bad"),{...work,wsReading:{...stored,updatedAt:{seconds:1,nanoseconds:0}}});
+   await setDoc(doc(db,...path,"works","legacy"),work);
+   await setDoc(doc(db,"users",uid,"library","w"),{wsReading:stored},{merge:true});
+  });
+  const p=await s.read(),r={kind:"workProject",...scope,id:"w"};
+  assert.equal(p.readingList().length,3);assert.equal(p.readingGet(r).progress.percent,10);
+  assert.equal(p.readingGet(r).record.updatedAt.seconds,1);assert.equal(p.readingGet(r).writable,false);
+  assert.equal(p.readingGet({...r,id:"bad"}).status,"incompatible");
+  assert.equal(p.readingGet({...r,id:"legacy"}).status,"unenrolled");
+  assert.throws(()=>p.readingGet({...r,id:"forged-work-id"}),{code:"NOT_FOUND"});
+  await adminChange(db=>deleteDoc(doc(db,...path,"works","w")));
+  const next=await s.read();assert.equal(next.readingList().length,2);
+  assert.throws(()=>p.readingGet(r),{code:"SESSION_ENDED"});
+  assert.equal(next.citationEvidence(ref).sourceAvailable,false);
+  driver.revoke();assert.throws(()=>next.readingList(),{code:"SESSION_ENDED"});
+ }finally{s.destroy();driver.revoke();}
 });
 test.after(()=>harness.close());

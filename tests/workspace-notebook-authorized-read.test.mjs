@@ -9,13 +9,13 @@ const n={id:"n",...newResearchNote(w,{type:"quote",body:"  Literal ficticio.\n  
 const noteRef={kind:"note",...scope,id:"n"};
 const part=records=>({fromCache:false,hasPendingWrites:false,records});
 const project=()=>({id:"p",exists:true,deleting:false,fromCache:false,hasPendingWrites:false});
-function setup({personal=false,readTimeoutMs=15000}={}){
+function setup({personal=false,readTimeoutMs=15000,includeReadings=false}={}){
  let context={uid,emailVerified:true,epoch:"a"},change=null,stops=0,bundle={uid,epoch:"a",projectId:personal?null:"p",library:part([w]),
   projectBefore:personal?null:project(),projectAfter:personal?null:project(),works:personal?null:part([w]),notes:personal?null:part([n])};
  const calls=[],reasons=[];
  const driver={environment:"emulator",readContext:()=>context,subscribeOwnerChange(cb){change=cb;return()=>{stops++;change=null;};},
   readBundle:async(request,options)=>{calls.push({request,...options});return bundle;}};
- const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,readTimeoutMs,onInvalidate:r=>reasons.push(r)});
+ const session=createEmulatorNotebookReadSession({uid,scope:personal?{scopeKind:"personal"}:scope,driver,readTimeoutMs,includeReadings,onInvalidate:r=>reasons.push(r)});
  return {session,driver,calls,reasons,patch:v=>{bundle={...bundle,...v};},owner:(v,notify=true)=>{context={...context,...v};if(notify)change?.();},stops:()=>stops};
 }
 test("emulator port requests only canonical owner collections, bounded without writes",async()=>{
@@ -104,4 +104,60 @@ test("old SDK rejection after superseding read cannot invalidate current generat
  driver.readBundle=original;const latest=await session.read();await rejected;
  rejectOld(Error("late transport failure"));await Promise.resolve();
  assert.equal(session.current,latest);session.destroy();
+});
+
+const readingRoot=(patch={})=>({...project(),readingRoot:{workspaceVersion:1,workspaceActivationId:"activation-a",status:"active",...patch}});
+const persisted={schemaVersion:1,assignmentEpoch:"fixture-epoch-000001",revision:3,state:{role:"primary",status:"reading",currentPage:30,totalPages:120},updatedAt:{seconds:100,nanoseconds:0}};
+const workRef={kind:"workProject",...scope,id:"w"};
+function readingSetup(){
+ const h=setup({includeReadings:true});
+ h.patch({includeReadings:true,projectBefore:readingRoot(),projectAfter:readingRoot(),works:part([{...w,wsReading:persisted},{...w,id:"legacy"},{...w,id:"future",wsReading:{...persisted,schemaVersion:2,secret:"not retained"}}])});
+ return h;
+}
+test("opt-in readings expose only assigned works, known progress and incompatible diagnostic",async()=>{
+ const {session,calls}=readingSetup(),p=await session.read();
+ assert.equal(calls[0].request.includeReadings,true);
+ assert.equal(p.readingList().length,3);
+ const row=p.readingGet(workRef);
+ assert.equal(row.progress.percent,25);assert.equal(row.record.revision,3);assert.equal(row.writable,false);
+ assert.equal(p.readingGet({...workRef,id:"legacy"}).status,"unenrolled");
+ assert.equal(p.readingGet({...workRef,id:"legacy"}).progress,null);
+ assert.equal(p.readingGet({...workRef,id:"future"}).status,"incompatible");
+ assert.equal(p.readingGet({...workRef,id:"future"}).record,null);
+ assert.equal(JSON.stringify(p.readingList()).includes("not retained"),false);
+ assert.deepEqual(p.readingIssues(),[{id:"future",reason:"incompatibleReading"}]);
+ assert.throws(()=>p.readingGet({kind:"workLibrary",scopeKind:"library",id:"w"}),{code:"INVALID"});
+ assert.throws(()=>p.readingGet({...workRef,projectId:"q"}),{code:"INVALID"});
+ assert.equal(p.citationEvidence(noteRef).literal,n.body);
+ session.destroy();
+});
+test("reading capability is absent by default and rejected for personal scope",async()=>{
+ const {session,calls}=setup(),p=await session.read();
+ assert.equal(Object.hasOwn(calls[0].request,"includeReadings"),false);
+ assert.equal(p.readingList,undefined);session.destroy();
+ assert.throws(()=>setup({personal:true,includeReadings:true}),{code:"INVALID"});
+});
+test("reading response without capability or stable activation and status fails closed",async()=>{
+ const h=readingSetup();const previous=await h.session.read();
+ h.patch({includeReadings:false});await assert.rejects(h.session.read(),{code:"INVALID"});
+ assert.throws(()=>previous.readingList(),{code:"SESSION_ENDED"});
+ h.patch({includeReadings:true,projectAfter:readingRoot({workspaceActivationId:"activation-b"})});
+ await assert.rejects(h.session.read(),{code:"CONFLICT"});
+ h.patch({projectAfter:readingRoot({status:"paused"})});await assert.rejects(h.session.read(),{code:"CONFLICT"});
+ h.patch({projectAfter:readingRoot({workspaceVersion:2})});await assert.rejects(h.session.read(),{code:"READ_ONLY"});
+ assert.equal(h.session.current,null);h.session.destroy();
+});
+test("refresh removes detached readings and revokes prior projection",async()=>{
+ const h=readingSetup(),old=await h.session.read();
+ h.patch({works:part([]),projectBefore:readingRoot({status:"paused"}),projectAfter:readingRoot({status:"paused"})});
+ const next=await h.session.read();assert.equal(next.readingList().length,0);
+ assert.throws(()=>old.readingGet(workRef),{code:"SESSION_ENDED"});
+ assert.equal(next.citationEvidence(noteRef).sourceAvailable,false);
+ h.owner({emailVerified:false},false);assert.throws(()=>next.readingList(),{code:"SESSION_ENDED"});
+});
+test("reading projection denies cached and duplicate assignments without truncating",async()=>{
+ const h=readingSetup();
+ h.patch({works:{...part([w]),fromCache:true}});await assert.rejects(h.session.read(),{code:"OFFLINE"});
+ h.patch({works:part([w,w])});await assert.rejects(h.session.read(),{code:"INVALID"});
+ h.patch({works:part(Array.from({length:2001},()=>w))});await assert.rejects(h.session.read(),{code:"LIMIT"});h.session.destroy();
 });
