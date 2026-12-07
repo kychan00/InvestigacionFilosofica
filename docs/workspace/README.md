@@ -73,3 +73,7 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 
 ## Fase 08 — conceptos y problemas
 [Contrato local](WORKSPACE_CONCEPTS_PROBLEMS_V1.md): procedencia explícita, reflexión propia y problemas revisables; integración visual pendiente.
+
+
+## Fase 09 — posiciones, argumentos y objeciones
+[Contrato local](WORKSPACE_ARGUMENTS_V1.md): relaciones explícitas y evidencia, no tripleta obligatoria; integración visual pendiente.

@@ -219,3 +219,8 @@ Panel opt-in en la Mesa de Trabajo de lecturas, nueve enfoques y campos opcional
 ## Fase 08 — cierre de implementación local
 
 Registro y consulta de conceptos/problemas en la Mesa de lecturas opt-in, fuentes tipadas de la proyección existente, atribución declarada y reflexión diferenciada, revisión histórica de solo lectura y problema con pregunta vinculada. Smoke ampliado y ocho unitarios del corte anterior pendientes. Siguiente 09. Sin CI/producción.
+
+
+## Fase 09 — posiciones, argumentos y objeciones
+
+[Contrato local](WORKSPACE_ARGUMENTS_V1.md): posiciones y argumentos autónomos, premisas ordenadas y conclusión opcional, objeciones/respuestas con objeto preciso y relaciones dirigidas manuales, evidencia exacta y revisiones CAS. Ocho unitarios escritos y diferidos. Siguiente integración visual local y fase 10. Sin CI/producción.
