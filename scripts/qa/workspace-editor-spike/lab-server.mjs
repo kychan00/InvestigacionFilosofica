@@ -57,7 +57,7 @@ const server=createServer(async(req,res)=>{
   }
   if(req.method!=="GET")return send(403,"text/plain","Local only");
   if(req.url==="/")return send(200,"text/html; charset=utf-8",html);
-  if(qa&&req.url==="/notebook-authorized-sdk"){
+  if(qa&&(req.url==="/notebook-authorized-sdk"||req.url==="/notebook-authorized-sdk?readings=1")){
     res.setHeader("Content-Security-Policy","default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src http://"+qa.auth+" http://"+qa.firestore+"; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
     return send(200,"text/html; charset=utf-8",html.replace('<html lang="es">','<html lang="es" data-qa-project="'+qa.project+'" data-qa-auth="'+qa.auth+'" data-qa-firestore="'+qa.firestore+'">').replace('src="/client.js"','src="/authorized-notebook-sdk-client.js"').replace('<link rel="stylesheet" href="/shell.css">','<link rel="stylesheet" href="/surfaces.css"><link rel="stylesheet" href="/presentation.css"><link rel="stylesheet" href="/shell.css">'));
   }

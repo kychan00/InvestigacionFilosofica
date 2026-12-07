@@ -8,6 +8,8 @@ import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
 import {runNotebookCleanup} from "./notebook-cleanup.mjs";
 const root=document.getElementById("spike"),status=document.getElementById("consult");
 const cfg=document.documentElement.dataset;
+// Explicit QA opt-in; the ordinary notebook route keeps its existing contract.
+const includeReadings=new URLSearchParams(location.search).get("readings")==="1";
 
 const label=(text,type)=>{const node=document.createElement("label"),input=document.createElement("input");node.textContent=text+" ";input.type=type;input.autocomplete="off";node.append(input);return {node,input};};
 const email=label("Correo ficticio de QA","email"),password=label("Contraseña ficticia de QA","password");
@@ -62,7 +64,7 @@ login.addEventListener("click",async()=>{
    driver=await harness.connect();
    if(closed){driver.revoke();return;}
   const uid=driver.readContext().uid;
-  session=createEmulatorNotebookReadSession({uid,scope,driver});
+  session=createEmulatorNotebookReadSession({uid,scope,driver,includeReadings,includeReadingBibliography:includeReadings});
   stage="project-read";
    await session.read(); // No recovered draft before confirmed project access.
   if(closed||session.ended||driver.readContext()?.uid!==uid)throw Error("Inactive scope");
@@ -103,7 +105,7 @@ function mountScope({uid,scope,driver,session}){
  const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
  let surface;
  try{
-  surface=mountAuthorizedNotebook({session,uid,scope,existingModel,projectLabel:scope.projectId==="qa-project"?"Proyecto de prueba A":"Proyecto de prueba B",labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios · borradores por pestaña.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onSwitchProject:()=>void switchProject(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{if(active?.driver!==driver||!driver.readContext())return;const user=harness?.auth.currentUser;try{if(user)await getIdToken(user,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});
+  surface=mountAuthorizedNotebook({session,uid,scope,includeReadings,existingModel,projectLabel:scope.projectId==="qa-project"?"Proyecto de prueba A":"Proyecto de prueba B",labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios · borradores por pestaña.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onSwitchProject:()=>void switchProject(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{if(active?.driver!==driver||!driver.readContext())return;const user=harness?.auth.currentUser;try{if(user)await getIdToken(user,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});
  }catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
  active={uid,scope,driver,session,surface};panel.hidden=true;
 }
@@ -121,7 +123,7 @@ async function switchProject(){
   status.textContent="Comprobando el nuevo proyecto…";
   driver=await harness.connect();
   if(closed||driver.readContext()?.uid!==previous.uid)throw Error("Owner changed");
-  session=createEmulatorNotebookReadSession({uid:previous.uid,scope:next,driver});
+  session=createEmulatorNotebookReadSession({uid:previous.uid,scope:next,driver,includeReadings,includeReadingBibliography:includeReadings});
   await session.read(); // Confirm project access before restoring the target draft.
   if(closed||driver.readContext()?.uid!==previous.uid||session.ended)throw Error("Owner changed");
   mountScope({uid:previous.uid,scope:next,driver,session});

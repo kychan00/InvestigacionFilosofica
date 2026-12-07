@@ -150,3 +150,8 @@ Opt-in de sesión de cuaderno existente (solo emulador/proyecto): proyección de
 ## 06B.3b — bibliografía autorizada por asignación
 
 Núcleo compartido con 06A; opt-in de sesión, lectura puntual de fichas por ID, máximo 200 y concurrencia 8, cobertura exacta, relectura y comparación de asignaciones, guardias de generación; no instantánea atómica. Seis regresiones diferidas. Próximo 06B.3c interfaz de consulta y reconciliación visual, sin guardar ni exportación autorizada todavía. Sin CI/producción.
+
+
+## 06B.3c.1 — interfaz de consulta autorizada (primer corte)
+
+Vista compartida de lecturas y bibliografía, adaptador sin escritor vinculado a generación vigente y opt-in SDK de QA. Retirada en invalidación, estados desconocidos separados de campos explícitamente vacíos; mismo PresentationHost y editor. Cuatro unitarios diferidos. Próximo 06B.3c.2 fixture y escenarios browser de privacidad/reconciliación, auditoría de montaje; 06B.4 escritura y recuperación siguen pendientes. No CI ni producción.

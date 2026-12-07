@@ -4,7 +4,8 @@ import {createButton} from "../../shared/ui/button.js";
 import {createSearchField} from "../../shared/ui/field.js";
 import {equalRepositoryPayload as equal} from "../application/workspace-repository-contract.js";
 import {filterReadingRows} from "../application/reading-filter.js";
-import {createNotebookConsultationView} from "./notebook-consultation-view.js";
+import {createNotebookConsultationView,createAuthorizedNotebookConsultationView} from "./notebook-consultation-view.js";
+import {createAuthorizedReadingViewSource} from "../application/authorized-reading-view-source.js";
 const roles=[["","Sin clasificar"],["primary","Fuente primaria"],["secondary","Fuente secundaria"]];
 const statuses=[["","Sin definir"],["toRead","Por leer"],["reading","En lectura"],["studied","Estudiada"]];
 const labelOf=(options,value)=>options.find(([key])=>key===(value??""))?.[1]??"Sin definir";
@@ -13,7 +14,7 @@ function pageValue(value){
  if(!/^[1-9]\d*$/.test(value)||!Number.isSafeInteger(Number(value)))throw Error("Página inválida");
  return Number(value);
 }
-export function createReadingBibliographyArticle(row,doc=globalThis.document){
+function bibliographyArticle(row,authorized,doc){
  const details=[],notices=["La ficha privada no acredita por sí sola que esa edición haya sido consultada.","Las citas históricas conservan su propia evidencia."];
  function add(label,value){if(value!==null&&value!==undefined&&value!=="")details.push({label,value:String(value)});}
  function section(label,record){
@@ -27,10 +28,20 @@ export function createReadingBibliographyArticle(row,doc=globalThis.document){
  section("Registro bibliográfico",row.registered);
  if(row.privateStatus==="available")section("Ficha privada",row.privateRecord);
  else notices.push(row.privateStatus==="incompatible"?"Ficha privada incompatible; revise el registro original.":"No hay ficha privada registrada.");
- return createNotebookConsultationView({title:row.title,status:"Bibliografía · procedencias separadas",body:"",kind:"work",details,notices,readOnly:true,synthetic:true},doc);
+ return (authorized?createAuthorizedNotebookConsultationView:createNotebookConsultationView)({title:row.title,status:"Bibliografía · procedencias separadas",body:"",kind:"work",details,notices,readOnly:true,synthetic:!authorized},doc);
 }
+export function createReadingBibliographyArticle(row,doc=globalThis.document){return bibliographyArticle(row,false,doc);}
+export function createAuthorizedReadingBibliographyArticle(row,doc=globalThis.document){return bibliographyArticle(row,true,doc);}
 export function createReadingView({plan,bibliography,onConsult},doc=globalThis.document){
- if(plan?.identity?.synthetic!==true||!equal(plan.identity,bibliography?.identity)||typeof onConsult!=="function")throw TypeError("Plan sintético de lectura requerido");
+ if(plan?.identity?.synthetic!==true||!equal(plan.identity,bibliography?.identity))throw TypeError("Plan sintético de lectura requerido");
+ return mountReadingView({plan,bibliography,onConsult},false,doc);
+}
+export function createAuthorizedReadingView({session,onConsult},doc=globalThis.document){
+ const source=createAuthorizedReadingViewSource(session);
+ return mountReadingView({...source,onConsult},true,doc);
+}
+function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,doc){
+ if(typeof onConsult!=="function")throw TypeError("Consulta bibliográfica requerida");
  const life=createScopeLifecycle(),rowsLife=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const own=c=>{life.addCleanup(()=>c.destroy());return c;};
  const heading=E("h2",{text:"Lecturas de mi investigación",attrs:{tabindex:-1}});
@@ -59,10 +70,12 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
  const save=own(createButton({label:"Guardar seguimiento",variant:"primary",onPress:commit},doc));
  const cancel=own(createButton({label:"Cancelar seguimiento",variant:"ghost",onPress:()=>finish("Edición cancelada.")},doc));
  const form=E("section",{className:"if-ws-reading-form",attrs:{hidden:true,"aria-label":"Editar seguimiento de lectura"},children:[editTitle,E("p",{text:"El progreso es una posición declarada, no una confirmación de lectura completa."}),role.element,status.element,current.element,total.element,formStatus,E("div",{className:"if-ws-reading-actions",children:[save.element,cancel.element]})]});
- const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:"Datos ficticios · seguimiento en memoria."}),...(bibliography.issues().length?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliography.issues().length+" incidencias bibliográficas que requieren revisión."})]:[]),filters,feedback,form,count,list,nav]});
+ const bibliographyIssues=bibliography.issues().length,trackingIssues=authorized?plan.issues().length:0;
+ const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:authorized?"Emulador QA · seguimiento confirmado · solo consulta.":"Datos ficticios · seguimiento en memoria."}),...(bibliographyIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliographyIssues+" incidencias bibliográficas que requieren revisión."})]:[]),...(trackingIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+trackingIssues+" incidencias de seguimiento que requieren revisión."})]:[]),filters,feedback,...(authorized?[]:[form]),count,list,nav]});
  function clearForm(){draft=null;form.hidden=true;editTitle.textContent="";role.input.value="";status.input.value="";current.input.value="";total.input.value="";formStatus.textContent="";}
  function finish(message){const ref=draft?.ref;clearForm();render();feedback.textContent=message;const target=[...list.querySelectorAll("article")].find(n=>n.getAttribute("data-reading-id")===ref?.id)?.querySelector("button");(target??heading).focus();}
  function start(ref){
+  if(authorized||life.disposed)return;
   if(draft){formStatus.textContent="Ya hay un seguimiento pendiente. Guárdelo o cancélelo antes de editar otro.";editTitle.focus();return;}
   const row=plan.get(ref);draft={ref:row.ref,revision:row.revision};
   editTitle.textContent="Seguimiento · "+row.title;role.input.value=row.state.role??"";status.input.value=row.state.status??"";
@@ -70,7 +83,7 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
   formStatus.textContent="";form.hidden=false;feedback.textContent="";editTitle.focus();
  }
  function commit(){
-  if(!draft)return;
+  if(authorized||life.disposed||!draft)return;
   try{
    if(!current.input.validity.valid||!total.input.validity.valid)throw Error("Página inválida");
    plan.update(draft.ref,{expectedRevision:draft.revision,state:{role:role.input.value||null,status:status.input.value||null,currentPage:pageValue(current.input.value),totalPages:pageValue(total.input.value)}});
@@ -80,19 +93,29 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
  function render(){
   if(life.disposed)return;
   try{rowsLife.reset();}finally{list.replaceChildren();}
-  const result=filterReadingRows(plan.list(),{query:search.input.value.slice(0,240),role:roleFilter.input.value,status:statusFilter.input.value,offset});
+  let result;
+  try{guard();result=filterReadingRows(plan.list(),{query:search.input.value.slice(0,240),role:roleFilter.input.value,status:statusFilter.input.value,offset});guard();}
+  catch(error){if(!authorized)throw error;destroy();return;}
+  if(life.disposed)return;
   offset=result.offset;count.textContent=result.total?"Lecturas "+(offset+1)+"–"+(offset+result.rows.length)+" de "+result.total:"No hay lecturas coincidentes.";
   previous.update({disabled:result.previousOffset===null});next.update({disabled:result.nextOffset===null});nav.hidden=result.total<=20;
   for(const row of result.rows){
-   const progress=row.progress,percent=progress.percent;
-   const progressText=progress.currentPage===null?"Página actual sin registrar":"Página "+progress.currentPage+(progress.totalPages===null?" · extensión sin registrar":" de "+progress.totalPages+(percent===null?"":" · "+Number(percent.toFixed(1))+" %"));
-   const edit=createButton({label:"Editar seguimiento",variant:"secondary",onPress:()=>start(row.ref)},doc);
-   const consult=createButton({label:"Consultar bibliografía",variant:"ghost",onPress:()=>onConsult(bibliography.get(row.ref),consult.element)},doc);
-   rowsLife.addCleanup(()=>edit.destroy());rowsLife.addCleanup(()=>consult.destroy());
-   const article=E("article",{className:"if-ws-reading-row",attrs:{"aria-label":row.title},children:[E("h3",{text:row.title}),E("p",{text:labelOf(roles,row.state.role)+" · "+labelOf(statuses,row.state.status)}),E("p",{className:"if-ws-kicker",text:progressText}),E("div",{className:"if-ws-reading-actions",children:[edit.element,consult.element]})]});
+   const progress=row.progress,percent=progress?.percent??null;
+   const progressText=!progress?"Progreso desconocido":progress.currentPage===null?"Página actual sin registrar":"Página "+progress.currentPage+(progress.totalPages===null?" · extensión sin registrar":" de "+progress.totalPages+(percent===null?"":" · "+Number(percent.toFixed(1))+" %"));
+   const classification=row.state?labelOf(roles,row.state.role)+" · "+labelOf(statuses,row.state.status):row.trackingStatus==="unenrolled"?"Seguimiento sin inicializar":"Registro de seguimiento incompatible";
+   const edit=authorized?null:createButton({label:"Editar seguimiento",variant:"secondary",onPress:()=>start(row.ref)},doc);
+   const consult=createButton({label:"Consultar bibliografía",variant:"ghost",onPress:()=>{
+    if(life.disposed)return;
+    let item;try{guard();item=bibliography.get(row.ref);guard();}catch(error){if(!authorized)throw error;destroy();return;}
+    if(!life.disposed)onConsult(item,consult.element);
+   }},doc);
+   if(edit)rowsLife.addCleanup(()=>edit.destroy());rowsLife.addCleanup(()=>consult.destroy());
+   const article=E("article",{className:"if-ws-reading-row",attrs:{"aria-label":row.title},children:[E("h3",{text:row.title}),E("p",{text:classification}),E("p",{className:"if-ws-kicker",text:progressText}),E("div",{className:"if-ws-reading-actions",children:[...(edit?[edit.element]:[]),consult.element]})]});
    article.setAttribute("data-reading-id",row.ref.id);list.append(article);
+   if(authorized)rowsLife.addCleanup(()=>{article.replaceChildren();article.removeAttribute("aria-label");article.removeAttribute("data-reading-id");});
   }
  }
- render();
- return Object.freeze({element,get hasPending(){return draft!==null;},destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();search.input.value="";element.replaceChildren();element.remove();}}}});
+ function destroy(){if(life.disposed)return;try{life.dispose();}finally{try{rowsLife.dispose();}finally{clearForm();search.input.value="";element.replaceChildren();element.remove();}}}
+ try{render();}catch(error){destroy();throw error;}
+ return Object.freeze({element,get hasPending(){return draft!==null;},destroy});
 }

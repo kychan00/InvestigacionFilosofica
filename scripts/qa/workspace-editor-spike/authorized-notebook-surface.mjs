@@ -11,9 +11,10 @@ import {createAuthorizedNotebookReadController} from "./authorized-notebook-read
 import {createNotebookRevocationRecovery} from "./notebook-revocation-recovery.mjs";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {runNotebookCleanup} from "./notebook-cleanup.mjs";
+import {createAuthorizedReadingView,createAuthorizedReadingBibliographyArticle} from "../../../js/workspace/components/reading-view.js";
 
 // Shared visual surface; caller owns session creation and authentication.
-export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null,observeNetwork=false,onSwitchProject=null,projectLabel=null}){
+export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null,observeNetwork=false,onSwitchProject=null,projectLabel=null,includeReadings=false}){
  const model=existingModel??createBlockDocument({scope,pageId});
  if(!existingModel)model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador local independiente del cuaderno."}]}});
  if(model.pageId!==pageId||model.scope.scopeKind!==scope.scopeKind||model.scope.projectId!==scope.projectId)throw Error("Invalid local draft scope");
@@ -27,7 +28,23 @@ const main=document.createElement("div"),inlineSlot=document.createElement("div"
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
  // PresentationHost validates slot ownership at construction, not at mount.
  main.append(inlineSlot);
-let opened=null,disposed=false,reading=false,readController=null;
+let opened=null,disposed=false,reading=false,readController=null,readingView=null;
+const readingSlot=document.createElement("div");
+function retireReadings(){const previous=readingView;readingView=null;try{previous?.destroy();}finally{readingSlot.replaceChildren();}}
+function mountReadings(){
+ if(!includeReadings||disposed||session.ended)return;
+ const current=session.current;if(!current||disposed||session.ended)return;
+ const next=createAuthorizedReadingView({session,onConsult(row,opener){
+  if(disposed||reading||readController?.state!=="ready"||session.ended||host.state||!ui.canSuspend())return;
+  if(session.current!==current||disposed||session.ended)return;
+  const node=createAuthorizedReadingBibliographyArticle(row),saved=ui.captureConsultationSelection();
+  host.measure(host.element.getBoundingClientRect().width);
+  if(host.open({id:"authorized-reading-bibliography",title:"Consulta bibliográfica",readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"inline",node,opener}))opened={node,saved,opener};
+  else node.replaceChildren();
+ }});
+ if(disposed||session.ended||session.current!==current||disposed){next.destroy();return;}
+ readingView=next;readingSlot.append(next.element);
+}
 const recovery=createNotebookRevocationRecovery(initialRecovery);
 const ui=createTiptapEditorUI({model,onCandidate:candidate=>recovery.observe(candidate),allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
 function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;life.listen(b,"click",fn);return b;}
@@ -54,11 +71,11 @@ const picker=createUnifiedReferencePicker({catalog,onSelect:key=>{
  if(!host.open({id:"authorized-inspection",title:"Consulta académica autorizada",readOnly:true,supportedModes:item.supportedModes,defaultMode:item.defaultMode,node,opener:search})){
   node.replaceChildren();return false;
  }
- opened={node,saved};picker.close();search.setAttribute("aria-expanded","false");return true;
+ opened={node,saved,opener:search};picker.close();search.setAttribute("aria-expanded","false");return true;
 },onCancel(){picker.close();search.setAttribute("aria-expanded","false");search.focus();}});
 const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:status,canLeaveMain:()=>ui.canSuspend(),onState:state=>{
  if(!state&&opened){const previous=opened;opened=null;previous.node.replaceChildren();
-  if(previous.saved&&document.activeElement===search)ui.restoreConsultationSelection(previous.saved);
+  if(previous.saved&&document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);
  }
  search.disabled=readController?.state!=="ready"||reading||session.ended||!!state;
 }});
@@ -67,6 +84,7 @@ function scrub(reason){
  const previous=opened;if(previous)previous.saved=null;
  runNotebookCleanup([
   ()=>picker.close(),
+  ()=>retireReadings(),
   ()=>previous?.node.replaceChildren(),
   ()=>{if(previous)host.requestClose("invalidated");},
   ()=>{search.disabled=true;if(session.ended){if(projectSwitch)projectSwitch.disabled=true;reload.disabled=true;if(change)change.disabled=true;if(renew)renew.disabled=true;revoke.disabled=true;}},
@@ -86,7 +104,10 @@ readController=createAuthorizedNotebookReadController({session,online:!observeNe
  reading=state==="reading";
  reload.disabled=reading||state==="offline"||state==="denied";if(change)change.disabled=reload.disabled;
  search.disabled=state!=="ready"||!!host.state;
- if(state==="ready")status.textContent=readStatus;
+ if(state==="ready"){
+  try{mountReadings();if(!disposed&&!session.ended)status.textContent=readStatus;}
+  catch{if(!disposed){retireReadings();status.textContent="No se pudo presentar la consulta de lecturas.";}}
+ }
  else if(state==="offline")status.textContent="Sin conexión. Consultas retiradas; borrador local disponible.";
  else if(state==="idle")status.textContent="Conexión disponible. Actualice la lectura para volver a consultar.";
  else if(state==="unavailable")status.textContent="Servidor no disponible. Actualice la lectura cuando vuelva la conexión.";
@@ -104,7 +125,7 @@ if(initialRecovery){
  const discard=button("Descartar evidencia de recuperación",()=>{recovery.discard();field.value="";recoveredPanel.replaceChildren();recoveredPanel.hidden=true;});
  recoveredPanel.append(heading,message,field,discard);
 }else recoveredPanel.hidden=true;
-main.prepend(controls,picker.element,recoveredPanel,ui.element);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
+main.prepend(controls,picker.element,recoveredPanel,...(includeReadings?[readingSlot]:[]),ui.element);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
  function destroy(){
