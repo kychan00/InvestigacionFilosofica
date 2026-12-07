@@ -67,7 +67,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
    const r=plan.report;
    body.append(E("h4",{text:"Revisión de restauración"}),E("p",{text:"Destino local nuevo: "+r.scope.projectId}),E("p",{text:r.workspace.pages+" páginas · "+r.workspace.blocks+" bloques · "+plan.idMap.length+" identidades remapeadas"}),E("p",{text:(r.unavailableReferences.length+(r.workspace.unavailable??[]).filter(x=>x.unavailableNoteRevisions.length).length)+" referencias o revisiones ausentes; no se fabricarán fuentes."}));
    const missing=[...r.unavailableReferences.map(x=>x.from.kind+" · "+x.from.id),...(r.workspace.unavailable??[]).filter(x=>x.unavailableNoteRevisions.length).map(x=>x.from.kind+" · "+x.from.id+" · revisiones: "+x.unavailableNoteRevisions.join(", "))];
-   if(missing.length){const details=E("details",{children:[E("summary",{text:"Referencias no disponibles"}),E("ul",{children:missing.map(s=>E("li",{text:s}))})]});body.append(details);}
+   if(missing.length){body.append(E("h4",{text:"Referencias no disponibles"}),E("ul",{children:missing.map(s=>E("li",{text:s}))}));}
    const confirm=button("Restaurar en proyecto nuevo",()=>{
     try{const result=plan.confirm({confirmed:true});plan=null;retire();restored=result;const c=result.session.readBackup();body.append(E("h4",{text:"Proyecto restaurado localmente"}),E("p",{text:c.pages.length+" páginas recuperadas · "+result.graph.exportState().noteLinks.length+" conexiones de notas · "+result.recovery.drafts.length+" borradores para revisión manual · "+result.organization.exportState().tasks.length+" tareas · "+result.organization.exportState().journal.length+" entradas de bitácora"}));
      const md=exportWorkspaceMarkdown(encodeWorkspaceBackup({scope:result.scope,confirmed:c}));fileList(md.files);feedback.textContent="Restauración local completada. El proyecto original permanece intacto.";
@@ -79,7 +79,8 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
  }
  function showImport(){
   retire();
-  const file=E("input",{attrs:{type:"file",accept:".json,application/json","aria-label":"Archivo JSON de investigación"}});
+  // The restricted shared factory intentionally excludes file inputs.
+  const file=doc.createElement("input");file.type="file";file.accept=".json,application/json";file.setAttribute("aria-label","Archivo JSON de investigación");
   stage.listen(file,"change",async()=>{
    const chosen=file.files?.[0];if(!chosen)return;
    if(chosen.size>BACKUP_MAX_BYTES){feedback.textContent="El archivo supera 20 MiB.";file.value="";return;}

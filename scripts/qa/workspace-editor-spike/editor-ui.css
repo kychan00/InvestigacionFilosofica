@@ -226,3 +226,20 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 .if-ws-organization,.if-ws-organization>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
 .if-ws-organization :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
 .if-ws-organization-text{white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* Phase 13 browser repair: keep academic history and native controls
+   inside the measured content column, including WebKit intrinsic select sizes.
+   Do not clip horizontal overflow or remove historical content. */
+html[data-protocol="true"] #spike>.if-ui-presentation-host,
+html[data-protocol="true"] .if-ws-reading-main{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+html[data-protocol="true"] .if-ws-reading-main>*,html[data-protocol="true"] .if-ws-protocol-view :is(label,fieldset,dl,dt,dd,.if-ws-concept-content,.if-ws-reading-field){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+html[data-protocol="true"] .if-ws-protocol-view :is(select,input,textarea){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
+html[data-protocol="true"] .if-ws-protocol-view .if-ws-reading-field{width:100%;align-items:stretch;}
+html[data-protocol="true"] .if-ws-protocol-view .if-ws-protocol-details{width:100%;display:flex;flex-direction:column;}
+@media(max-width:600px){
+ html[data-protocol="true"] #spike>label{display:flex;flex-wrap:wrap;min-width:0;max-width:100%;margin-inline:0;}
+ html[data-protocol="true"] #spike>label select{width:100%;min-width:0;max-width:100%;}
+ html[data-protocol="true"] .if-ws-reading-main{display:flex;flex-direction:column;align-items:stretch;}
+ html[data-protocol="true"] .if-ws-protocol-view{width:100%;min-width:0;max-width:100%;contain:inline-size;}
+ html[data-protocol="true"] .if-ws-protocol-view .if-ws-reading-actions{align-items:stretch;max-width:100%;}
+}

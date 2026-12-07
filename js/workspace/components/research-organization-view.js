@@ -30,7 +30,7 @@ export function createResearchOrganizationView({organization,allocateId},doc=glo
    if(!rows.length)body.append(E("p",{text:"Aún no hay entradas."}));
    offset=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/20)*20));
    for(const row of rows.slice(offset,offset+20)){
-    const article=E("article",{className:"if-ws-reading-export-item",attrs:{"data-journal-kind":row.kind}});
+    const article=E("article",{className:"if-ws-reading-export-item"});article.dataset.journalKind=row.kind;
     if(row.kind==="reflection")article.append(E("h4",{text:"Reflexión propia"}),E("p",{text:row.body,className:"if-ws-organization-text"}),E("p",{className:"if-ws-kicker",text:"Entrada "+row.sequence+(row.day?" · Fecha declarada "+row.day:" · Sin fecha declarada")}));
     else article.append(E("h4",{text:"Evento técnico"}),E("p",{text:row.event==="taskCreated"?"Tarea creada":"Estado: "+labels[row.from]+" → "+labels[row.to]}),E("p",{className:"if-ws-kicker",text:"Entrada "+row.sequence+" · Tarea "+(tasks.get(row.taskId)?.data.title??"No disponible")+" (título vigente) · revisión "+row.taskRevision}));
     body.append(article);

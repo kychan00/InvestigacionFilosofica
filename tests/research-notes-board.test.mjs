@@ -19,10 +19,11 @@ test("automatic layout is deterministic, saved positions survive and defaults av
 });
 test("position storage is private and note deletion removes its coordinates",()=>{
  const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
- const store=read("js/research-notes-store.js"),controller=read("js/research-notes-board.js");
+ const store=read("js/research-notes-store.js"),adapter=read("js/research-notes-board.js"),controller=read("js/research-notes-board-view.js");
  assert.match(store,/tx\.delete\(doc\(db,\.\.\.path,"noteBoards",noteDocumentId\(noteId\)\)\)/);
  assert.match(store,/scope\(uid,projectId\)/);assert.match(store,/tx\.get\(refFor\(path,id\)\)/);
- assert.match(controller,/await saveResearchBoardPosition/);assert.match(controller,/token!==revision/);
- assert.doesNotMatch(controller,/innerHTML|localStorage|fetch\(/);
+ assert.match(adapter,/subscribeBoard:subscribeResearchBoard/);assert.match(adapter,/savePosition:saveResearchBoardPosition/);
+ assert.match(controller,/await savePosition\(/);assert.match(controller,/token!==revision/);
+ assert.doesNotMatch(controller,/innerHTML|localStorage|fetch\(/);assert.doesNotMatch(adapter,/innerHTML|localStorage|fetch\(/);
  assert.match(read("perfil.html"),/data-notes-layout="board"/);
 });

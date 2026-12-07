@@ -21,7 +21,7 @@ try{
   const btn=name=>page.getByRole("button",{name,exact:true});
   const editor=page.locator(".if-ws-rich-document .tiptap");
   const nav=page.getByRole("navigation",{name:"Mesa de trabajo"});
-  const overflow=async()=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  const overflow=async()=>{const metrics=await page.evaluate(()=>{const root=document.documentElement,width=root.clientWidth,scroll=root.scrollWidth;if(scroll<=width+1)return {width,scroll};const candidates=[...document.querySelectorAll("body *")].map(n=>({n,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&(r.right>width+1||r.left<-1)).slice(0,30).map(({n,r})=>({tag:n.tagName,cls:typeof n.className==="string"?n.className.slice(0,140):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scroll:n.scrollWidth,client:n.clientWidth}));return {width,scroll,theme:document.querySelector("#spike")?.dataset.profileShell,light:document.querySelector("#spike")?.dataset.theme,path:location.pathname+location.search,candidates};});assert.ok(metrics.scroll<=metrics.width+1,"Horizontal overflow: "+JSON.stringify(metrics));};
   await page.goto(base+"/shell");
   await nav.getByRole("button",{name:"Páginas",exact:true}).click();
   await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("project:demo-art");

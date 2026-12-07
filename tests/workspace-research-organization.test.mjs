@@ -27,7 +27,7 @@ test("CAS conflict and no-op leave state unchanged",()=>{
  const o=org(),t=createTask(o);reflection(o);const before=o.exportState();
  assert.throws(()=>o.reviseTask({expectedRevision:1,id:t.id,expectedTaskRevision:1,data:{...t.data,status:"done"}}),{code:"CONFLICT"});
  assert.throws(()=>o.reviseTask({expectedRevision:2,id:t.id,expectedTaskRevision:0,data:{...t.data,status:"done"}}),{code:"CONFLICT"});
- assert.equal(revise(o,t,{}),t);assert.equal(o.exportState(),before);
+ assert.equal(revise(o,t,{}),before.tasks[0]);assert.deepEqual(before.tasks[0],t);assert.equal(o.exportState(),before);
 });
 test("metadata editing does not invent a reflection or status event; archived tasks stay recoverable",()=>{
  const o=org(),t=createTask(o);const edited=revise(o,t,{title:"Otro título QA",detail:"Detalle QA"});

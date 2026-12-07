@@ -20,3 +20,17 @@ Cinco regresiones adicionales escritas. Sin ejecución.
 
 ## Siguiente operación
 Una única ronda acumulada del workflow workspace-validation.yml, sobre SHA exacto y solo mediante autorización explícita del mantenedor. Siete jobs: unitarios/sintaxis/benchmark memoria, emulador, dependencias, Chromium y WebKit editor, Chromium y WebKit persistente/SDK/IndexedDB. Recoger resultados y artefactos; si falla, diagnosticar y reparar sin relanzar hasta autorización. No confundir esta validación con suite general del repositorio o aprobación de producción. Mantener feature desactivada. Tras evidencia, decidir remanentes de integración y gates sin abrir funcionalidades nuevas.
+
+
+## Ronda 47943717587 — 942113d (código de 4f332a3)
+
+Resultado principal: 4/7 jobs (emulador, dependencias, persistencia Chromium/WebKit aprobados); unitarios y editor Chromium/WebKit fallaron. Los incidentales Core health y Mobile UI fallaron por las dos aserciones unitarias; Private notebook emulator pasó; UI Lab falló en ambos motores al cargar /shell. No se confunde con aprobación de gates ni se ejecuta un reintento.
+
+Diagnóstico y corrección estática:
+- Unitario CAS organización: compara el no-op con el objeto de la revisión vigente (se reconstruye snapshot inmutable al registrar reflexión), mantiene comprobación de igualdad estructural y referencia del estado completo.
+- Suite general: test de Tabloide apuntaba a la implementación anterior; comprueba adaptador privado, sus puertos de suscripción/guardado y espera del guardado/guardia de revisión en el controlador extraído. Se mantienen aserciones de privacidad y eliminación.
+- Chromium A13: /Importar investigación/ arrojaba Unsupported control type porque el constructor restringido no admite file; control nativo local explícito con accept JSON y texto accesible, sin ampliar fábrica. También reemplaza details/summary no admitidos al mostrar ausencias y establece dataset de bitácora mediante DOM (atributo data no permitido por fábrica). No envío de archivos.
+- UI Lab /shell: servidor allowlist omitía dos dependencias de importación estática (notebook-citation-evidence y notebook-citation-details); se agregan solo rutas explícitas, no acceso general a archivos.
+- WebKit: fallo de scrollWidth en matriz argumental (línea 442); log no identifica nodo ni ancho/tema. Reparación candidata: contener tamaños intrínsecos del contenido y controles nativos de vistas académicas mediante anchura acotada, flex vertical a 600px y contain:inline-size local, sin overflow:hidden ni relajar aserción. Smoke ahora informa dimensiones, ruta, tema, luminosidad y candidatos de desborde si vuelve a fallar. No se afirma causa DOM exacta ni solución verificada.
+
+Pendiente repetir bajo autorización explícita, sin merge/deploy. Los cambios no activan producción ni modifican reglas. El número de casos unitarios no aumenta.
