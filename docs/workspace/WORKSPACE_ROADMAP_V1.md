@@ -170,3 +170,8 @@ Editor primero, estilos opt-in, apertura con guarda de generación, exclusión d
 ## 06B.4a — contrato candidato de escritura autorizada
 
 Plan update comparte frontera confiable y CAS existente, exige activación/epoch/revisión y cinco observaciones; mapa wsReading únicamente, timestamp anidado de servidor, no-op sin escritura. Intención de formulario ligada a generación vigente, sin escritor ni rebase automático. Doce unitarios diferidos. Próximo 06B.4b adaptador transaccional aislado y escenarios de concurrencia/ACK; 06B.4c recuperación. Sin CI ni producción.
+
+
+## 06B.4b — adaptador transaccional de actualización
+
+Extensión del puerto de emulador existente para update CAS; solo wsReading, timestamp servidor, no-op sin hook, ACK_UNKNOWN sin replay. Seis regresiones de emulador diferidas. Siguiente 06B.4c conflicto y recuperación. Sin CI, reglas ni producción.

@@ -153,4 +153,83 @@ test("stale guarded detach leaves project timestamp and academic records unchang
  assert.deepEqual(await get(root),before);assert.deepEqual(await get(assignment),workBefore);
  assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);
 });
+const updateRequest=(record,currentPage=30)=>({...detachRequest(record),state:{role:"primary",status:"reading",currentPage,totalPages:100}});
+test("trusted update changes only enrolled map, preserves academic data and sets server timestamp",async()=>{
+ await seed();await trusted.enroll(request,token);const prior=(await read()).record;
+ const {wsReading:previous,...workBefore}=await get(assignment),projectBefore=await get(root);
+ const cmd=updateRequest(prior);
+ assert.deepEqual(await trusted.update(cmd,token),{status:"updated",requiresFreshRead:true});
+ const {wsReading,...rest}=await get(assignment);
+ assert.deepEqual(rest,workBefore);assert.deepEqual(await get(root),projectBefore);
+ assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);
+ assert.equal(wsReading.assignmentEpoch,prior.assignmentEpoch);assert.equal(wsReading.revision,prior.revision+1);
+ assert.deepEqual(wsReading.state,cmd.state);assert.ok(wsReading.updatedAt instanceof Timestamp);
+ assert.ok(wsReading.updatedAt.toMillis()>=previous.updatedAt.toMillis());
+ assert.deepEqual((await read()).record.state,cmd.state);
+ await assertFails(updateDoc(doc(owner,...assignment),{"wsReading.state.currentPage":40}));
+});
+test("no-op neither writes nor invokes commit hook; stale equal state still conflicts",async()=>{
+ await seed();await trusted.enroll(request,token);const prior=(await read()).record;
+ let calls=0;const p=createReadingTrustedEmulator(projectId,{afterCommit(){calls++;}});
+ try{
+  const before=await get(assignment),cmd={...detachRequest(prior),state:prior.state};
+  assert.deepEqual(await p.update(cmd,token),{status:"unchanged",requiresFreshRead:true});
+  assert.deepEqual(await get(assignment),before);assert.equal(calls,0);
+  await assert.rejects(p.update({...cmd,expectedRevision:prior.revision+1},token),{code:"CONFLICT"});
+  assert.equal(calls,0);assert.deepEqual(await get(assignment),before);
+ }finally{await p.close();}
+});
+test("two independent transactional updates from one revision cannot both overwrite",async()=>{
+ await seed();await trusted.enroll(request,token);const prior=(await read()).record;
+ const p=createReadingTrustedEmulator(projectId);
+ try{
+  const outcomes=await Promise.allSettled([trusted.update(updateRequest(prior,30),token),p.update(updateRequest(prior,60),token)]);
+  const winners=outcomes.map((o,i)=>({o,i})).filter(({o})=>o.status==="fulfilled");
+  assert.equal(winners.length,1);assert.equal(winners[0].o.value.status,"updated");
+  const loser=outcomes[1-winners[0].i];assert.equal(loser.status,"rejected");
+  // A retry after staging can conservatively report unknown instead of conflict.
+  assert.ok(["CONFLICT","ACK_UNKNOWN"].includes(loser.reason.code));
+  const current=(await read()).record;
+  assert.equal(current.revision,prior.revision+1);assert.equal(current.state.currentPage,winners[0].i===0?30:60);
+ }finally{await p.close();}
+});
+test("update rejects stale incarnation after detach and recreation",async()=>{
+ await seed();await trusted.enroll(request,token);const old=(await read()).record,cmd=updateRequest(old);
+ await trusted.detach(detachRequest(old),token);await setDoc(doc(owner,...assignment),legacy);
+ await trusted.enroll(request,token);const before=await get(assignment);
+ await assert.rejects(trusted.update(cmd,token),{code:"CONFLICT"});
+ assert.deepEqual(await get(assignment),before);
+});
+test("update rejects missing enrollment, foreign credentials, incompatible maps and inactive project",async()=>{
+ await seed();const cmd={...request,expectedEpoch:"fixture-epoch-000001",expectedRevision:1,state:{role:null,status:null,currentPage:null,totalPages:null}};
+ await assert.rejects(trusted.update(cmd,"wrong"),{code:"UNAUTHENTICATED"});
+ await assert.rejects(trusted.update(cmd,token),{code:"CONFLICT"});
+ await privileged(db=>updateDoc(doc(db,...assignment),{wsReading:null}));
+ await assert.rejects(trusted.update(cmd,token),{code:"READ_ONLY"});
+ assert.equal((await get(assignment)).wsReading,null);
+ await seed();await trusted.enroll(request,token);const prior=(await read()).record;
+ const before=await get(assignment);
+ for(const status of ["paused","archived"]){
+  await privileged(db=>updateDoc(doc(db,...root),{status}));
+  await assert.rejects(trusted.update(updateRequest(prior),token),{code:"READ_ONLY"});
+  assert.deepEqual(await get(assignment),before);
+ }
+ await privileged(db=>updateDoc(doc(db,...root),{status:"active"}));
+ await privileged(db=>setDoc(doc(db,"users","alice","workspaceLifecycle","project-p"),{state:"purging"}));
+ await assert.rejects(trusted.update(updateRequest(prior),token),{code:"NOT_FOUND"});
+ assert.deepEqual(await get(assignment),before);
+});
+test("lost update ACK requires fresh inspection, never automatic replay",async()=>{
+ await seed();await trusted.enroll(request,token);const prior=(await read()).record;let calls=0;
+ const p=createReadingTrustedEmulator(projectId,{afterCommit(){calls++;throw Error("fixture lost ACK");}});
+ try{
+  const cmd=updateRequest(prior);
+  await assert.rejects(p.update(cmd,token),{code:"ACK_UNKNOWN"});assert.equal(calls,1);
+  const current=await p.inspect(request,token);
+  assert.equal(current.record.revision,prior.revision+1);assert.deepEqual(current.record.state,cmd.state);
+  assert.equal(current.historicalOutcome,"notEstablished");
+  await assert.rejects(p.update(cmd,token),{code:"CONFLICT"});
+  assert.equal(calls,1);assert.equal((await read()).record.revision,prior.revision+1);
+ }finally{await p.close();}
+});
 test.after(async()=>{try{await trusted.close();}finally{await env.cleanup();}});
