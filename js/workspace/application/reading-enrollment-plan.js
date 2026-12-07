@@ -15,9 +15,9 @@ function invalid(){fail("INVALID","Solicitud de inscripción incompatible.");}
 function target(actor,request,extraKeys=[]){
  if(!actor||actor.emailVerified!==true||actor.allowed!==true||actor.revocationChecked!==true)fail("UNAUTHENTICATED","Identidad verificada requerida.");
  if(!exact(request,["scope","ref","expectedActivationId",...extraKeys])||!safeId(request.expectedActivationId))invalid();
- let scope,ref,rootPath;
+ let ref,rootPath;
  try{
-  scope=validateScope(request.scope);
+  validateScope(request.scope);
   if(request.scope.scopeKind!=="project")invalid();
   ref=validatePayload("workRef",1,{ref:request.ref},request.scope).ref;
   if(ref.kind!=="workProject"||!safeId(ref.id))invalid();
@@ -69,11 +69,13 @@ export function planTrustedReadingDetach({actor,request,observation}){
  const {path,record}=context(actor,request,observation,["expectedEpoch","expectedRevision"]);
  if(typeof request.expectedEpoch!=="string"||!Number.isSafeInteger(request.expectedRevision)||request.expectedRevision<1)invalid();
  if(record.status!=="ready"||record.record.assignmentEpoch!==request.expectedEpoch||record.record.revision!==request.expectedRevision)fail("CONFLICT","La asignación o el seguimiento cambiaron.");
- return freeze({protocol:"reading-detach-v1",authorized:false,requiresSingleTransaction:true,requiresFreshRead:true,writes:[{method:"delete",path}]});
+ // Preserve the legacy project ordering timestamp atomically with removal.
+ return freeze({protocol:"reading-detach-v1",authorized:false,requiresSingleTransaction:true,requiresFreshRead:true,
+  writes:[{method:"delete",path},{method:"update",path:path.slice(0,-2),fields:{},serverTimestampFields:["updatedAt"]}]});
 }
 
 // Inspection is a current observation, not a receipt of any earlier mutation.
 export function inspectTrustedReading({actor,request,observation}){
  const {root,record}=context(actor,request,observation,[],true);
- return freeze({status:record.status,record:record.record,writable:root.writable&&record.status!=="missing",historicalOutcome:"notEstablished"});
+ return freeze({status:record.status,record:record.record,writable:root.writable&&record.status==="ready",canEnroll:root.writable&&record.status==="unenrolled",historicalOutcome:"notEstablished"});
 }

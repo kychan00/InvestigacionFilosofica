@@ -138,3 +138,7 @@ Match works disjunto, preservación de wsReading y denegación de inscripción/C
 ## 06B.2d — puerto de transacción de lecturas (emulador)
 
 Adaptador Admin SDK loopback/demo, epoch aleatorio por invocación, lectura transaccional de cinco documentos, actualización de mapa con timestamp servidor, detach CAS, inspección actual sin recibo histórico y ACK_UNKNOWN sin replay. Diez casos emulador escritos, diferidos. Sigue bloqueo de detach legado y restore; próximo 06B.2e auditoría de integración/compatibilidad y diseño de transición antes de 06B.3. Sin producción ni CI.
+
+## 06B.2e — auditoría de integración (primer corte)
+
+Corregidos estado editable vs inscribible, observaciones transaccionales por ruta, inspección actual y timestamp raíz atómico al retirar. Cuatro regresiones nuevas diferidas. [Plan de transición](WORKSPACE_READING_TRANSITION_V1.md) identifica bloqueo de detach legacy y restore; ningún permiso de cliente ampliado. Próximo 06B.3a lectura autorizada aislada, sin activación productiva; auditoría/validación de cierre aún pendiente.

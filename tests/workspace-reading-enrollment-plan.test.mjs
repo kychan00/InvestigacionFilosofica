@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planTrustedReadingEnrollment as enroll,planTrustedReadingDetach as detach} from "../js/workspace/application/reading-enrollment-plan.js";
+import {planTrustedReadingEnrollment as enroll,planTrustedReadingDetach as detach,inspectTrustedReading as inspect,readingCommandPaths} from "../js/workspace/application/reading-enrollment-plan.js";
 import {planReadingEnrollment} from "../js/workspace/application/reading-persistence-contract.js";
 const actor={uid:"alice",emailVerified:true,allowed:true,revocationChecked:true};
 const scope={scopeKind:"project",projectId:"p"},ref={kind:"workProject",...scope,id:"w"};
@@ -49,13 +49,32 @@ test("invalid candidate epoch cannot initialize and request cannot restore old s
 });
 test("guarded detach plans only exact assignment delete, not note or bibliography",()=>{
  const plan=remove();
- assert.equal(plan.authorized,false);assert.deepEqual(plan.writes,[{method:"delete",path:["users","alice","projects","p","works","w"]}]);
+ assert.equal(plan.authorized,false);assert.deepEqual(plan.writes,[{method:"delete",path:["users","alice","projects","p","works","w"]},{method:"update",path:["users","alice","projects","p"],fields:{},serverTimestampFields:["updatedAt"]}]);
 });
 test("guarded detach rejects recreated assignment, changed revision and absent enrollment",()=>{
  for(const assignment of [{wsReading:{...record,assignmentEpoch:other}},{wsReading:{...record,revision:2}},{title:"Legacy"}])assert.throws(()=>remove({observation:obs({assignment})}),{code:"CONFLICT"});
 });
 test("guarded detach permits archived legacy lifecycle but checks project activation and fences",()=>{
- assert.equal(remove({observation:obs({project:{...obs().project,status:"archived"},assignment:{wsReading:record}})}).writes.length,1);
+ assert.equal(remove({observation:obs({project:{...obs().project,status:"archived"},assignment:{wsReading:record}})}).writes.length,2);
  assert.throws(()=>remove({observation:obs({projectFence:{},assignment:{wsReading:record}})}),{code:"NOT_FOUND"});
  assert.throws(()=>remove({request:{...request,expectedActivationId:"activation-b",expectedEpoch:epoch,expectedRevision:1}}),{code:"CONFLICT"});
+});
+
+test("inspection distinguishes missing, unenrolled and editable persisted reading",()=>{
+ const read=observation=>inspect({actor,request,observation});
+ assert.deepEqual(read(obs({assignment:null})),{status:"missing",record:null,writable:false,canEnroll:false,historicalOutcome:"notEstablished"});
+ assert.deepEqual(read(obs()),{status:"unenrolled",record:null,writable:false,canEnroll:true,historicalOutcome:"notEstablished"});
+ assert.equal(read(obs({assignment:{wsReading:record}})).writable,true);
+ assert.equal(read(obs({assignment:{wsReading:record}})).canEnroll,false);
+ for(const status of ["paused","archived"]){
+  const project={...obs().project,status};
+  assert.equal(read(obs({project})).canEnroll,false);
+  assert.equal(read(obs({project,assignment:{wsReading:record}})).writable,false);
+ }
+});
+test("trusted command derives five exact paths and rejects caller-supplied route",()=>{
+ const paths=readingCommandPaths({actor,request,kind:"inspect"});
+ assert.deepEqual(paths,{account:["users","alice"],accountFence:["workspaceAccountLifecycle","alice"],project:["users","alice","projects","p"],projectFence:["users","alice","workspaceLifecycle","project-p"],assignment:["users","alice","projects","p","works","w"]});
+ assert.ok(Object.isFrozen(paths.assignment));
+ assert.throws(()=>readingCommandPaths({actor,request:{...request,path:["users","bob"]},kind:"inspect"}),{code:"INVALID"});
 });

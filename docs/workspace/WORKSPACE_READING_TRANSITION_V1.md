@@ -1,0 +1,26 @@
+# 06B.2e — Auditoría y estrategia de transición de lecturas
+
+Revisión estática contra HEAD 99b1c3106c50d5c780bba83739ddbddcebc5da4a. Sin pruebas, compilación ni modificación de reglas o runtime productivo. Fuentes: contratos 06B.1/06B.2c, adaptador 06B.2d, candidata rules L271–289, user-data.js attach/detach/presentation y suscripción, perfil y selector según inventario 06B.2a, contratos activación/purga y respaldo. No equivale a comprobar despliegue ni clientes externos.
+
+## Hallazgos y reparaciones del corte
+
+1. inspectTrustedReading antes devolvía writable=true para ausencia de wsReading, aunque la operación CAS requiere identidad/revisión. Separar canEnroll y writable, ambos falsos si missing o proyecto no activo. Mapas desconocidos continúan READ_ONLY sin normalización; 06B.3 deberá representar el diagnóstico sin eliminar el registro académico.
+2. Retirada protegida no actualizaba fecha del proyecto, a diferencia de detachWorkFromProject. Dos escrituras en la misma transacción: delete de works y update exclusivo de updatedAt de raíz. El plan y adaptador validan ambas rutas. La inscripción no altera orden de catálogo ni fecha de proyecto.
+3. getAll debe asociar observaciones a rutas explícitas, rechazar discrepancia/ausencia de snapshot (documento inexistente sí es null observado). La inspección usa transacción de lectura-escritura sin cambios para exigir estado actual, no una instantánea histórica deliberada. No elimina posibilidad de cambio posterior al commit: CAS sigue obligatorio.
+4. ACK_UNKNOWN conserva interpretación conservadora tras staging; no hay recibo durable ni certeza histórica por relectura. El hook post-commit solo es fixture. No abrir reintento automático de usuario; retry interno SDK y nueva invocación son distintos.
+
+## Retirada legacy y migración escalonada (bloqueo)
+
+La candidata 06B.2b permite delete directo incluso si wsReading existe, y las llamadas legacy de perfil/selector no contienen identidad de encarnación. Proteger solo el nuevo puerto no elimina ese bypass. Tampoco basta comprobar una revisión sin epoch. No se altera esa compatibilidad en este corte.
+
+Secuencia propuesta, sujeta a aprobación: (1) desplegar reglas explícitas verificadas sin activar lecturas; (2) disponer de endpoint confiable con autenticación/revocación real, autorización de proyecto y acceso restringido IAM; (3) actualizar todos los consumidores de detach con lectura confirmada y decisión explícita, selección de versión actual y manejo de conflicto/ACK_UNKNOWN; (4) probar matriz de cliente viejo, nuevo, datos legacy/incompatibles y purga; (5) candidato de reglas niega delete directo si keys().hasAny(['wsReading']) incluso si el mapa es null/futuro, preserva eliminación legacy de documentos sin mapa donde hoy sea válida; (6) recién entonces activar inscripción. No confiar en feature flag del navegador ni en que cliente viejo haya desaparecido. Si un cliente antiguo falla por denegación, no recurrir a borrado ciego. Si hay registros incompatibles, ruta de revisión administrativa específica sin reinterpretar ni normalizar mapa desconocido. Purga confiable existente debe seguir borrando todas las asignaciones como parte de lifecycle, no via detach interactivo.
+
+Limitación adicional: un cliente antiguo puede retirar una asignación no inscrita recreada con mismo ID. Para garantizar identidad de *todas* las asignaciones (incluidas no inscritas) se requeriría migración del ciclo de vida general de asignación, independiente del contrato de seguimiento; no declarar resuelto. El puerto de lectura y edición futuro no debe aplicar borrador previo a inscripción.
+
+## Restore y rollback
+
+La copia física restaurada podría reintroducir el mismo epoch/revisión y activar una operación antigua. CSPRNG de 192 bits resuelve identidad nueva probabilísticamente, no rollback. Protocolo de recuperación propuesto: cerrar acceso de cliente y servicio antes de restaurar mediante fence o aislamiento fuera del conjunto restaurable; verificar ausencia de escrituras en curso, invalidar leases y credenciales operacionales; restaurar en aislamiento; inventario completo y rotación de identidades compatibles preservando estado y evidencia (nueva lectura y revisión bajo nueva identidad); bloquear registros incompatibles y resolverlos sin pérdida; comprobar que ningún cliente/servicio puede escribir con precondiciones anteriores; reabrir únicamente tras revisión de integridad. Si cualquier paso falla, mantener bloqueo y no reactivar. El fence externo, plan de rollback/IAM, inventario de Admin y procedimiento de restore no están implementados. No es autorización para ejecutar restauraciones.
+
+## Próxima integración aislada
+
+06B.3a: reutilizar lectura autorizada 05B, lease y generación. Proyectar asignaciones vigentes sin clonar catálogo; diferenciar ausencia, mapa válido, incompatible y versión futura, sin habilitar guardado. Consultar fichas privadas solo por asignación autorizada y no mezclar capturas históricas. Aplicar límites y retiro ante revocación. No presentar salida del adaptador privilegiado de fixture como autoridad de usuario real. 06B.4 exige contrato CAS bajo sesión y tratamiento de conflictos, no cliente directo. Bloqueos productivos permanecen; revisión adicional antes de solicitar una sola ronda acumulada de validación.

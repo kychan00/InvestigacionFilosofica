@@ -87,8 +87,10 @@ test("guarded detach checks revision and removes only current assignment",async(
  const rootBefore=await get(root);
  assert.equal((await trusted.detach(detachRequest(r),token)).status,"detached");
  assert.equal(await get(assignment),undefined);
- assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);assert.deepEqual(await get(root),rootBefore);
- assert.deepEqual(await read(),{status:"missing",record:null,writable:false,historicalOutcome:"notEstablished"});
+ assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);
+ const {updatedAt,...rest}=await get(root),{updatedAt:priorTime,...priorRest}=rootBefore;
+ assert.deepEqual(rest,priorRest);assert.ok(updatedAt instanceof Timestamp);assert.ok(updatedAt.toMillis()>priorTime.toMillis());
+ assert.deepEqual(await read(),{status:"missing",record:null,writable:false,canEnroll:false,historicalOutcome:"notEstablished"});
 });
 test("real detach/recreate rejects old identity even when revision is again one",async()=>{
  await seed();await trusted.enroll(request,token);const old=(await read()).record;
@@ -131,5 +133,24 @@ test("legacy direct detach of enrolled record remains an explicit migration bloc
  assert.equal((await read()).status,"missing");
  // This positive legacy assertion documents the unresolved bypass of guarded
  // detach; it must be replaced with a denial when migration is approved.
+});
+test("inspection exposes enrollment separately and observes current lifecycle",async()=>{
+ await seed();
+ assert.deepEqual(await read(),{status:"unenrolled",record:null,writable:false,canEnroll:true,historicalOutcome:"notEstablished"});
+ await trusted.enroll(request,token);
+ assert.equal((await read()).writable,true);assert.equal((await read()).canEnroll,false);
+ await privileged(db=>updateDoc(doc(db,...root),{status:"paused"}));
+ assert.equal((await read()).writable,false);
+ await privileged(db=>updateDoc(doc(db,...root),{status:"active"}));
+ assert.equal((await read()).writable,true);
+ await privileged(db=>setDoc(doc(db,"users","alice","workspaceLifecycle","project-p"),{state:"purging"}));
+ await assert.rejects(read(),{code:"NOT_FOUND"});
+});
+test("stale guarded detach leaves project timestamp and academic records unchanged",async()=>{
+ await seed();await trusted.enroll(request,token);const r=(await read()).record;
+ const before=await get(root),workBefore=await get(assignment);
+ await assert.rejects(trusted.detach({...detachRequest(r),expectedRevision:2},token),{code:"CONFLICT"});
+ assert.deepEqual(await get(root),before);assert.deepEqual(await get(assignment),workBefore);
+ assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);
 });
 test.after(async()=>{try{await trusted.close();}finally{await env.cleanup();}});

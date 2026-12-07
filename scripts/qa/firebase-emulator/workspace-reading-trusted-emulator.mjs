@@ -37,8 +37,13 @@ export function createReadingTrustedEmulator(projectId,{afterCommit=null}={}){
  }
  async function observe(tx,paths){
   const keys=Object.keys(paths),snapshots=await tx.getAll(...keys.map(k=>db.doc(paths[k].join("/"))));
-  return Object.fromEntries(keys.map((k,i)=>{
-   const s=snapshots[i],data=s.exists?s.data():null;
+  // Match by reference path, fail closed if any observation is absent or duplicated.
+  const indexed=new Map(snapshots.map(s=>[s.ref.path,s]));
+  if(snapshots.length!==keys.length||indexed.size!==keys.length)fail("INVALID","Observación transaccional incompleta.");
+  return Object.fromEntries(keys.map(k=>{
+   const s=indexed.get(paths[k].join("/"));
+   if(!s)fail("INVALID","Observación transaccional incompatible.");
+   const data=s.exists?s.data():null;
    return [k,k==="assignment"&&data!==null?assignmentDto(data):data];
   }));
  }
@@ -49,7 +54,7 @@ export function createReadingTrustedEmulator(projectId,{afterCommit=null}={}){
    const observation=await observe(tx,paths);
    guard(token);
    return inspectTrustedReading({actor,request:cmd,observation});
-  },{readOnly:true});
+  },{maxAttempts:3}); // read-write transaction, no staged writes: require current observations
   guard(token);
   return result;
  }
@@ -65,7 +70,7 @@ export function createReadingTrustedEmulator(projectId,{afterCommit=null}={}){
     const observation=await observe(tx,paths);
     guard(token);
     const plan=kind==="enroll"?planTrustedReadingEnrollment({actor,request:cmd,observation,candidateEpoch}):planTrustedReadingDetach({actor,request:cmd,observation});
-    if(plan.authorized!==false||plan.requiresSingleTransaction!==true||plan.requiresFreshRead!==true||plan.protocol!==(kind==="enroll"?"reading-enrollment-v1":"reading-detach-v1")||plan.writes.length>1)fail("INVALID","Plan de lectura incompatible.");
+    if(plan.authorized!==false||plan.requiresSingleTransaction!==true||plan.requiresFreshRead!==true||plan.protocol!==(kind==="enroll"?"reading-enrollment-v1":"reading-detach-v1")||plan.writes.length>(kind==="enroll"?1:2))fail("INVALID","Plan de lectura incompatible.");
     if(plan.writes.length===0){
      if(kind!=="enroll")fail("INVALID","Retirada sin escritura.");
      return Object.freeze({status:"alreadyEnrolled",requiresFreshRead:true});
@@ -74,14 +79,19 @@ export function createReadingTrustedEmulator(projectId,{afterCommit=null}={}){
     if(!equal(w.path,paths.assignment))fail("INVALID","Ruta de escritura incompatible.");
     const ref=db.doc(paths.assignment.join("/"));
     if(kind==="enroll"){
-     if(w.method!=="update"||!equal(Object.keys(w.fields),["wsReading"])||
+     if(plan.writes.length!==1||w.method!=="update"||!equal(Object.keys(w.fields),["wsReading"])||
       !equal(w.serverTimestampPaths,[["wsReading","updatedAt"]])||Object.hasOwn(w.fields.wsReading,"updatedAt"))fail("INVALID","Escritura de inscripción incompatible.");
      const value={...w.fields.wsReading,updatedAt:FieldValue.serverTimestamp()};
      // A single update of the map, never set/merge the entire document.
      tx.update(ref,{wsReading:value});
     }else{
-     if(w.method!=="delete"||!equal(Object.keys(w).sort(),["method","path"]))fail("INVALID","Retirada incompatible.");
+     const touch=plan.writes[1];
+     if(plan.writes.length!==2||w.method!=="delete"||!equal(Object.keys(w).sort(),["method","path"])||
+      !touch||!equal(Object.keys(touch).sort(),["fields","method","path","serverTimestampFields"])||
+      touch.method!=="update"||!equal(touch.path,paths.project)||!equal(touch.fields,{})||
+      !equal(touch.serverTimestampFields,["updatedAt"]))fail("INVALID","Retirada incompatible.");
      tx.delete(ref);
+     tx.update(db.doc(paths.project.join("/")),{updatedAt:FieldValue.serverTimestamp()});
     }
     stagedEver=true;
     return Object.freeze({status:kind==="enroll"?"enrolled":"detached",requiresFreshRead:true});
