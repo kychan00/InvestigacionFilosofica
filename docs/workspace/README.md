@@ -107,3 +107,8 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 ## Fase 12 — bitácora y organización local
 
 [Contrato y alcance](WORKSPACE_ORGANIZATION_V1.md): reflexión propia separada de evento técnico de tareas, fechas opcionales, estado/archivo reversible, CAS local, consulta única y continuidad de editor. Archivo project V2 con organization; V1 compatible. Diez unitarios y A14 diferidos. Fase 12 abordada como candidato sintético; siguiente 13 auditoría y gates. Sin CI/producción.
+
+
+## Fase 13A — auditoría estática de integración
+
+[Informe de auditoría](WORKSPACE_FINAL_AUDIT_V1.md): correcciones en clasificación de V2, aislamiento y read-only de restauración, selección tipada de biblioteca, comparación bibliográfica. Cinco regresiones nuevas diferidas; próxima operación única validación acumulada bajo autorización explícita. G6/G7/G-S2/G-S3 pendientes; no beta, CI ni producción.

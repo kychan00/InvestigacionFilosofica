@@ -5,6 +5,7 @@ import {validateReadingState} from "./reading-plan.js";
 import {captureNoteSource,normalizeNoteInput,NOTE_SCHEMA_VERSION} from "../../research-notes-model.js";
 import {normalizeRelation,MAX_LINKS_PER_NOTE} from "../../research-notes-atlas-model.js";
 import {boardPosition} from "../../research-notes-board-model.js";
+import {createSyntheticReadingBibliography} from "./reading-bibliography.js";
 import {privateReadingBibliographyFields} from "./reading-bibliography-core.js";
 import {validateScope,validBlockId} from "../domain/block-schema.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
@@ -37,13 +38,21 @@ function checkedWorkspace(data,scope){
 function readHistory(register,kinds){
  return kinds.flatMap(kind=>register.list(kind).map(r=>({kind,id:r.id,revisions:register.history(kind,r.id)})));
 }
-function refsIn(root){
- const refs=[];const stack=[root];
- while(stack.length){const v=stack.pop();if(!v||typeof v!=="object")continue;
-  if(v.kind==="workLibrary"&&v.scopeKind==="library"&&validId(v.id))refs.push(v.id);
-  for(const item of Object.values(v))if(item&&typeof item==="object")stack.push(item);
+function refsIn(workspace,academic){
+ const ids=new Set();
+ function add(ref){if(exact(ref,["kind","scopeKind","id"])&&ref.kind==="workLibrary"&&ref.scopeKind==="library"&&validId(ref.id))ids.add(ref.id);}
+ function block(b){
+  if(b.type==="workRef"&&b.typeVersion===1)add(b.payload.ref);
+  if(b.type==="citationRef"&&b.typeVersion===1)add(b.payload.sourceRef);
  }
- return new Set(refs);
+ for(const d of workspace.confirmed.documents)for(const b of d.blocks)block(b);
+ for(const h of workspace.confirmed.checkpoints)block(h.snapshot);
+ for(const h of academic.concepts)if(h.kind==="concept")for(const r of h.revisions)for(const d of Array.isArray(r.data.definitions)?r.data.definitions:[])add(d?.sourceRef);
+ for(const h of academic.arguments)for(const r of h.revisions){
+  for(const ref of Array.isArray(r.data.evidenceRefs)?r.data.evidenceRefs:[])add(ref);
+  for(const link of Array.isArray(r.data.links)?r.data.links:[])for(const ref of Array.isArray(link?.evidenceRefs)?link.evidenceRefs:[])add(ref);
+ }
+ return ids;
 }
 function checkedSource(s){
  const keys=["workId","sourceRecordId","title","authors","year","type","journal","doi","url","volume","issue","publicationPages","publisher","institution","thesisType","editionLabel","originalYear","translator"];
@@ -80,9 +89,13 @@ export function captureProjectArchive({uid,scope,project,snapshot,readProjection
  // No computed suggestions, projected edges or auto-generated coordinates.
  // Accepted suggestions already live in noteLinks; authored academic links
  // remain exclusively inside their source revisions.
- const libraryIds=refsIn([w.data,academic]);
+ const libraryIds=refsIn(w.data,academic);
  const readings=readingPlan.list().map(r=>({id:r.ref.id,revision:r.revision,state:r.state}));
- if(bibliography.issues().length)fail("INVALID","Hay fichas bibliográficas incompatibles; revise antes de exportar.");
+ const observedBibliography=createSyntheticReadingBibliography({uid,scope:owner,snapshot});
+ try{
+  if(bibliography.issues().length||observedBibliography.issues().length)fail("INVALID","Hay fichas bibliográficas incompatibles; revise antes de exportar.");
+  if(!equal(bibliography.list(),observedBibliography.list()))fail("CONFLICT","La bibliografía no corresponde al snapshot capturado.");
+ }finally{observedBibliography.close();}
  const bibliographies=bibliography.list().filter(r=>r.privateStatus==="available").map(r=>({id:r.ref.id,...r.privateRecord.fields}));
  const library=array(snapshot.library,2000).filter(r=>libraryIds.has(r.id)).map(canonicalWork);
  const works=array(snapshot.works,2000).map(canonicalWork),notes=array(snapshot.notes,2000).map(canonicalNote);
@@ -130,7 +143,7 @@ export function decodeProjectArchive(text){
   return l.id;
  });
  array(g.noteBoards,2000);unique(g.noteBoards,r=>{if(!exact(r,["id","position"])||!noteIds.has(r.id)||!equal(r.position,boardPosition(r.position)))invalid();return r.id;});
- const libraryIds=refsIn([d.workspace,a]);
+ const libraryIds=refsIn(d.workspace,a);
  if(n.library.some(r=>!libraryIds.has(r.id)))invalid();
- return freeze({data:d,summary:{...w.summary,restorable:false,workspaceSchemaRestorable:w.summary.restorable,library:n.library.length,works:n.works.length,notes:n.notes.length,bibliographies:n.bibliographies.length,concepts:a.concepts.length,arguments:a.arguments.length,noteLinks:g.noteLinks.length,noteBoards:g.noteBoards.length,...(organization?{tasks:organization.tasks.length,journalEntries:organization.journal.length}:{}),requiresImportValidation:true}});
+ return freeze({data:d,summary:{...w.summary,restorable:false,workspaceSchemaRestorable:w.summary.archiveRestorable,library:n.library.length,works:n.works.length,notes:n.notes.length,bibliographies:n.bibliographies.length,concepts:a.concepts.length,arguments:a.arguments.length,noteLinks:g.noteLinks.length,noteBoards:g.noteBoards.length,...(organization?{tasks:organization.tasks.length,journalEntries:organization.journal.length}:{}),requiresImportValidation:true}});
 }

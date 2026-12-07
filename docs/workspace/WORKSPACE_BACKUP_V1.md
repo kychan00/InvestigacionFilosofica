@@ -52,3 +52,8 @@ Lectura del archivo con límite de 20 MiB, sin subida o red; operaciones de arch
 ## Fase 12 — extensión project V2
 
 Archivo de proyecto V2 añade organización versionada cuando existe, sin alterar el documento workspace V1. V1 anterior restaura organización vacía. Remapea tareas y eventos técnicos, preserva reflexiones/fechas sin replay. Ver [organización](WORKSPACE_ORGANIZATION_V1.md). Sin validación ejecutada.
+
+
+## Auditoría 13A
+
+Workspace V1 conserva importación estricta, archiveRestorable solo habilita cita V2 validada en copia sintética de inspección. El repo aislado se comprueba vacío al confirmar y queda paused/read-only. Selección de biblioteca por referencias tipadas y comparación bibliográfica de snapshot. Ver WORKSPACE_FINAL_AUDIT_V1.md. Sin pruebas ejecutadas.

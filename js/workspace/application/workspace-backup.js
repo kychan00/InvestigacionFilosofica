@@ -1,6 +1,6 @@
 import {createPageTree} from "../domain/page-tree.js";
 import {createBlockDocument} from "../domain/block-document.js";
-import {validBlockId,validateScope,validatePayload,isKnownBlock} from "../domain/block-schema.js";
+import {validBlockId,validateScope,validatePayload,isKnownBlock,isNotebookCitationBlock} from "../domain/block-schema.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail,validateBlockSave} from "./workspace-repository-contract.js";
 import {validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateStructuralOperation} from "./structural-operation.js";
@@ -43,7 +43,7 @@ function checkBackup(data){
   for(const p of c.pages)requireShape(p,pageKeys);
   const tree=createPageTree(c.pages);
   if(c.pages.some(p=>!equal(p,tree.get(p.id))))fail("INVALID","Metadatos de página no canónicos.");
-  const pages=new Set(c.pages.map(p=>p.id)),seenPages=new Set(),blocks=new Map(),unknown=[];
+  const pages=new Set(c.pages.map(p=>p.id)),seenPages=new Set(),blocks=new Map(),unknown=[],unsupported=[];
   for(const d of c.documents){
     requireShape(d,["pageId","structureRevision","blocks"]);
     if(!pages.has(d.pageId)||seenPages.has(d.pageId)||!revision(d.structureRevision)||!Array.isArray(d.blocks)||d.blocks.length>500)fail("INVALID","Documento inválido o duplicado.");
@@ -52,7 +52,7 @@ function checkBackup(data){
       const checked=canonicalBlock(b,scope,d.pageId);
       if(blocks.has(b.id)||!equal(checked,b))fail("INVALID","Bloque duplicado o no canónico.");
       blocks.set(b.id,b);
-      if(!isKnownBlock(b))unknown.push(b.id);
+      if(!isKnownBlock(b)){unknown.push(b.id);if(!isNotebookCitationBlock(b))unsupported.push(b.id);}
     }
   }
   const checkpointIds=new Set();
@@ -65,7 +65,7 @@ function checkBackup(data){
     }else if(!["archive","restore","split","join","convertSlash","restoreCheckpoint"].includes(h.reason)||h.targetRevision!==h.baseRevision+1)fail("INVALID","Revisión histórica inválida.");
     const historical=canonicalBlock(h.snapshot,scope,h.pageId);
     if(historical.id!==h.blockId||historical.revision!==h.baseRevision||!equal(historical,h.snapshot))fail("INVALID","Snapshot histórico incompatible.");
-    checkpointIds.add(h.id);if(!isKnownBlock(historical))unknown.push(h.blockId);
+    checkpointIds.add(h.id);if(!isKnownBlock(historical)){unknown.push(h.blockId);if(!isNotebookCitationBlock(historical))unsupported.push(h.blockId);}
   }
   if(!Array.isArray(data.pending)||data.pending.length>500)fail("INVALID","Borradores inválidos.");
   const draftIds=new Set(),pendingPages=new Set();
@@ -92,7 +92,7 @@ function checkBackup(data){
     if(!Object.hasOwn(validators,data.uncertain.method))fail("INVALID","Operación incierta no soportada.");
     validators[data.uncertain.method](data.uncertain.operation);
   }
-  return freeze({data,summary:{pages:pages.size,blocks:blocks.size,checkpoints:checkpointIds.size,pendingBlocks:draftIds.size,uncertain:data.uncertain!==null,unknownBlockIds:[...new Set(unknown)],restorable:unknown.length===0}});
+  return freeze({data,summary:{pages:pages.size,blocks:blocks.size,checkpoints:checkpointIds.size,pendingBlocks:draftIds.size,uncertain:data.uncertain!==null,unknownBlockIds:[...new Set(unknown)],restorable:unknown.length===0,archiveRestorable:unsupported.length===0}});
 }
 // Only parse the versioned JSON envelope. No storage/network/HTML; no implicit import.
 export function decodeWorkspaceBackup(text){

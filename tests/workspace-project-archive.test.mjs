@@ -49,3 +49,15 @@ test("reject corrupt envelope, graph identity, orphan position and duplicate not
 test("inspection is immutable and explicitly not a restore authorization",()=>{
  const b=decodeProjectArchive(fixture().capture().text);assert.ok(Object.isFrozen(b.data.notebook.notes[0].source));assert.equal(b.summary.requiresImportValidation,true);assert.equal(b.summary.restorable,false);
 });
+
+test("unknown block payload cannot pull unrelated private library into project archive",()=>{
+ const f=fixture(),d=JSON.parse(f.workspaceText);
+ d.confirmed.documents[0].blocks.push({id:"future",pageId:"page",rank:2048,revision:1,schemaVersion:1,status:"active",type:"futureBlock",typeVersion:3,payload:{ref:{kind:"workLibrary",scopeKind:"library",id:"unrelated"}}});
+ const captured=captureProjectArchive({...f,workspaceText:JSON.stringify(d)});
+ assert.equal(decodeProjectArchive(captured.text).data.notebook.library.length,0);
+ assert.equal(captured.summary.workspaceSchemaRestorable,false);
+});
+test("different registered bibliographic metadata with same projected title is a capture conflict",()=>{
+ const f=fixture(),snapshot={...f.snapshot,works:f.snapshot.works.map(w=>({...w,publisher:"Editorial diferente QA"}))};
+ assert.throws(()=>captureProjectArchive({...f,snapshot}),{code:"CONFLICT"});
+});

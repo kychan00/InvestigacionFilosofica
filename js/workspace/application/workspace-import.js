@@ -22,7 +22,7 @@ export function planWorkspaceImport(options){return planImport(options,false);}
 export function planArchivedWorkspaceImport(options){return planImport(options,true);}
 function planImport({text,targetScope,allocateId,mappings=[],targetCatalog=[]},archiveMode){
   const {data,summary}=decodeWorkspaceBackup(text),scope={...validateScope(targetScope)};
-  if(!summary.restorable)fail("UNSUPPORTED","El respaldo contiene versiones de bloque desconocidas.");
+  if(!(archiveMode?summary.archiveRestorable:summary.restorable))fail("UNSUPPORTED","El respaldo contiene versiones de bloque desconocidas.");
   if(equal(scope,data.scope))fail("INVALID","Seleccione un ámbito nuevo distinto del origen.");
   if(typeof allocateId!=="function"||!Array.isArray(mappings)||!Array.isArray(targetCatalog))fail("INVALID","Configuración de importación inválida.");
   const source=data.confirmed,pageMap=new Map(),blockMap=new Map(),checkpointMap=new Map(),used=new Set();
@@ -67,7 +67,7 @@ function planImport({text,targetScope,allocateId,mappings=[],targetCatalog=[]},a
   }
   const unresolved=[...external].filter(([k])=>!choices.has(k)).map(([,e])=>({ref:{...e.ref},requiredNoteRevisions:[...e.revisions]}));
   const unresolvedPages=[...missingPages.values()].map(ref=>({...ref}));
-  const report={...summary,unresolved,unresolvedPages,targetScope:scope,...(archiveMode?{unavailable}:{}),ready:unresolved.length===0&&unresolvedPages.length===0};
+  const report={...summary,unresolved,unresolvedPages,targetScope:scope,...(archiveMode?{unavailable,restorable:summary.archiveRestorable}:{}),ready:unresolved.length===0&&unresolvedPages.length===0};
   const idMap={pages:[...pageMap],blocks:[...blockMap],checkpoints:[...checkpointMap]};
   if(!report.ready)return freeze({report,idMap,confirmed:null,recovery:null});
   function remap(ref){return ref.kind==="page"?{kind:"page",...scope,id:pageMap.get(ref.id)}:{...choices.get(key(ref))};}

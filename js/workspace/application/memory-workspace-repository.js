@@ -190,13 +190,14 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
       if(typeof archiveFixture!=="boolean")fail("INVALID","Modo de importación inválido.");
       if(archiveFixture&&stores.size!==0)fail("READ_ONLY","El archivo requiere un repositorio sintético aislado y vacío.");
       const plan=(archiveFixture?planArchivedWorkspaceImport:planWorkspaceImport)({text,targetScope,allocateId,mappings,targetCatalog});
-      if(plan.report.ready)importPlans.set(plan,key);
+      if(plan.report.ready)importPlans.set(plan,{key,archiveFixture});
       return plan;
     },
     commitImport(plan){
-      const key=importPlans.get(plan);
-      if(!key||!plan.report.ready)fail("INVALID","Plan de importación no autorizado por este repositorio.");
-      if(stores.has(key))fail("CONFLICT","El ámbito de destino ya existe.");
+      const permit=importPlans.get(plan);
+      if(!permit||!plan.report.ready)fail("INVALID","Plan de importación no autorizado por este repositorio.");
+      const {key,archiveFixture}=permit;
+      if(stores.has(key)||archiveFixture&&stores.size!==0)fail("CONFLICT","El ámbito de destino ya existe.");
       const scope=plan.report.targetScope,c=plan.confirmed;
       const pages=createPageTree(c.pages),blocks=new Map(),structures=new Map();
       for(const d of c.documents){
@@ -204,7 +205,7 @@ export function createMemoryWorkspaceRepository({synthetic,roots,clock=()=>Date.
         structures.set(d.pageId,d.structureRevision);
         for(const b of model.snapshot())blocks.set(b.id,Object.freeze({...b,lastOperationId:null,updatedAt:null}));
       }
-      const entry={scope,pages,blocks,status:"active",workspaceVersion:1,structures,lastStructural:new Map(),checkpoints:new Map(c.checkpoints.map(h=>[h.id,h])),lastRestore:new Map(),treeRevision:c.treeRevision,lastTree:null};
+      const entry={scope,pages,blocks,status:archiveFixture?"paused":"active",workspaceVersion:1,structures,lastStructural:new Map(),checkpoints:new Map(c.checkpoints.map(h=>[h.id,h])),lastRestore:new Map(),treeRevision:c.treeRevision,lastTree:null};
       stores.set(key,entry);importPlans.delete(plan);
       return Object.freeze({status:"confirmed",synthetic:true,scope,report:plan.report,recovery:plan.recovery});
     },

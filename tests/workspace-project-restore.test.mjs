@@ -83,3 +83,10 @@ test("pending content and operation evidence are not applied by restore",()=>{
  assert.equal(r.session.readBackup().documents[0].blocks.find(b=>b.type==="paragraph").payload.content[0].text,"Confirmado QA");
  assert.equal(r.recovery.drafts[0].draft.content[0].text,"Pendiente QA");assert.equal(r.recovery.drafts[0].blockId,newId(p,"block","draft"));assert.equal(r.recovery.requiresReview,true);r.close();
 });
+
+test("restored workspace is an inspection fixture, not a writable document repository",()=>{
+ const f=fixture(),p=prepare(f),r=p.confirm({confirmed:true}),before=r.session.readBackup();
+ const b=before.documents[0].blocks[0];
+ assert.throws(()=>r.session.saveBlock({operationId:"edit",blockId:b.id,expectedRevision:b.revision,payload:b.payload}),{code:"READ_ONLY"});
+ assert.deepEqual(r.session.readBackup(),before);r.close();
+});
