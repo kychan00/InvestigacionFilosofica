@@ -155,3 +155,8 @@ Núcleo compartido con 06A; opt-in de sesión, lectura puntual de fichas por ID,
 ## 06B.3c.1 — interfaz de consulta autorizada (primer corte)
 
 Vista compartida de lecturas y bibliografía, adaptador sin escritor vinculado a generación vigente y opt-in SDK de QA. Retirada en invalidación, estados desconocidos separados de campos explícitamente vacíos; mismo PresentationHost y editor. Cuatro unitarios diferidos. Próximo 06B.3c.2 fixture y escenarios browser de privacidad/reconciliación, auditoría de montaje; 06B.4 escritura y recuperación siguen pendientes. No CI ni producción.
+
+
+## 06B.3c.2 — escenarios SDK de navegador
+
+Fixture autorizada activada, escenario opt-in independiente después del original, relectura de cambios externos, retirada de DOM/campos retenidos, offline/reconnect, aislamiento de cuenta/proyecto, revocación y eliminación. Continuidad Tiptap y modos PresentationHost, sin controles de escritura. Escenario adicional en runner existente (ambos motores), no ejecutado ni contabilizado como unitario/emulador independiente. Próximo 06B.3c.3 auditoría visual y de ciclo de vida. Sin CI/producción.

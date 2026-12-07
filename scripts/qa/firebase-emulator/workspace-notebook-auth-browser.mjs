@@ -12,6 +12,7 @@ import {notebookLoopbackAddress} from "./workspace-notebook-auth-client.mjs";
 import {createRichLabServer} from "../workspace-editor-spike/lab-server.mjs";
 import {assertFixtureAbsent,assertRetiredNode} from "../workspace-editor-spike/browser-privacy-assertions.mjs";
 import {newResearchNote} from "../../../js/research-notes-model.js";
+import {runAuthorizedReadingsBrowserScenario} from "./workspace-authorized-readings-browser.mjs";
 const projectId="demo-workspace-validation",project="qa-project",otherProject="qa-project-other";
 const a=notebookLoopbackAddress(process.env.FIREBASE_AUTH_EMULATOR_HOST),f=notebookLoopbackAddress(process.env.FIRESTORE_EMULATOR_HOST);
 const allowedEmulators=new Set(["http://127.0.0.1:"+a.port,"http://127.0.0.1:"+f.port]);
@@ -204,9 +205,12 @@ try{
  await seed.env.withSecurityRulesDisabled(async ctx=>setDoc(doc(ctx.firestore(),...rootPath),{title:"Proyecto QA",status:"active"}));
  await login(users[0]);await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
  assert.equal(await editor.innerText(),draft);
+ // Preserve the complete original scenario before exercising the opt-in route.
+ await page.close();
+ await runAuthorizedReadingsBrowserScenario({context,origin,seed,auth,users,password,project,otherProject,errors});
  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
  for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
- console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));
+ console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser and opt-in readings, owner isolation, reconciliation and local cleanup"}));
 }finally{
  await context?.close();await browser?.close();
  if(server){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
