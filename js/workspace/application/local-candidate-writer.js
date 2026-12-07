@@ -42,15 +42,20 @@ export function createLocalCandidateWriter({scope,pageId,openJournal,allocateId,
   }
   return !stopped&&!error&&[...slots.values()].every(s=>equal(s.desired,s.persisted));
  }
+ // A new offer can arrive during promise settlement or notification. Never
+ // report the old drain as a confirmation of the newer desired evidence.
+ function confirmedDrain(flight){
+  return flight.then(ok=>ok&&!stopped&&!closed&&!error&&!task&&[...slots.values()].every(s=>equal(s.desired,s.persisted)));
+ }
  function flush(){
   if(stopped||closed||error)return Promise.resolve(false);
-  if(task)return task;
+  if(task)return confirmedDrain(task);
   task=Promise.resolve().then(drain).finally(()=>{
    task=null;
    // An offer can arrive between drain's last check and promise settlement.
    if(!stopped&&!closed&&!error&&[...slots.values()].some(s=>!equal(s.desired,s.persisted)))void flush();
    notify();
-  });notify();return task;
+  });const flight=task;notify();return confirmedDrain(flight);
  }
  function retry(){if(stopped||closed||!error||error==="CONFLICT"||task)return Promise.resolve(false);error=null;return flush();}
  function canDetach(){return closed||!task&&!error&&[...slots.values()].every(s=>equal(s.desired,s.persisted));}

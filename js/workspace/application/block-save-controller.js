@@ -33,7 +33,24 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     return Object.freeze({closed,pending:blocks.filter(b=>b.pending).length,saving:inFlight!==null,blocks:Object.freeze(blocks)});
   }
   // Observers may fail; acknowledgement semantics must not depend on rendering.
-  function notify(){if(!closed){const next=status();for(const observer of [...observers]){try{observer(next);}catch{/* Recovery observer failure must not alter remote acknowledgement. */}}try{onChange(next);}catch{/* UI failure is not a repository failure. */}}}
+  let notifying=false,notificationPending=false;
+  function notify(){
+    if(closed)return;
+    notificationPending=true;if(notifying)return;
+    notifying=true;
+    try{
+      while(notificationPending&&!closed){
+        notificationPending=false;
+        const next=status();
+        for(const observer of [...observers]){
+          if(closed||notificationPending)break;
+          if(!observers.has(observer))continue;
+          try{observer(next);}catch{/* Recovery observer failure must not alter remote acknowledgement. */}
+        }
+        if(!closed&&!notificationPending){try{onChange(next);}catch{/* UI failure is not a repository failure. */}}
+      }
+    }finally{notifying=false;notificationPending=false;}
+  }
   function subscribe(observer){current();if(typeof observer!=="function")fail("INVALID","Observador inválido.");observers.add(observer);return ()=>observers.delete(observer);}
   function deadline(e){return Math.min(e.last+debounceMs,e.first+maxWaitMs);}
   function schedule(){
@@ -58,6 +75,7 @@ export function createBlockSaveController({session,scope,pageId,confirmed,alloca
     const validated=validateBlockSave({operationId:"validate",blockId:id,expectedRevision:e.base.revision,payload},e.base,owner);
     if(e.draft!==null&&equalRepositoryPayload(e.draft,validated))return false;
     if(!e.sent&&e.state!=="conflict"&&equalRepositoryPayload(e.base.payload,validated)){
+      if(e.draft===null&&e.state==="clean")return false;
       e.draft=null;e.first=e.last=null;e.failure=null;e.state="clean";schedule();notify();return true;
     }
     const now=scheduler.now();

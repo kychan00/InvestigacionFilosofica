@@ -27,3 +27,8 @@ Scope: PR 426, baseline 585b5ab. QA only. This is a static review, not a passed 
 - Retired Tiptap surfaces reject document-changing transactions and late commands, clipboard and composition callbacks; teardown cancels pending composition completion before attempting selection memory. Selection-memory failure cannot prevent editor destruction.
 - Recovery keeps the latest complete bounded candidate if a newer capture exceeds the budget or is invalid, and marks that the evidence is incomplete. A finished/discarded episode resets the incomplete flag; this evidence is not replayable. The legacy oversized-envelope fallback remains explicitly incomplete.
 - Three additional recovery regressions written. No workflow or tests launched; real native IME and teardown behavior remain unverified for this cut. Persistent CAS and storage rules unchanged.
+
+## G5.8 — Deferred save and local writer review
+- Local text and candidate flush now recheck settlement after promise finalization and observer callbacks; newly staged evidence cannot inherit an older positive result. No additional remote writes or CAS schema changes.
+- Save controller coalesces reentrant notifications, skips removed observers, and stops publication if a subscriber closes the controller. An already-clean identical payload does not generate another notification.
+- Four regressions written for settlement races and observer closure/reentrancy. IndexedDB/journal authorization and CAS contracts inspected, not changed in this cut. No tests or workflow executions; runtime confirmation deferred.

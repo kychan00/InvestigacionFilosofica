@@ -36,3 +36,18 @@ test("observer exception never changes confirmed result",async()=>{const {c}=set
 test("paused autosave preserves deadlines and permits explicit flush",async()=>{const {c,clock,calls}=setup();c.stage("b",payload("draft"));c.setAutoSaveEnabled(false);await clock.advance(20000);assert.equal(calls.length,0);assert.equal(clock.count(),0);assert.equal(await c.flush("b"),true);c.stage("c",payload("later"));await clock.advance(20000);assert.equal(calls.length,1);c.setAutoSaveEnabled(true);await clock.advance(0);assert.equal(calls.length,2);assert.equal(c.status().pending,0);});
 test("pause during flight retains later draft until resumed, no duplicate write",async()=>{const s=setup({delay:true}),{c,clock,calls}=s;c.stage("b",payload("first"));await clock.advance(1250);c.setAutoSaveEnabled(false);c.stage("b",payload("second"));s.complete(0);await clock.advance(20000);assert.equal(calls.length,1);assert.equal(c.comparison("b").draft.content[0].text,"second");c.setAutoSaveEnabled(true);await clock.advance(0);assert.equal(calls.length,2);assert.equal(calls[1].expectedRevision,2);s.complete(1);await clock.advance(0);assert.equal(c.status().pending,0);});
 test("pause and resume never automatically retry a conflict",async()=>{const {c,repo,clock,calls}=setup();repo.connect({uid:"A",emailVerified:true},scope).saveBlock({operationId:"other",blockId:"b",expectedRevision:1,payload:payload("remote")});c.stage("b",payload("local"));await clock.advance(1250);assert.equal(state(c),"conflict");c.setAutoSaveEnabled(false);c.setAutoSaveEnabled(true);await clock.advance(20000);assert.equal(calls.length,1);assert.equal(c.comparison("b").draft.content[0].text,"local");});
+
+test("closed controller does not publish a stale notification to later observers",()=>{
+ const events=[],{c}=setup({onChange:()=>events.push("ui")});
+ c.subscribe(()=>{events.push("first");c.close({discardPending:true});});
+ c.subscribe(()=>events.push("late"));
+ c.stage("b",payload("draft"));
+ assert.deepEqual(events,["first"]);assert.equal(c.status().closed,true);
+});
+test("reentrant stage publishes only the current state to subsequent observers",()=>{
+ const {c}=setup(),seen=[];let once=false;
+ c.subscribe(()=>{if(!once){once=true;c.stage("c",payload("second"));}});
+ c.subscribe(status=>seen.push(status.pending));
+ c.stage("b",payload("first"));
+ assert.deepEqual(seen,[2]);assert.equal(c.status().pending,2);
+});

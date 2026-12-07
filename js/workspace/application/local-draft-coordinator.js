@@ -69,13 +69,16 @@ export function createLocalDraftCoordinator({controller,journal,sessionId,enable
     }
     return !closed&&!revoking&&!error&&settled();
   }
+  // Recheck after finalization and synchronous notifications: a newer
+  // capture may have scheduled another transaction since drain returned.
+  function confirmedDrain(flight){return flight.then(ok=>ok&&!closed&&!revoking&&!error&&!task&&settled());}
   function flush(){
     if(closed||revoking||error)return Promise.resolve(false);
     clearTimer();
-    if(task)return task;
+    if(task)return confirmedDrain(task);
     // Deferral ensures task is installed before a synchronous port can fail.
     task=Promise.resolve().then(drain).finally(()=>{task=null;if(!error&&!settled())schedule(true);notify();});
-    notify();return task;
+    const flight=task;notify();return confirmedDrain(flight);
   }
   function retry(){
     if(closed||revoking||closing||task||!error||error==="CONFLICT")return Promise.resolve(false);

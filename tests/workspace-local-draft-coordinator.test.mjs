@@ -6,7 +6,7 @@ import {createLocalDraftCoordinator} from "../js/workspace/application/local-dra
 const scope={scopeKind:"personal"},payload=text=>({content:[{text}]});
 const block=id=>({id,pageId:"p",type:"paragraph",typeVersion:1,status:"active",revision:1,payload:payload("base")});
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
-function setup({delayLocal=false,delayRemote=false}={}){
+function setup({delayLocal=false,delayRemote=false,onChange}={}){
  let seq=0,raw=null,clock=0,timerId=0,localError=false;const timers=new Map(),writes=[],waiting=[],remote=[],local=[];
  const scheduler={now:()=>clock,set(fn,ms){timers.set(++timerId,{fn,ms});return timerId;},clear(id){timers.delete(id);}};
  const commit=op=>({status:"confirmed",block:{...block(op.blockId),revision:op.expectedRevision+1,lastOperationId:op.operationId,payload:op.payload}});
@@ -18,7 +18,7 @@ function setup({delayLocal=false,delayRemote=false}={}){
    const {next,result}=decide(raw);raw=next;writes.push(next);return result;
  }};
  const journal=createLocalDraftJournal({port,uid:"A",scope,sessionId:"tab",enabled:true,isAuthorized:()=>true,allocateVersionId:()=>"v-"+(++seq)});
- const coordinator=createLocalDraftCoordinator({controller:c,journal,sessionId:"tab",enabled:true,scheduler});
+ const coordinator=createLocalDraftCoordinator({controller:c,journal,sessionId:"tab",enabled:true,scheduler,onChange});
  return {c,coordinator,remote,waiting,local,writes,timers,get raw(){return raw;},setError(v){localError=v;},ack(i){waiting[i].resolve(commit(waiting[i].op));},entry(){return raw?JSON.parse(raw).entries[0]:null;}};
 }
 test("capture is opt-in and no network writes are initiated by recovery",async()=>{
@@ -97,3 +97,16 @@ test("revocation can detach a failed writer with evidence",async()=>{
 });
 
 test("detach preflight leaves a pending coordinator subscribed and writable",async()=>{const s=setup();s.c.stage("a",payload("one"));assert.equal(s.coordinator.canDetach(),false);assert.equal(s.coordinator.detachSettled(),false);s.c.stage("a",payload("two"));await s.coordinator.flush();assert.equal(s.coordinator.canDetach(),true);assert.equal(s.entry().snapshot.blocks[0].draft.content[0].text,"two");});
+
+test("local flush does not confirm a new draft staged during settlement notification",async()=>{
+ let s,armed=false,staged=false;
+ s=setup({delayLocal:true,onChange:status=>{
+  if(armed&&!staged&&status.state==="protected"){staged=true;s.c.stage("a",payload("later"));}
+ }});
+ s.c.stage("a",payload("first"));const first=s.coordinator.flush();await Promise.resolve();
+ armed=true;s.local[0].resolve();
+ assert.equal(await first,false);assert.equal(staged,true);assert.equal(s.coordinator.status().state,"pending");
+ const latest=s.coordinator.flush();await Promise.resolve();assert.equal(s.local.length,2);
+ s.local[1].resolve();assert.equal(await latest,true);
+ assert.equal(s.entry().snapshot.blocks[0].draft.content[0].text,"later");
+});
