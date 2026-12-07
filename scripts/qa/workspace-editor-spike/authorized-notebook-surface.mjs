@@ -40,7 +40,7 @@ function clearOpenedNode(item){if(!item)return;if(item.reading)clearRetiredReadi
 function mountReadings(){
  if(!includeReadings||disposed||session.ended)return;
  const current=session.current;if(!current||disposed||session.ended)return;
- const next=createAuthorizedReadingView({session,onEdit:editPanel?ref=>{if(disposed||host.state||reading||!ui.canSuspend()||editing())return false;picker.close();search.setAttribute("aria-expanded","false");return editPanel.begin(ref);}:null,onConsult(row,opener){
+ const next=createAuthorizedReadingView({session,onEdit:editPanel?ref=>{if(disposed||host.state||reading||readController?.state!=="ready"||!readController.online||!ui.canSuspend()||editing())return false;picker.close();search.setAttribute("aria-expanded","false");return editPanel.begin(ref);}:null,onConsult(row,opener){
   if(disposed||reading||readController?.state!=="ready"||session.ended||host.state||editing()||!ui.canSuspend())return false;
   try{if(session.current!==current||disposed||session.ended)return false;}catch{return false;}
   picker.close();search.setAttribute("aria-expanded","false");
@@ -132,11 +132,14 @@ readController=createAuthorizedNotebookReadController({session,online:!observeNe
  if(editPanel)editPanel.sync();
 }});
 function load(){return readController.load();}
-function syncEditControls(){if(disposed||session.ended)return;const busy=editing();reload.disabled=busy||reading||!readController.online||readController.state==="denied";search.disabled=busy||readController.state!=="ready"||!!host.state||!readingView;if(change)change.disabled=reload.disabled;if(projectSwitch)projectSwitch.disabled=busy;}
+function syncEditControls({restoreFocus=false}={}){if(disposed||session.ended)return;const busy=editing();reload.disabled=busy||reading||!readController.online||readController.state==="denied";search.disabled=busy||readController.state!=="ready"||!!host.state||!readingView;if(change)change.disabled=reload.disabled;if(projectSwitch)projectSwitch.disabled=busy;
+ if(!busy&&!readingView&&!reading&&readController.online&&readController.state!=="denied")status.textContent="Actualice la lectura para volver a consultar.";
+ if(restoreFocus)(readingSlot.querySelector("button:not([disabled])")??(!reload.disabled?reload:status)).focus({preventScroll:true});
+}
 if(fixtureReadingWrite!==null){
  if(!includeReadings||typeof fixtureReadingWrite!=="function")throw Error("Explicit reading fixture required");
  writeRecovery=createAuthorizedReadingWriteRecovery({session,write:fixtureReadingWrite,refresh:load});
- editPanel=createAuthorizedReadingEditPanel({session,recovery:writeRecovery,onChange:syncEditControls,canReview:()=>readController.online});
+ editPanel=createAuthorizedReadingEditPanel({session,recovery:writeRecovery,onChange:syncEditControls,canReview:()=>readController.online&&!["reading","denied"].includes(readController.state)});
 }
 const label=document.createElement("p");label.textContent=labelText;
 const controls=document.createElement("div");controls.className="if-ws-editor-tools";controls.append(...(projectSwitch?[projectSwitch]:[]),search,reload,...(change?[change]:[]),...(renew?[renew]:[]),revoke);

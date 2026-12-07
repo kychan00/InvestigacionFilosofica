@@ -295,8 +295,12 @@ try{
   const editRegion=page.getByRole("region",{name:"Edición autorizada de seguimiento",exact:true});
   await readRegion.getByRole("button",{name:"Editar seguimiento",exact:true}).click();
   const readingEditor=await page.locator(".if-ws-rich-document .tiptap").elementHandle();
-  await editRegion.getByLabel("Página actual",{exact:true}).fill("30");await editRegion.getByLabel("Total de páginas",{exact:true}).fill("100");
+  await editRegion.getByLabel("Página actual",{exact:true}).fill("101");await editRegion.getByLabel("Total de páginas",{exact:true}).fill("100");
+  await editRegion.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
+  await editRegion.getByText("Revise las páginas y los datos del seguimiento.",{exact:true}).waitFor();
+  await editRegion.getByLabel("Página actual",{exact:true}).fill("30");
   await btn("Simular cambio concurrente").click();await editRegion.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
+  await readRegion.waitFor({state:"detached"});
   await editRegion.getByRole("button",{name:"Revisar estado actual",exact:true}).click();
   await editRegion.getByText("El estado actual difiere de la intención.",{exact:true}).waitFor();
   await editRegion.getByRole("button",{name:"Editar desde estado actual",exact:true}).click();
@@ -306,7 +310,10 @@ try{
   await editRegion.getByText("No se ha establecido el resultado histórico de la operación.",{exact:true}).waitFor();
   await editRegion.getByText("El estado actual coincide con la intención.",{exact:true}).waitFor();
   assert.equal(await editRegion.getByRole("button",{name:"Editar desde estado actual",exact:true}).count(),0);
-  await page.setViewportSize({width:320,height:900});await overflow();
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+  }
   await editRegion.getByRole("button",{name:"Cerrar revisión",exact:true}).click();
   assert.equal(await page.locator(".if-ws-rich-document .tiptap").evaluate((n,p)=>n===p,readingEditor),true);await readingEditor.dispose();
   await readRegion.getByText("Página 75 de 100 · 75 %",{exact:true}).waitFor();

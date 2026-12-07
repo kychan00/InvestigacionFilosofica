@@ -18,7 +18,7 @@ export function createAuthorizedReadingEditPanel({recovery,session,onChange=()=>
   try{renderLife.reset();}finally{for(const child of Array.from(element.children))clearRetiredReadingContent(child);element.replaceChildren();element.hidden=true;}
  }
  function button(text,fn,disabled=false){
-  const b=E("button",{className:"if-ui-button if-ui-button--secondary",text,attrs:{disabled}});renderLife.listen(b,"click",fn);return b;
+  const b=E("button",{className:"if-ui-button if-ui-button--secondary",attrs:{disabled},children:[E("span",{className:"if-ui-button-label",text})]});renderLife.listen(b,"click",fn);return b;
  }
  function heading(text){const h=E("h3",{text,attrs:{tabindex:-1}});element.append(h);return h;}
  function controls(...buttons){element.append(E("div",{className:"if-ws-reading-actions",children:buttons}));}
@@ -40,7 +40,7 @@ export function createAuthorizedReadingEditPanel({recovery,session,onChange=()=>
    let state;try{if(!current.validity.valid||!total.validity.valid)throw Error("invalid");state=validateReadingState({role:role.value||null,status:status.value||null,currentPage:page(current.value),totalPages:page(total.value)});}
    catch{feedback.textContent="Revise las páginas y los datos del seguimiento.";return;}
    const flight=recovery.submit(state);sync();
-   try{await flight;}catch{/* no raw errors or stale form restoration */}
+   try{await flight;}catch{if(!disposed&&feedback.isConnected)feedback.textContent="No se pudo preparar la edición vigente.";}
    if(!disposed)sync();
   }),button("Cancelar seguimiento",discard));onChange();h.focus();
  }
@@ -48,9 +48,10 @@ export function createAuthorizedReadingEditPanel({recovery,session,onChange=()=>
   if(disposed)return;
   const phase=recovery.phase;
   if(phase==="editing"){onChange();return;}
+  const focused=element.contains(doc.activeElement);
   clear();
-  if(phase==="idle"||phase==="closed"){onChange();return;}
-  element.hidden=false;heading("Recuperación de seguimiento");
+  if(phase==="idle"||phase==="closed"){onChange();if(focused&&phase==="idle")onChange({restoreFocus:true});return;}
+  element.hidden=false;const h=heading("Recuperación de seguimiento");
   const message=E("p",{attrs:{role:"status","aria-live":"polite"}});element.append(message);
   if(phase==="saving"||phase==="reviewing"){
    message.textContent=phase==="saving"?"Confirmando escritura de prueba…":"Consultando estado actual…";
@@ -64,7 +65,7 @@ export function createAuthorizedReadingEditPanel({recovery,session,onChange=()=>
    element.append(E("p",{text:status}),E("dl",{className:"if-ws-notebook-consultation-details",children:[...[[ "Estado original",result.base],["Su intención",result.intended],["Estado actual",result.current]].flatMap(([name,state])=>[E("dt",{text:name}),E("dd",{text:describe(state)})])]}));
    controls(...(result.canEdit?[button("Editar desde estado actual",()=>{try{form(recovery.reopen());}catch{sync();}})]:[]),button("Cerrar revisión",discard));
   }
-  onChange();
+  onChange();if(focused)h.focus({preventScroll:true});
  }
  life.addCleanup(session.subscribeInvalidation(()=>sync()));
  return Object.freeze({element,begin(ref){if(disposed||recovery.phase!=="idle")return false;form(recovery.begin(ref));return true;},sync,

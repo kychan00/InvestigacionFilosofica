@@ -66,3 +66,30 @@ test("refresh invalidates unsubmitted editor and malformed acknowledgment stays 
  r.begin(ref);await refresh();assert.equal(r.phase,"idle");await assert.rejects(r.submit(state),{code:"CONFLICT"});assert.equal(calls.length,0);
  r.begin(ref);assert.equal(await r.submit(different),"ACK_UNKNOWN");assert.equal(calls.length,1);r.close();
 });
+
+test("in-flight write retires current projection immediately and cannot be submitted twice",async()=>{
+ let finish;
+ const {session,recovery:r,calls}=fixture({write:()=>new Promise(resolve=>{finish=resolve;})});
+ r.begin(ref);const flight=r.submit(state);
+ assert.equal(session.current,null);assert.equal(r.phase,"saving");
+ await assert.rejects(r.submit(different),{code:"CONFLICT"});
+ assert.throws(()=>r.discard(),{code:"CONFLICT"});
+ assert.equal(calls.length,1);finish({status:"updated",requiresFreshRead:true});await flight;
+ assert.equal(r.phase,"awaitingReview");
+});
+test("acknowledged change followed by older revision is not a safe recovery base",async()=>{
+ const {recovery:r}=fixture({next:base});
+ r.begin(ref);await r.submit(state);
+ const review=await r.review();assert.equal(review.status,"incompatibleBase");assert.equal(review.canEdit,false);
+ assert.throws(()=>r.reopen(),{code:"READ_ONLY"});
+});
+test("revocation at pre-dispatch invalidation prevents dispatch",async()=>{
+ const {session,recovery:r,calls}=fixture();
+ session.subscribeInvalidation(()=>{if(!session.ended)session.revoke();});
+ r.begin(ref);assert.equal(await r.submit(state),"closed");assert.equal(calls.length,0);
+});
+test("explicitly failed refresh cannot publish a recovery review",async()=>{
+ const {session,refresh}=fixture();
+ const r=create({session,write:async()=>{throw err("ACK_UNKNOWN");},refresh:async()=>{await refresh();return false;}});
+ r.begin(ref);await r.submit(state);assert.equal(await r.review(),null);assert.equal(r.phase,"awaitingReview");
+});

@@ -33,12 +33,14 @@ export function createAuthorizedReadingWriteRecovery({session,write,refresh}){
   const next=openAuthorizedReadingEditIntent({session,ref});
   const base=next.getBase();intent=next;phase="editing";return base;
  }
- function state(){requireOwner();return phase;}
  async function submit(state){
   requireOwner();if(phase!=="editing"||!intent)fail("CONFLICT","Edición no disponible.");
   const base=intent.getBase(),command=intent.prepare(state);
   const attempt={base,command,outcome:null};
   pending=attempt;intent.close();intent=null;phase="saving";
+  // Retire the old projection before dispatch, not after the network settles.
+  session.invalidate();
+  if(!owner()||pending!==attempt)return "closed";
   let outcome;
   try{
    const ack=await write(command);
@@ -51,7 +53,7 @@ export function createAuthorizedReadingWriteRecovery({session,write,refresh}){
   }
   if(!owner()||pending!==attempt)return "closed";
   attempt.outcome=outcome;phase="awaitingReview";
-  // Never keep the old projection available after a dispatched write.
+  // A read started by another consumer during the write is also stale.
   session.invalidate();
   return owner()?outcome:"closed";
  }
@@ -60,8 +62,9 @@ export function createAuthorizedReadingWriteRecovery({session,write,refresh}){
   const attempt=pending,prior=session.current;
   phase="reviewing";
   try{
-   await refresh();
+   const refreshed=await refresh();
    if(!owner()||pending!==attempt)return null;
+   if(refreshed===false)fail("OFFLINE","Lectura nueva no confirmada.");
    const projection=session.current;
    if(!projection||projection===prior||typeof projection.readingGet!=="function")fail("OFFLINE","Lectura nueva no confirmada.");
    let row;
@@ -75,7 +78,8 @@ export function createAuthorizedReadingWriteRecovery({session,write,refresh}){
    const matches=!!current&&equal(current.state,attempt.command.state);
    // Same revision but different base, or a revision moving backwards, is
    // not a safe new base (e.g. restore or incompatible observation).
-   const coherent=!!current&&current.revision>=attempt.base.revision&&
+   const minimumRevision=attempt.base.revision+(attempt.outcome==="updated"?1:0);
+   const coherent=!!current&&current.revision>=minimumRevision&&
     (current.revision!==attempt.base.revision||equal(current,attempt.base));
    const canEdit=coherent&&row.projectStatus==="active"&&!matches;
    reviewed=Object.freeze({outcome:attempt.outcome,historicalOutcome:["updated","unchanged"].includes(attempt.outcome)?"acknowledged":"notEstablished",
@@ -98,7 +102,8 @@ export function createAuthorizedReadingWriteRecovery({session,write,refresh}){
   const result=getReview();if(!result.canEdit)fail("READ_ONLY","No se puede trasladar esta edición.");
   const next=openAuthorizedReadingEditIntent({session,ref:pending.command.ref});
   const base=next.getBase();
-  if(base.revision!==result.currentRevision||!equal(base.state,result.current)){next.close();fail("CONFLICT","La consulta cambió.");}
+  const command=next.prepare(base.state);
+  if(command.expectedActivationId!==pending.command.expectedActivationId||command.expectedEpoch!==pending.command.expectedEpoch||base.revision!==result.currentRevision||!equal(base.state,result.current)){next.close();fail("CONFLICT","La consulta cambió.");}
   // Only an explicit new submit can choose the state. Do not carry the
   // previous proposed state into the new request automatically.
   pending=null;reviewed=null;reviewProjection=null;intent=next;phase="editing";return base;

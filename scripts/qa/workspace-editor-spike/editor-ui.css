@@ -179,3 +179,7 @@ html[data-authorized-readings="true"] #spike :is(input,select,textarea,button){b
 html[data-authorized-readings="true"] .if-ws-notebook-main>.if-ws-editor-tools{display:flex;flex-wrap:wrap;gap:.4rem;}
 html[data-authorized-readings="true"] .if-ws-notebook-consultation :is(dt,dd){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
 @media(max-width:600px){html[data-authorized-readings="true"] #spike>label{display:flex;flex-wrap:wrap;max-inline-size:100%;margin-inline:0;}html[data-authorized-readings="true"] [aria-label="Autenticación de prueba"]:not([hidden]){flex-direction:column;align-items:stretch;}html[data-authorized-readings="true"] .if-ws-notebook-main>.if-ws-editor-tools{flex-direction:column;align-items:stretch;}}
+
+/* 06B.4e: independent edit panel shares the same bounded fields as the list. */
+html[data-authorized-readings="true"] .if-ws-reading-form :is(input,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+html[data-authorized-readings="true"] .if-ws-reading-form :is(h3,p,dd,dt){margin:.2rem 0;min-inline-size:0;overflow-wrap:anywhere;}
