@@ -91,7 +91,28 @@ if(initialRecovery){
 main.append(controls,picker.element,recoveredPanel,ui.element,inlineSlot);if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
-function destroy(){if(disposed)return;disposed=true;readController.destroy();for(const field of recoveredPanel.querySelectorAll("textarea"))field.value="";recoveredPanel.replaceChildren();scrub("closed");session.destroy();try{picker.destroy();}finally{try{const editable=ui.element.querySelector(".tiptap");try{ui.destroy();}finally{editable?.replaceChildren();ui.element.replaceChildren();}}finally{host.destroy();container.remove();}life.dispose();onDispose();}}}
+ function destroy(){
+  if(disposed)return;
+  disposed=true;
+  readController.destroy();
+  for(const field of recoveredPanel.querySelectorAll("textarea"))field.value="";
+  recoveredPanel.replaceChildren();
+  scrub("closed");
+  session.destroy();
+  try{
+   picker.destroy();
+  }finally{
+   try{
+    const editable=ui.element.querySelector(".tiptap");
+    try{ui.destroy();}finally{editable?.replaceChildren();ui.element.replaceChildren();}
+   }finally{
+    host.destroy();
+    container.remove();
+   }
+   life.dispose();
+   onDispose();
+  }
+ }
 life.listen(window,"pagehide",destroy,{once:true});
 if(observeNetwork){
  life.listen(window,"offline",()=>{if(!disposed&&!session.ended)readController.disconnect();});

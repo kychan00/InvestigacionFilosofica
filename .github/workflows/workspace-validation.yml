@@ -26,6 +26,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - name: Check Workspace module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z -- 'js/workspace/*.js' 'scripts/qa/workspace-editor-spike/*.mjs' 'scripts/qa/firebase-emulator/workspace-*.mjs' | xargs -0 -r -n 1 node --check
       - name: Run all Workspace unit tests
         shell: bash
         run: |
