@@ -102,3 +102,7 @@ Vista sintética de asignaciones existentes y fichas privadas por ID exacto; pro
 ## 06A.4a — contrato de revisión y exportación
 
 Selección por identidad y procedencia, revisión fresca, exclusión explícita de incompletos, aceptación de advertencias, metadatos históricos sin literal. APA texto + manifiesto JSON en memoria; nueve unitarios diferidos. Siguiente 06A.4b interfaz de revisión/descarga; sin producción.
+
+## 06A.4b — interfaz de revisión y entrega
+
+Panel reutilizado en /readings, selección paginada, decisiones explícitas y advertencias, reconfirmación y descarga local APA/JSON, copia con fallback manual; escenario de navegador ampliado, diferido. Siguiente 06A.4c formatos de intercambio y auditoría.

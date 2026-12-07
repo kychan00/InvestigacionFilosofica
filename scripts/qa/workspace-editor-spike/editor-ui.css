@@ -159,3 +159,13 @@ html[data-readings="true"] .if-ws-notebook-consultation dd{margin:0 0 .7rem;whit
 html[data-readings="true"] .if-ws-notebook-consultation dt{font-weight:600;}
 @media(min-width:760px){.if-ws-reading-filters{flex-direction:row;flex-wrap:wrap;align-items:end;}.if-ws-reading-filters>*{flex:1 1 10rem;min-inline-size:0;}}
 @media(max-width:600px){.if-ws-reading-actions:not([hidden]){flex-direction:column;align-items:stretch;}}
+
+/* 06A.4b: review content uses the existing host; no new modal or global layout. */
+.if-ws-reading-export,.if-ws-reading-export-items,.if-ws-reading-export-item{display:flex;flex-direction:column;gap:.55rem;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;box-sizing:border-box;}
+.if-ws-reading-export-item{border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);padding:.65rem;}
+.if-ws-reading-export :is(h3,p){margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-reading-export :is(select,textarea){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-reading-export label{display:flex;gap:.5rem;align-items:start;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-reading-export label>span{min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-reading-export input[type="checkbox"]{flex:0 0 auto;}
+.if-ws-reading-export textarea{min-block-size:9rem;white-space:pre-wrap;overflow-wrap:anywhere;}

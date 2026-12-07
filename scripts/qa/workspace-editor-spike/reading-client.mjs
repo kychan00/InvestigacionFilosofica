@@ -5,7 +5,11 @@ import {createNotebookProjection} from "../../../js/workspace/application/notebo
 import {createSyntheticReadingPlan} from "../../../js/workspace/application/reading-plan.js";
 import {createSyntheticReadingBibliography} from "../../../js/workspace/application/reading-bibliography.js";
 import {createReadingView,createReadingBibliographyArticle} from "../../../js/workspace/components/reading-view.js";
-import {createBlockDocument} from "../../../js/workspace/domain/block-document.js";
+import {createLocalNotebookBlockDocument} from "../../../js/workspace/domain/block-document.js";
+import {createReadingExportView} from "../../../js/workspace/components/reading-export-view.js";
+import {createButton} from "../../../js/shared/ui/button.js";
+import {newResearchNote} from "../../../js/research-notes-model.js";
+import {prepareNotebookCitation,confirmNotebookCitationBlock} from "../../../js/workspace/application/notebook-citation-capture.js";
 import {normalizeWorkBibliography} from "../../../js/research-work-bibliography.js";
 import {createTiptapEditorUI} from "./editor-ui.mjs";
 const uid="reading-lab",scope={scopeKind:"project",projectId:"reading-project"};
@@ -14,7 +18,8 @@ const works=[
  {id:"secondary",title:"Comentario crítico ficticio",type:"book",authors:[{name:"Autora QA",sourceName:"QA, Autora"}]},
  {id:"unknown",title:"Fenomenología ficticia",type:"book"}
 ];
-const snapshot={synthetic:true,uid,projectId:scope.projectId,library:works,works,notes:[],bibliographies:[
+const historicalNote={id:"historical-note",...newResearchNote(works[0],{type:"quote",body:"Fragmento histórico QA reservado.",locator:{type:"page",value:"12"},edition:{year:1980,publisher:"Editorial histórica QA"},bibliography:{kind:"book",title:"Edición histórica ficticia",authors:"QA, A."}})};
+const snapshot={synthetic:true,uid,projectId:scope.projectId,library:works,works,notes:[historicalNote],bibliographies:[
  {id:"primary",...normalizeWorkBibliography({edition:{year:2020,translator:"Traductora QA",publisher:"Editorial privada QA"},bibliography:{kind:"book",title:"Edición privada ficticia",authors:"QA, A."}})}
 ]};
 const projection=createNotebookProjection({uid,scope,snapshot}),plan=createSyntheticReadingPlan({uid,scope,projection}),bibliography=createSyntheticReadingBibliography({uid,scope,snapshot});
@@ -23,7 +28,9 @@ plan.update(ref("primary"),{expectedRevision:0,state:{role:"primary",status:"rea
 plan.update(ref("secondary"),{expectedRevision:0,state:{role:"secondary",status:"toRead",currentPage:null,totalPages:null}});
 const root=document.getElementById("spike"),feedback=document.getElementById("consult"),life=createScopeLifecycle();
 feedback.tabIndex=-1;
-const model=createBlockDocument({scope,pageId:"reading-page"});model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador ficticio de investigación."}]}});
+const model=createLocalNotebookBlockDocument({uid,scope,pageId:"reading-page"});model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador ficticio de investigación."}]}});
+const historicalReview=prepareNotebookCitation({projection,noteRef:{kind:"note",...scope,id:historicalNote.id}});
+model.insertNotebookCitation({id:"historical-citation",descriptor:confirmNotebookCitationBlock({projection,review:historicalReview,confirmed:true}),identity:projection.identity});
 let sequence=0,opened=null;
 const ui=createTiptapEditorUI({model,allocateId:()=>"reading-new-"+(++sequence)});
 const main=document.createElement("div"),inlineSlot=document.createElement("div");main.className="if-ws-reading-main";
@@ -35,12 +42,22 @@ const view=createReadingView({plan,bibliography,onConsult(row,opener){
  if(host.open({id:"reading-bibliography",title:"Consulta bibliográfica",node,opener,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"inline"})){opened={node,saved,opener};feedback.textContent="";}
  else{node.replaceChildren();feedback.textContent="No se pudo abrir la consulta.";}
 }});
-main.append(view.element,inlineSlot,ui.element);
+const exportButton=createButton({label:"Preparar bibliografía",variant:"secondary",onPress(){
+ if(host.state||!ui.canSuspend()){feedback.textContent="Cierre la consulta o termine la edición actual.";return;}
+ const saved=ui.captureConsultationSelection(),panel=createReadingExportView({bibliography,documents:[model]});
+ host.measure(host.element.getBoundingClientRect().width);
+ if(host.open({id:"reading-export",title:"Revisión bibliográfica",node:panel.element,opener:exportButton.element,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"inline"})){
+  opened={node:panel.element,saved,opener:exportButton.element,dispose:()=>panel.destroy()};
+  feedback.textContent="";panel.focus();
+ }else panel.destroy();
+}});
+life.addCleanup(()=>exportButton.destroy());
+main.append(exportButton.element,view.element,inlineSlot,ui.element);
 const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:feedback,canLeaveMain:()=>ui.canSuspend(),onState(state){
- if(!state&&opened){const previous=opened;opened=null;previous.node.replaceChildren();if(document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);}
+ if(!state&&opened){const previous=opened;opened=null;previous.dispose?.();previous.node.replaceChildren();if(document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);}
 }});
 function destroy(){
- try{life.dispose();}finally{try{view.destroy();}finally{try{ui.destroy();}finally{try{opened?.node.replaceChildren();opened=null;host.destroy();}finally{plan.close();bibliography.close();}}}}
+ try{life.dispose();}finally{try{view.destroy();}finally{try{ui.destroy();}finally{try{try{opened?.dispose?.();opened?.node.replaceChildren();}finally{opened=null;host.destroy();}}finally{plan.close();bibliography.close();}}}}
 }
 root.append(host.element);
 try{if(!ui.mount()||!host.mount())throw Error("Reading lab mount unavailable");}catch(error){destroy();throw error;}

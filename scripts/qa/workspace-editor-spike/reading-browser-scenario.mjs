@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 export async function exerciseReadingView({page,base,overflow}){
  await page.setViewportSize({width:1440,height:900});await page.goto(base+"/readings");
  const editor=page.locator(".if-ws-rich-document .tiptap");await editor.waitFor();
@@ -42,6 +43,45 @@ export async function exerciseReadingView({page,base,overflow}){
  await form.getByLabel("Total de páginas",{exact:true}).fill("");
  await form.getByRole("button",{name:"Guardar seguimiento",exact:true}).click();
  await primary.getByText("Página 60 · extensión sin registrar",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Preparar bibliografía",exact:true}).click();
+ const reviewPanel=page.getByRole("region",{name:"Exportación bibliográfica",exact:true});
+ await reviewPanel.getByLabel("Seleccionar · Registro bibliográfico · Ontología ficticia",{exact:true}).check();
+ await reviewPanel.getByLabel("Seleccionar · Ficha privada · Ontología ficticia",{exact:true}).check();
+ await reviewPanel.getByLabel("Seleccionar · Registro bibliográfico · Fenomenología ficticia",{exact:true}).check();
+ await reviewPanel.getByLabel("Seleccionar · Captura histórica · Edición histórica ficticia",{exact:true}).check();
+ await reviewPanel.getByRole("button",{name:"Revisar selección",exact:true}).click();
+ const historical=reviewPanel.getByRole("article",{name:"Captura histórica · Edición histórica ficticia",exact:true});
+ const registered=reviewPanel.getByRole("article",{name:"Registro bibliográfico · Ontología ficticia",exact:true});
+ const privateRow=reviewPanel.getByRole("article",{name:"Ficha privada · Ontología ficticia",exact:true});
+ const incomplete=reviewPanel.getByRole("article",{name:"Registro bibliográfico · Fenomenología ficticia",exact:true});
+ for(const item of [historical,registered,privateRow])await item.getByLabel("Decisión",{exact:true}).selectOption("include");
+ await incomplete.getByLabel("Decisión",{exact:true}).selectOption("exclude");
+ const confirm=reviewPanel.getByRole("button",{name:"Confirmar bibliografía",exact:true});
+ assert.equal(await confirm.isDisabled(),true);
+ await historical.getByLabel("He revisado las advertencias",{exact:true}).check();
+ assert.equal(await confirm.isDisabled(),false);
+ const panelNode=await reviewPanel.elementHandle();
+ for(const mode of ["side","modal","full","inline"]){
+  await page.getByLabel("Abrir en",{exact:true}).selectOption(mode);
+  assert.equal(await reviewPanel.evaluate((n,p)=>n===p,panelNode),true);
+  assert.equal(await historical.getByLabel("Decisión",{exact:true}).inputValue(),"include");
+  assert.equal(await historical.getByLabel("He revisado las advertencias",{exact:true}).isChecked(),true);await overflow();
+ }
+ await confirm.click();
+ const apa=reviewPanel.getByLabel("Bibliografía APA generada",{exact:true});
+ await apa.waitFor();const content=await apa.inputValue();
+ assert.match(content,/1900/);assert.match(content,/1980/);assert.match(content,/2020/);
+ assert.doesNotMatch(content,/Fragmento histórico QA reservado/);
+ for(const [label,name] of [["Descargar APA","bibliografia-apa.txt"],["Descargar revisión JSON","revision-bibliografica.json"]]){
+  const [download]=await Promise.all([page.waitForEvent("download"),reviewPanel.getByRole("button",{name:label,exact:true}).click()]);
+  assert.equal(download.suggestedFilename(),name);
+  const text=await readFile(await download.path(),"utf8");
+  if(name.endsWith(".txt"))assert.equal(text,content);
+  else{const data=JSON.parse(text);assert.equal(data.included.length,3);assert.equal(data.excluded.length,1);assert.doesNotMatch(text,/Fragmento histórico QA reservado/);}
+ }
+ await page.getByRole("button",{name:"Cerrar consulta",exact:true}).click();
+ assert.equal(await panelNode.evaluate(n=>n.textContent),"");await panelNode.dispose();
+ assert.equal(await reviewPanel.count(),0);
  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
   await page.setViewportSize({width,height:900});await overflow();
