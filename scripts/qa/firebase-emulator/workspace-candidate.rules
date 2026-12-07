@@ -38,7 +38,7 @@ service cloud.firestore {
             : next.get('deleting', false) in [true,false]));
     }
     function legacyChild(kind) {
-      return kind in ['subprojects','works','authors','notes','noteBoards','noteLinks'];
+      return kind in ['subprojects','authors','notes','noteBoards','noteLinks'];
     }
     function legacyWritable(uid,pid) {
       let p = getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data;
@@ -272,6 +272,18 @@ service cloud.firestore {
           allow read: if legacyChild(kind) && owner(uid);
           allow create,update: if legacyChild(kind) && ownerWrite(uid) && legacyWritable(uid,pid);
           allow delete: if legacyChild(kind) && ownerWrite(uid) && legacyDeletable(uid,pid);
+        }
+        // Disjoint from legacyChild: overlapping allow would bypass protection.
+        // No client enrollment or reading CAS yet.
+        match /works/{entryId} {
+          allow read: if owner(uid);
+          allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyWritable(uid,pid) && !request.resource.data.keys().hasAny(['wsReading']);
+          allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyWritable(uid,pid)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['wsReading']);
+          allow delete: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyDeletable(uid,pid);
         }
         match /wsBlocks/{entryId} {
           allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);

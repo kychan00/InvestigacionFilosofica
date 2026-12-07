@@ -34,3 +34,7 @@ Se mantiene deny cliente para rank/parentPageId. Compilador confiable propuesto 
 
 ## Octavo corte: edición estructural compleja
 Deny cliente conservado. Compilador confiable propuesto para duplicate/split/join/convertSlash con hasta 19 descriptores de escritura, snapshots destructivos distintos. La restauración cliente no acepta checkpoints de estas razones/IDs; se requiere protocolo confiable posterior. 15 unitarios diferidos. Ver WORKSPACE_COMPLEX_STRUCTURE_TRANSACTION_V1.md.
+
+## 06B.2b — reserva de seguimiento de lecturas
+
+Match explícito works fuera de legacyChild, create sin wsReading, update solo preservando el campo íntegro (diff top-level), delete legado con ownerWrite, noProjectLifecycle y legacyDeletable. Lecturas legacy sin cambio; escritura del seguimiento y alta cliente denegadas. Candidata de laboratorio, diez regresiones en harness real legacy diferidas. Ver WORKSPACE_READING_LEGACY_COMPAT_V1.md. No se modifica firestore.rules ni firebase.json; pendiente compilación y validación acumulada.

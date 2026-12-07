@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/rules-unit-testing";
-import {doc,collection,getDoc,getDocs,setDoc,updateDoc,serverTimestamp} from "firebase/firestore";
+import {doc,collection,getDoc,getDocs,setDoc,updateDoc,serverTimestamp,deleteDoc,deleteField,writeBatch,Timestamp} from "firebase/firestore";
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const root=new URL("../../../",import.meta.url);
 const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
@@ -159,4 +159,147 @@ test("protected project retains real legacy edit and note access without changin
  assert.equal((await getDoc(project(p))).data().workspaceVersion,1);
  assert.equal((await getDoc(project(p))).data().treeRevision,1);
 });
+
+// 06B.2b: only privileged emulator fixtures seed wsReading.
+const readingFixture=(epoch="fixture-epoch-000001",schemaVersion=1)=>({
+ schemaVersion,assignmentEpoch:epoch,revision:1,
+ state:{role:"primary",status:"reading",currentPage:7,totalPages:120},
+ updatedAt:Timestamp.fromMillis(1700000000000)
+});
+async function seedReading(p,wid,record=readingFixture()){
+ await env.withSecurityRulesDisabled(ctx=>updateDoc(doc(ctx.firestore(),"users",uid,"projects",p,"works",wid),{wsReading:record}));
+}
+async function readingAt(ref){return (await getDoc(ref)).data()?.wsReading;}
+test("reading reservation: legacy create succeeds but client cannot initialize wsReading",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ assert.equal(await readingAt(r),undefined);
+ await assertFails(setDoc(project(p,"works","forged"),{title:"Forged",wsReading:readingFixture()}));
+ await assertFails(setDoc(project(p,"works","null-map"),{title:"Forged",wsReading:null}));
+ await assertFails(setDoc(r,{wsReading:readingFixture()},{merge:true}));
+ await assertFails(updateDoc(r,{wsReading:readingFixture()}));
+ assert.equal(await readingAt(r),undefined);
+});
+test("reading reservation: real merge and presentation preserve known and future maps",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ const sub=await data.createSubproject(uid,p,{title:"Lecturas"});
+ for(const version of [1,99]){
+  const record=readingFixture("fixture-epoch-000001",version);
+  if(version===99)record.futureField={preserve:true};
+  await seedReading(p,w.id,record);
+  const before=await readingAt(r);
+  await data.attachWorkToProject(uid,p,{...w,wsReading:{forged:true}},{subprojectId:sub});
+  await data.updateProjectWorkPresentation(uid,p,w.id,{cardStyle:"sincronia"});
+  const after=(await getDoc(r)).data();
+  assert.equal(after.subprojectId,sub);assert.equal(after.cardStyle,"sincronia");
+  assert.deepEqual(after.wsReading,before);
+ }
+});
+test("reading reservation: replace, delete, nested edit and apparently valid CAS all denied",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ await seedReading(p,w.id);
+ const before=(await getDoc(r)).data();
+ const {wsReading,...legacy}=before;
+ await assertFails(setDoc(r,legacy));
+ await assertFails(updateDoc(r,{wsReading:deleteField()}));
+ await assertFails(updateDoc(r,{"wsReading.state.currentPage":8}));
+ await assertFails(updateDoc(r,{"wsReading.schemaVersion":2}));
+ await assertFails(updateDoc(r,{wsReading:{...wsReading,revision:2,state:{...wsReading.state,currentPage:8},updatedAt:serverTimestamp()}}));
+ await assertFails(updateDoc(r,{title:"Mixed","wsReading.revision":2}));
+ assert.deepEqual((await getDoc(r)).data(),before);
+});
+test("reading reservation: malformed and null maps remain untouched",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ for(const record of [null,{unknown:true}]){
+  await seedReading(p,w.id,record);
+  await data.updateProjectWorkPresentation(uid,p,w.id,{cardStyle:"thesis"});
+  assert.deepEqual(await readingAt(r),record);
+  await assertFails(updateDoc(r,{wsReading:deleteField()}));
+  assert.deepEqual(await readingAt(r),record);
+ }
+});
+test("reading reservation: outsider, unverified and anonymous cannot read or write works",async()=>{
+ const p=await fresh(),w=await assign(p);
+ await seedReading(p,w.id);
+ const unverified=env.authenticatedContext(uid,{email_verified:false}).firestore();
+ const anonymous=env.unauthenticatedContext().firestore();
+ for(const db of [outsider,unverified,anonymous]){
+  const r=doc(db,"users",uid,"projects",p,"works",w.id);
+  await assertFails(getDoc(r));
+  await assertFails(getDocs(collection(db,"users",uid,"projects",p,"works")));
+  await assertFails(setDoc(doc(db,"users",uid,"projects",p,"works","new"),{title:"No"}));
+  await assertFails(updateDoc(r,{title:"No"}));
+  await assertFails(deleteDoc(r));
+ }
+ assert.equal((await readingAt(project(p,"works",w.id))).revision,1);
+});
+test("reading reservation: missing parent and atomic deleting transition block writes",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ await seedReading(p,w.id);
+ const before=(await getDoc(r)).data();
+ await assertFails(setDoc(project("missing-project","works","new"),{title:"No"}));
+ const batch=writeBatch(owner);
+ batch.update(project(p),{deleting:true,updatedAt:serverTimestamp()});
+ batch.update(r,{title:"No"});
+ await assertFails(batch.commit());
+ assert.notEqual((await getDoc(project(p))).data().deleting,true);
+ assert.deepEqual((await getDoc(r)).data(),before);
+ await updateDoc(project(p),{deleting:true,updatedAt:serverTimestamp()});
+ await assertFails(setDoc(project(p,"works","new"),{title:"No"}));
+ await assertFails(updateDoc(r,{title:"No"}));
+ await data.deleteProject(uid,p);
+ assert.equal((await getDocs(children(p,"works"))).size,0);
+ assert.equal((await getDoc(project(p))).exists(),false);
+});
+test("reading reservation: purging root and external lifecycle fences deny assignment mutations",async()=>{
+ for(const fence of ["purging","account","project"]){
+  const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+  await seedReading(p,w.id);
+  await env.withSecurityRulesDisabled(ctx=>{
+   const db=ctx.firestore();
+   if(fence==="purging")return updateDoc(doc(db,"users",uid,"projects",p),{purging:true});
+   if(fence==="account")return setDoc(doc(db,"workspaceAccountLifecycle",uid),{state:"purging"});
+   return setDoc(doc(db,"users",uid,"workspaceLifecycle","project-"+p),{state:"purging"});
+  });
+  await assertFails(setDoc(project(p,"works","new"),{title:"No"}));
+  await assertFails(updateDoc(r,{title:"No"}));
+  await assertFails(deleteDoc(r));
+  assert.equal((await readingAt(r)).revision,1);
+ }
+});
+test("reading reservation: detach and recreate do not revive historical progress or notes",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ const n=await notes.createResearchNote(uid,p,w.id,input);
+ const noteBefore=(await getDoc(project(p,"notes",n))).data();
+ const old=readingFixture();
+ await seedReading(p,w.id,old);
+ await data.detachWorkFromProject(uid,p,w.id);
+ assert.equal((await getDoc(r)).exists(),false);
+ const recreated=await data.attachWorkToProject(uid,p,w);
+ assert.equal(recreated.id,w.id);assert.equal(await readingAt(r),undefined);
+ await assertFails(updateDoc(r,{wsReading:old}));
+ await seedReading(p,w.id,readingFixture("fixture-epoch-000002"));
+ await assertFails(updateDoc(r,{wsReading:{...old,revision:2}}));
+ assert.equal((await readingAt(r)).assignmentEpoch,"fixture-epoch-000002");
+ assert.deepEqual((await getDoc(project(p,"notes",n))).data(),noteBefore);
+});
+test("reading reservation: paused and archived permit legacy updates, not reading edits",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ await seedReading(p,w.id);
+ const before=await readingAt(r);
+ for(const status of ["paused","archived"]){
+  await data.updateProject(uid,p,{title:"Proyecto",status});
+  await data.updateProjectWorkPresentation(uid,p,w.id,{cardStyle:"protrepsis"});
+  await assertFails(updateDoc(r,{"wsReading.state.currentPage":9}));
+  assert.deepEqual(await readingAt(r),before);
+ }
+});
+test("reading reservation: protected project cannot start legacy sweep of enrolled assignments",async()=>{
+ const p=await fresh(),w=await assign(p),r=project(p,"works",w.id);
+ await seedReading(p,w.id);await protect(p);
+ const before=await readingAt(r);
+ await assert.rejects(data.deleteProject(uid,p),e=>e.code==="permission-denied");
+ assert.deepEqual(await readingAt(r),before);
+ assert.equal((await getDoc(project(p))).data().workspaceVersion,1);
+});
+
 test.after(async()=>{delete globalThis.__workspaceLegacyEmulatorClient;await env.cleanup();});

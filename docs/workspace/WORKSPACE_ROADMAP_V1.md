@@ -126,3 +126,7 @@ Inscripción separada sin borrador, epoch/revisión obligatorios, timestamps de 
 ## 06B.2a — inventario de compatibilidad
 
 [Auditoría dirigida y estrategia de inscripción](WORKSPACE_READING_LEGACY_COMPAT_V1.md): separar concesión de works, preservar wsReading en escritores legacy, evitar replay tras restore; servicio confiable propuesto, no implementado. Siguiente 06B.2b candidata de compatibilidad y pruebas negativas diferidas. Sin reglas activas ni CI.
+
+## 06B.2b — reglas de compatibilidad aisladas
+
+Match works disjunto, preservación de wsReading y denegación de inscripción/CAS cliente, fences de cuenta/proyecto y lifecycle existente. Diez regresiones emulador escritas y diferidas, sin cambios en runtime ni reglas activas. Próximo 06B.2c inscripción/encarnación y restauración; pendiente validación autorizada.
