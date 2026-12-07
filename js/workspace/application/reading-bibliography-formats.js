@@ -10,6 +10,19 @@ const htmlEsc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;
 function safeUrl(value){
  try{const u=new URL(value);return ["http:","https:"].includes(u.protocol)&&!u.username&&!u.password?u.href:"";}catch{return "";}
 }
+// DOI and URL are verbatim in BibLaTeX, not typeset text.
+const safeVerbatim=value=>!/[{}\\\u0000-\u001f\u007f-\u009f\u2028\u2029]/u.test(value);
+function identifiers(e,b){
+ const doi=String(b.doi??"").trim().replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,"");
+ return {doi:/^10\.\d{4,9}\/\S+$/i.test(doi)?doi:"",url:safeUrl(e.url||b.url)};
+}
+export function readingExchangeWarnings(metadata){
+ const e=metadata.fields?.edition??metadata.consultedEdition??{},b=metadata.fields?.bibliography??metadata.bibliography??{};
+ const {doi,url}=identifiers(e,b),warnings=[];
+ if(doi&&!safeVerbatim(doi))warnings.push("BibLaTeX omitirá el DOI por delimitadores incompatibles; se conserva en los otros formatos.");
+ if(url&&!safeVerbatim(url))warnings.push("BibLaTeX omitirá la URL por delimitadores incompatibles; se conserva en los otros formatos.");
+ return warnings;
+}
 function names(value){
  const entries=String(value??"").split(";").map(s=>s.trim()).filter(Boolean);
  const parsed=parseApaAuthors(value);
@@ -21,10 +34,10 @@ function record(entry,index){
  if(!apa.referenceReady||apa.reference!==entry.reference||!["article","book","thesis"].includes(b.kind))fail("INVALID","Referencia no confirmada para intercambio.");
  const id="ref"+String(index+1).padStart(4,"0");
  const authors=b.noAuthor?[]:names(b.authors);
- const doi=one(b.doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i,"");
+ const {doi,url}=identifiers(e,b);
  return {id,kind:b.kind,title:one(b.title),authors,year:year(e.year),originalYear:year(e.originalYear),translator:one(e.translator),edition:one(e.label),
   publisher:one(e.publisher||b.publisher),institution:one(b.institution),thesisType:one(b.thesisType),journal:one(b.journal),
-  volume:one(b.volume),issue:one(b.issue),pages:one(b.pages),doi:/^10\.\d{4,9}\/\S+$/i.test(doi)?doi:"",url:safeUrl(e.url||b.url),html:apa.referenceHtml};
+  volume:one(b.volume),issue:one(b.issue),pages:one(b.pages),doi,url,html:apa.referenceHtml};
 }
 function put(target,key,value){if(value!==""&&value!==null&&value!==undefined)target[key]=value;}
 function csl(r){
@@ -50,7 +63,7 @@ function bib(r){
  if(r.kind==="article"){add("journal",r.journal);add("volume",r.volume);add("number",r.issue);add("pages",r.pages.replace(/(\d)\s*[-–—]\s*(?=\d)/gu,"$1--"));}
  if(r.kind==="book"){add("publisher",r.publisher);add("edition",r.edition);}
  if(r.kind==="thesis"){add("institution",r.institution);add("type",r.thesisType);}
- add("doi",r.doi);add("url",r.url);
+ for(const [key,value] of [["doi",r.doi],["url",r.url]])if(value&&safeVerbatim(value))fields.push("  "+key+" = {"+value+"}");
  return "@"+r.kind+"{"+r.id+",\n"+fields.join(",\n")+"\n}";
 }
 function ris(r){

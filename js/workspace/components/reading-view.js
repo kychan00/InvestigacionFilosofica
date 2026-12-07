@@ -59,11 +59,11 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
  const save=own(createButton({label:"Guardar seguimiento",variant:"primary",onPress:commit},doc));
  const cancel=own(createButton({label:"Cancelar seguimiento",variant:"ghost",onPress:()=>finish("Edición cancelada.")},doc));
  const form=E("section",{className:"if-ws-reading-form",attrs:{hidden:true,"aria-label":"Editar seguimiento de lectura"},children:[editTitle,E("p",{text:"El progreso es una posición declarada, no una confirmación de lectura completa."}),role.element,status.element,current.element,total.element,formStatus,E("div",{className:"if-ws-reading-actions",children:[save.element,cancel.element]})]});
- const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:"Datos ficticios · seguimiento en memoria."}),filters,feedback,form,count,list,nav]});
+ const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:"Datos ficticios · seguimiento en memoria."}),...(bibliography.issues().length?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliography.issues().length+" incidencias bibliográficas que requieren revisión."})]:[]),filters,feedback,form,count,list,nav]});
  function clearForm(){draft=null;form.hidden=true;editTitle.textContent="";role.input.value="";status.input.value="";current.input.value="";total.input.value="";formStatus.textContent="";}
  function finish(message){const ref=draft?.ref;clearForm();render();feedback.textContent=message;const target=[...list.querySelectorAll("article")].find(n=>n.getAttribute("data-reading-id")===ref?.id)?.querySelector("button");(target??heading).focus();}
  function start(ref){
-  if(draft){editTitle.focus();return;}
+  if(draft){formStatus.textContent="Ya hay un seguimiento pendiente. Guárdelo o cancélelo antes de editar otro.";editTitle.focus();return;}
   const row=plan.get(ref);draft={ref:row.ref,revision:row.revision};
   editTitle.textContent="Seguimiento · "+row.title;role.input.value=row.state.role??"";status.input.value=row.state.status??"";
   current.input.value=row.state.currentPage??"";total.input.value=row.state.totalPages??"";

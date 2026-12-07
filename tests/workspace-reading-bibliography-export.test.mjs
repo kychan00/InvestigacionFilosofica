@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createSyntheticReadingBibliography} from "../js/workspace/application/reading-bibliography.js";
-import {prepareReadingBibliographyExport as prepare,confirmReadingBibliographyExport as confirm} from "../js/workspace/application/reading-bibliography-export.js";
+import {listReadingExportSources,prepareReadingBibliographyExport as prepare,confirmReadingBibliographyExport as confirm} from "../js/workspace/application/reading-bibliography-export.js";
 import {createLocalNotebookBlockDocument,createBlockDocument} from "../js/workspace/domain/block-document.js";
 import {createNotebookProjection} from "../js/workspace/application/notebook-projection.js";
 import {prepareNotebookCitation,confirmNotebookCitationBlock} from "../js/workspace/application/notebook-citation-capture.js";
@@ -78,4 +78,21 @@ test("duplicates, missing decisions, forged review and closed bibliography are r
  const forged=JSON.parse(JSON.stringify(r));forged.entries[0].reference="Inventada";
  assert.throws(()=>done(bibliography,forged),{code:"CONFLICT"});
  bibliography.close();assert.throws(()=>done(bibliography,r),{code:"SESSION_ENDED"});
+});
+
+test("inventory fences every document before reading historical candidates",()=>{
+ const bibliography=bib(),valid=historical(),foreign=createLocalNotebookBlockDocument({uid:"bob",scope,pageId:"foreign"});
+ let inspected=0;
+ const observed={...valid,active(){inspected++;return valid.active();}};
+ assert.throws(()=>listReadingExportSources({bibliography,documents:[observed,foreign]}),{code:"READ_ONLY"});
+ assert.equal(inspected,0);
+ assert.throws(()=>listReadingExportSources({bibliography,documents:[valid,valid]}),{code:"READ_ONLY"});
+ assert.equal(listReadingExportSources({bibliography,documents:[valid]}).filter(i=>i.selection.origin==="historicalCitation").length,1);
+});
+test("same-title sources have distinct review keys and distinguishable inventory labels",()=>{
+ const bibliography=bib({works:[work,{...work,id:"w2"}]});
+ const items=listReadingExportSources({bibliography}).filter(i=>i.selection.origin==="registered");
+ assert.deepEqual(items.map(i=>i.title),["Obra QA","Obra QA"]);
+ assert.notEqual(items[0].key,items[1].key);assert.notEqual(items[0].displayTitle,items[1].displayTitle);
+ bibliography.close();assert.throws(()=>listReadingExportSources({bibliography}),{code:"SESSION_ENDED"});
 });

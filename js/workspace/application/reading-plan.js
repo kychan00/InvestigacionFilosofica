@@ -53,8 +53,10 @@ export function createSyntheticReadingPlan({uid,scope,projection}){
   guard();
   return Object.freeze(projection.entries("workRef").filter(e=>e.payload.ref.kind==="workProject").map(e=>get(e.payload.ref)));
  }
- function update(ref,{expectedRevision,state}={}){
+ function update(ref,operation){
   const prior=get(ref);
+  if(!shape(operation,["expectedRevision","state"]))fail("INVALID","Operación de seguimiento incompatible.");
+  const {expectedRevision,state}=operation;
   if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)fail("INVALID","Revisión local inválida.");
   if(expectedRevision!==prior.revision)fail("CONFLICT","La lectura cambió; revise el estado actual.");
   const next=validateReadingState(state);

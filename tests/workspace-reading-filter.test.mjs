@@ -24,3 +24,9 @@ test("pagination clamps the last page after filtering without changing rows",()=
 test("invalid filters and limits fail before rendering",()=>{
  for(const options of [{role:"fake"},{status:"fake"},{offset:-1},{limit:51},{query:"x".repeat(241)}])assert.throws(()=>filterReadingRows(rows,options),{code:"INVALID"});
 });
+
+test("nonaligned offsets normalize to a page boundary without overlap",()=>{
+ const all=Array.from({length:45},(_,i)=>({title:"Lectura "+i,state:{role:null,status:null}}));
+ const middle=filterReadingRows(all,{offset:23});assert.equal(middle.offset,20);assert.equal(middle.previousOffset,0);assert.equal(middle.nextOffset,40);
+ assert.equal(middle.rows[0],all[20]);
+});

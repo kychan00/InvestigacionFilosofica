@@ -1,11 +1,10 @@
 import {createElement as el} from "../../shared/dom/elements.js";
 import {createButton} from "../../shared/ui/button.js";
 import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";
-import {isNotebookCitationBlock} from "../domain/block-schema.js";
-import {prepareReadingBibliographyExport,confirmReadingBibliographyExport} from "../application/reading-bibliography-export.js";
+import {listReadingExportSources,prepareReadingBibliographyExport,confirmReadingBibliographyExport} from "../application/reading-bibliography-export.js";
 
 const origins={registered:"Registro bibliográfico",privateRecord:"Ficha privada",historicalCitation:"Captura histórica"};
-const key=s=>s.origin==="historicalCitation"?JSON.stringify([s.origin,s.pageId,s.blockId]):JSON.stringify([s.origin,s.ref.projectId,s.ref.id]);
+
 export function createReadingExportView({bibliography,documents=[]},doc=globalThis.document){
  const life=createScopeLifecycle(),stage=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const heading=E("h3",{text:"Preparar bibliografía",attrs:{tabindex:-1}});
@@ -13,7 +12,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
  const feedback=E("p",{attrs:{role:"status","aria-live":"polite"}});
  const body=E("div",{className:"if-ws-reading-export-items"});
  const element=E("section",{className:"if-ws-reading-export",attrs:{"aria-label":"Exportación bibliográfica"},children:[heading,note,feedback,body]});
- const selected=new Map(),decisions=new Map();
+ const selected=new Map(),decisions=new Map(),labels=new Map();
  let review=null,result=null,offset=0,closed=false,output=null;
  const urls=new Map();
  function clearUrls(){for(const url of urls.values())doc.defaultView.URL.revokeObjectURL(url);urls.clear();}
@@ -30,19 +29,11 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   stage.listen(input,"change",()=>onChange(input.checked,input));
   return E("label",{children:[input,E("span",{text:label})]});
  }
- function inventory(){
-  const items=[];
-  for(const row of bibliography.list()){
-   items.push({selection:{origin:"registered",ref:row.ref},title:row.title});
-   if(row.privateStatus!=="absent")items.push({selection:{origin:"privateRecord",ref:row.ref},title:row.title});
-  }
-  for(const model of documents)for(const block of model.active())if(isNotebookCitationBlock(block))
-   items.push({selection:{origin:"historicalCitation",pageId:model.pageId,blockId:block.id},title:block.payload.bibliography?.title||block.payload.sourceSnapshot.title});
-  return items;
- }
  function showSelection(){
   clearStage();review=null;decisions.clear();
-  const items=inventory(),available=new Set(items.map(i=>key(i.selection)));
+  let items;
+  try{items=listReadingExportSources({bibliography,documents});}catch{selected.clear();labels.clear();feedback.textContent="Las fuentes ya no están disponibles.";return;}
+  const available=new Set(items.map(i=>i.key));labels.clear();for(const item of items)labels.set(item.key,item.displayTitle);
   for(const id of selected.keys())if(!available.has(id))selected.delete(id);
   offset=Math.min(offset,Math.max(0,Math.floor((items.length-1)/20)*20));
   const count=E("p",{className:"if-ws-kicker"});
@@ -55,7 +46,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   function refresh(){count.textContent=selected.size+" fuentes seleccionadas · "+items.length+" disponibles";prepare.update({disabled:!selected.size});}
   body.append(E("p",{text:"Elija las fuentes por procedencia. No se presupone la edición consultada."}),count);
   for(const item of items.slice(offset,offset+20)){
-   const id=key(item.selection),label="Seleccionar · "+origins[item.selection.origin]+" · "+item.title;
+   const id=item.key,label="Seleccionar · "+origins[item.selection.origin]+" · "+item.displayTitle;
    body.append(checkbox(label,selected.has(id),(checked,input)=>{
     if(checked&&selected.size>=500){input.checked=false;feedback.textContent="Máximo 500 fuentes por revisión.";return;}
     if(checked)selected.set(id,item.selection);else selected.delete(id);
@@ -82,7 +73,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   }
   body.append(E("p",{text:"Decida incluir o excluir cada referencia. Las incompletas deben excluirse expresamente."}));
   for(const entry of review.entries){
-   const label=origins[entry.selection.origin]+" · "+entry.title;
+   const label=origins[entry.selection.origin]+" · "+(labels.get(entry.key)??entry.title);
    const article=E("article",{className:"if-ws-reading-export-item",attrs:{"aria-label":label},children:[E("h3",{text:label}),E("p",{text:entry.reference??"Referencia incompleta"})]});
    for(const warning of entry.warnings)article.append(E("p",{className:"if-ws-kicker",text:warning}));
    const select=E("select",{className:"if-ui-input",attrs:{"aria-label":"Decisión"},children:[E("option",{text:"Decidir",attrs:{value:""}}),E("option",{text:"Incluir",attrs:{value:"include",disabled:entry.reference===null}}),E("option",{text:"Excluir",attrs:{value:"exclude"}})]});
@@ -100,12 +91,13 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
  }
  function freshResult(){
   try{return confirmCurrent();}
-  catch{clearStage();showSelection();feedback.textContent="Las fuentes cambiaron. Prepare una nueva revisión.";return null;}
+  catch{showSelection();feedback.textContent="Las fuentes cambiaron o dejaron de estar disponibles. Prepare una nueva revisión.";return null;}
  }
  function showResult(confirmed){
   clearStage();result=confirmed;
   output=E("textarea",{className:"if-ui-input",attrs:{readonly:true,rows:8,"aria-label":"Bibliografía APA generada"}});
   output.value=result.files[0].content;
+  stage.listen(output,"copy",event=>{if(!freshResult())event.preventDefault();});
   const copy=button("Copiar APA",async()=>{
    const current=freshResult();if(!current)return;
    const token=stage.capture();
@@ -133,7 +125,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
  showSelection();
  return Object.freeze({element,focus(){heading.focus();},destroy(){
   if(closed)return;closed=true;
-  try{clearUrls();if(output)output.value="";output=null;review=null;result=null;decisions.clear();selected.clear();}
+  try{clearUrls();if(output)output.value="";output=null;review=null;result=null;decisions.clear();selected.clear();labels.clear();}
   finally{try{stage.dispose();}finally{life.dispose();element.replaceChildren();element.remove();}}
  }});
 }

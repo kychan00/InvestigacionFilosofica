@@ -77,3 +77,9 @@ test("registered author list beyond legacy formatter capacity is not export-read
  const row=create(snap({works:[long]})).get(ref());
  assert.equal(row.registered.apa.reference,null);assert.equal(row.registered.apa.referenceReady,false);assert.ok(row.registered.apa.needsReview);
 });
+
+test("invalid assignment is visible as a review issue, not silently counted as a usable reading",()=>{
+ const view=create(snap({works:[work,{id:"unsupported:identity",title:"Otro registro"}]}));
+ assert.equal(view.list().length,1);assert.ok(view.issues().some(i=>i.reason==="unsupportedIdentity"));
+ assert.throws(()=>view.get(ref("unsupported:identity")),{code:"INVALID"});
+});

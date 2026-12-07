@@ -8,6 +8,6 @@ export function filterReadingRows(rows,{query="",role="all",status="all",offset=
  const tokens=normalized(query).split(/\s+/u).filter(Boolean);
  const match=(filter,value)=>filter==="all"||filter==="unset"&&value===null||filter===value;
  const filtered=rows.filter(row=>match(role,row.state.role)&&match(status,row.state.status)&&tokens.every(token=>normalized(row.title).includes(token)));
- const total=filtered.length,start=total===0?0:Math.min(offset,Math.floor((total-1)/limit)*limit);
+ const total=filtered.length,start=total===0?0:Math.min(Math.floor(offset/limit)*limit,Math.floor((total-1)/limit)*limit);
  return Object.freeze({rows:Object.freeze(filtered.slice(start,start+limit)),total,offset:start,previousOffset:start>0?Math.max(0,start-limit):null,nextOffset:start+limit<total?start+limit:null});
 }

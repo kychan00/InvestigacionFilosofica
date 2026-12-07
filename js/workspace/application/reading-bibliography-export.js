@@ -1,7 +1,7 @@
 import {validBlockId,validateScope,isNotebookCitationBlock,validatePayload} from "../domain/block-schema.js";
 import {equalRepositoryPayload as equal,repositoryFail as fail} from "./workspace-repository-contract.js";
 import {formatApa} from "../../research-citations-apa.js";
-import {buildReadingExchangeFiles} from "./reading-bibliography-formats.js";
+import {buildReadingExchangeFiles,readingExchangeWarnings} from "./reading-bibliography-formats.js";
 
 // 06A.4a: explicitly selected bibliographic sources, local synthetic scope.
 // No I/O, clipboard, storage or remote authorization. The review is not a
@@ -43,21 +43,43 @@ function entry(selection,key,title,metadata,reference,warnings){
  // sequence of entries injected by control characters in source fields.
  const unsafe=typeof reference==="string"&&/[\u0000-\u001f\u007f]/u.test(reference);
  return {key,selection,title,metadata,reference:unsafe?null:reference,
-  warnings:unsafe?[...warnings,"La referencia contiene caracteres de control."]:warnings};
+  warnings:[...warnings,...(unsafe?["La referencia contiene caracteres de control."]:[]),...readingExchangeWarnings(metadata)]};
 }
-export function prepareReadingBibliographyExport({bibliography,documents=[],selections}){
+// Scope fence shared by inventory and confirmation.
+function context(bibliography,documents){
  const identity=bibliography?.identity;
- if(identity?.synthetic!==true||identity.scope?.scopeKind!=="project"||typeof identity.uid!=="string"||typeof bibliography.get!=="function")fail("READ_ONLY","Bibliografía sintética requerida.");
+ if(identity?.synthetic!==true||identity.scope?.scopeKind!=="project"||typeof identity.uid!=="string"||typeof bibliography.get!=="function"||typeof bibliography.list!=="function"||typeof bibliography.issues!=="function")fail("READ_ONLY","Bibliografía sintética requerida.");
  validateScope(identity.scope);
- if(!Array.isArray(documents)||documents.length>MAX_SELECTION||!Array.isArray(selections)||!selections.length||selections.length>MAX_SELECTION)invalid();
+ if(!Array.isArray(documents)||documents.length>MAX_SELECTION)invalid();
  const pages=new Map();
  for(const model of documents){
   if(!validBlockId(model?.pageId)||pages.has(model.pageId)||!equal(model.scope,identity.scope)||
-     model.acceptsLocalNotebookIdentity?.(identity)!==true||typeof model.get!=="function")fail("READ_ONLY","Documento histórico fuera del contexto local.");
+     model.acceptsLocalNotebookIdentity?.(identity)!==true||typeof model.get!=="function"||typeof model.active!=="function")fail("READ_ONLY","Documento histórico fuera del contexto local.");
   pages.set(model.pageId,model);
  }
- // Check liveness even when selecting only historical blocks.
  bibliography.issues();
+ return {identity,pages};
+}
+export function listReadingExportSources({bibliography,documents=[]}){
+ const {pages}=context(bibliography,documents);
+ const items=[];
+ for(const row of bibliography.list()){
+  items.push({selection:{origin:"registered",ref:row.ref},title:row.title});
+  if(row.privateStatus!=="absent")items.push({selection:{origin:"privateRecord",ref:row.ref},title:row.title});
+ }
+ for(const model of pages.values())for(const block of model.active())if(isNotebookCitationBlock(block))
+  items.push({selection:{origin:"historicalCitation",pageId:model.pageId,blockId:block.id},title:block.payload.bibliography?.title||block.payload.sourceSnapshot.title});
+ const counts=new Map(),ordinals=new Map();
+ const label=i=>JSON.stringify([i.selection.origin,i.title]);
+ for(const item of items)counts.set(label(item),(counts.get(label(item))??0)+1);
+ return bounded(items.map(item=>{
+  const k=label(item),n=(ordinals.get(k)??0)+1;ordinals.set(k,n);
+  return {...item,key:selectedIdentity(item.selection),displayTitle:counts.get(k)>1?item.title+" · Fuente "+n+" de "+counts.get(k):item.title};
+ }));
+}
+export function prepareReadingBibliographyExport({bibliography,documents=[],selections}){
+ const {identity,pages}=context(bibliography,documents);
+ if(!Array.isArray(selections)||!selections.length||selections.length>MAX_SELECTION)invalid();
  const seen=new Set(),entries=[];
  for(const input of selections){
   const key=selectedIdentity(input);

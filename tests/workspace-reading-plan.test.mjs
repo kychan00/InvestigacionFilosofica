@@ -70,3 +70,9 @@ test("returned state is immutable and retired plan no longer publishes metadata"
  plan.close();assert.throws(()=>plan.list(),{code:"SESSION_ENDED"});
  assert.throws(()=>plan.update(ref(),{expectedRevision:1,state:state()}),{code:"SESSION_ENDED"});
 });
+
+test("unknown or null reading update operations fail without changing revision",()=>{
+ const {plan}=setup();
+ for(const op of [null,{}, {expectedRevision:0,state:state(),future:"unsupported"}])assert.throws(()=>plan.update(ref(),op),{code:"INVALID"});
+ assert.equal(plan.get(ref()).revision,0);
+});

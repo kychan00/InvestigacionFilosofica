@@ -1,5 +1,5 @@
 import {createNotebookProjection} from "./notebook-projection.js";
-import {validateScope} from "../domain/block-schema.js";
+import {validateScope,validatePayload} from "../domain/block-schema.js";
 import {repositoryFail as fail} from "./workspace-repository-contract.js";
 import {captureNoteSource,noteDocumentId} from "../../research-notes-model.js";
 import {workBibliographicDefaults,normalizeWorkBibliography,editionFields,bibKeys} from "../../research-work-bibliography.js";
@@ -44,7 +44,7 @@ export function createSyntheticReadingBibliography({uid,scope,snapshot}){
  if(!Array.isArray(snapshot.bibliographies)||snapshot.bibliographies.length>MAX_RECORDS)fail("LIMIT","Fichas fuera del límite local.");
  const assignments=new Map(projection.entries("workRef").filter(e=>e.payload.ref.kind==="workProject").map(e=>[e.payload.ref.id,e.payload.ref]));
  const rawWorks=new Map(snapshot.works.filter(w=>assignments.has(w?.id)).map(w=>[w.id,w]));
- const privateRows=new Map(),seen=new Set(),rows=new Map(),issues=[];
+ const privateRows=new Map(),seen=new Set(),rows=new Map(),issues=projection.issues().filter(i=>i.kind==="workProject").map(i=>freeze({id:i.id,reason:i.reason}));
  let bytes=0,closed=false;
  function issue(id,reason){issues.push(freeze({id,reason}));}
  for(const raw of snapshot.bibliographies){
@@ -78,9 +78,10 @@ export function createSyntheticReadingBibliography({uid,scope,snapshot}){
  function guard(){if(closed)fail("SESSION_ENDED","Consulta bibliográfica cerrada.");}
  function get(ref){
   guard();
-  if(!plain(ref)||ref.kind!=="workProject"||ref.scopeKind!=="project"||ref.projectId!==owner.projectId||
-     Object.keys(ref).length!==4||typeof ref.id!=="string")fail("INVALID","Referencia bibliográfica incompatible.");
-  const row=rows.get(ref.id);
+  let checked;
+  try{checked=validatePayload("workRef",1,{ref},owner).ref;}catch{fail("INVALID","Referencia bibliográfica incompatible.");}
+  if(checked.kind!=="workProject")fail("INVALID","Referencia bibliográfica incompatible.");
+  const row=rows.get(checked.id);
   if(!row)fail("NOT_FOUND","Lectura no disponible.");
   return row;
  }

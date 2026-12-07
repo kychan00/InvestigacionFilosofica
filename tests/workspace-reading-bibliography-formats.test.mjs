@@ -61,3 +61,19 @@ test("structured RIS fields cannot inject a second record through Unicode line s
  assert.equal((files["bibliografia.ris"].match(/^TY  - /gm)||[]).length,1);
  assert.match(files["bibliografia.ris"],/TI  - QA TY - JOUR/);
 });
+
+test("BibLaTeX DOI and URL remain verbatim rather than acquiring text escapes",()=>{
+ const url="https://example.org/edition?name=qa_1&search=%20";
+ const doi="10.1234/qa_1";
+ const files=setup([book({edition:{year:2020,publisher:"Editorial QA",url},bibliography:{kind:"book",title:"Obra QA",authors:"QA, A.",doi}})]);
+ assert.ok(files["bibliografia.bib"].includes("doi = {"+doi+"}"));
+ assert.ok(files["bibliografia.bib"].includes("url = {"+url+"}"));
+ const [item]=JSON.parse(files["bibliografia-csl.json"]);assert.equal(item.DOI,doi);assert.equal(item.URL,url);
+});
+test("incompatible verbatim delimiters produce a review warning instead of corrupting BibLaTeX",()=>{
+ const doi="10.1234/qa{1}";
+ const files=setup([book({bibliography:{kind:"book",title:"Obra QA",authors:"QA, A.",doi}})]);
+ assert.doesNotMatch(files["bibliografia.bib"],/doi =/);
+ assert.equal(JSON.parse(files["bibliografia-csl.json"])[0].DOI,doi);
+ assert.ok(JSON.parse(files["revision-bibliografica.json"]).included[0].warnings.some(w=>w.includes("BibLaTeX omitirá el DOI")));
+});

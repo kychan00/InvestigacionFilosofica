@@ -110,3 +110,7 @@ Panel reutilizado en /readings, selección paginada, decisiones explícitas y ad
 ## 06A.4c — intercambio académico local
 
 APA HTML, BibTeX/BibLaTeX UTF-8, RIS y CSL-JSON desde revisión confirmada, sin IDs internos ni literal; siete unitarios y descargas en smoke diferidos. Siguiente: auditoría de integración 06A y diseño 06B; importadores externos no validados.
+
+## 06A.5 — auditoría transversal (primer corte)
+
+Inventario con fence de ámbito previo a datos, identidad/etiquetas diferenciadas, validación canónica, incidencias visibles, actualización estricta, paginación, DOI/URL verbatim y retirada de revisión obsoleta. Siete unitarios diferidos. Cierre estático adicional previo a 06B; no ejecutar CI ni activar producción.
