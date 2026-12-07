@@ -21,3 +21,21 @@ test("draft vault refuses another scope and never evicts existing draft at capac
  assert.equal(vault.take("alice",scope),a);
  vault.put("alice",scope,a);vault.clear();assert.equal(vault.take("alice",scope),null);
 });
+
+test("project switch reserves capacity for next active draft and never evicts",()=>{
+ const vault=createNotebookDraftVault({capacity:3}),q={...scope,projectId:"q"};
+ vault.put("bob",scope,model());vault.put("charlie",scope,model());
+ assert.equal(vault.canSwitch("alice",scope,q),false);
+ vault.take("charlie",scope);
+ assert.equal(vault.canSwitch("alice",scope,q),true);
+ vault.put("alice",scope,model());const qModel=model(q);vault.put("alice",q,qModel);
+ assert.equal(vault.canSwitch("alice",scope,q),true);
+ assert.equal(vault.canSwitch("alice",scope,scope),false);
+ assert.equal(vault.take("alice",q),qModel);
+});
+test("separate vault instances do not share even identical owner and project",()=>{
+ const tabA=createNotebookDraftVault(),tabB=createNotebookDraftVault(),a=model(),b=model();
+ tabA.put("alice",scope,a);tabB.put("alice",scope,b);
+ assert.equal(tabA.take("alice",scope),a);assert.equal(tabB.take("alice",scope),b);
+ tabA.put("alice",scope,a);tabB.clear();assert.equal(tabA.take("alice",scope),a);
+});

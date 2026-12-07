@@ -11,7 +11,7 @@ import {openNotebookEmulatorHarness} from "./workspace-notebook-read-emulator.mj
 import {notebookLoopbackAddress} from "./workspace-notebook-auth-client.mjs";
 import {createRichLabServer} from "../workspace-editor-spike/lab-server.mjs";
 import {newResearchNote} from "../../../js/research-notes-model.js";
-const projectId="demo-workspace-validation",project="qa-project";
+const projectId="demo-workspace-validation",project="qa-project",otherProject="qa-project-other";
 const a=notebookLoopbackAddress(process.env.FIREBASE_AUTH_EMULATOR_HOST),f=notebookLoopbackAddress(process.env.FIRESTORE_EMULATOR_HOST);
 const allowedEmulators=new Set(["http://127.0.0.1:"+a.port,"http://127.0.0.1:"+f.port]);
 const engine=process.env.WORKSPACE_BROWSER??"chromium";
@@ -35,6 +35,10 @@ try{
    await setDoc(doc(db,"users",account.uid,"library","w"),work);
    await setDoc(doc(db,...base,"works","w"),work);
    await setDoc(doc(db,...base,"notes","n"),note);
+   const other=["users",account.uid,"projects",otherProject];
+   await setDoc(doc(db,...other),{title:"Proyecto QA alterno",status:"active"});
+   await setDoc(doc(db,...other,"works","w"),{...work,title:"Obra del proyecto alterno "+label});
+   await setDoc(doc(db,...other,"notes","n"),newResearchNote(work,{type:"quote",body:"Literal del proyecto alterno "+label+".",locator:{type:"page",value:"8"}}));
   }
  });
  server=await createRichLabServer({authorizedEmulator:true});server.listen(0,"127.0.0.1");await once(server,"listening");
@@ -136,6 +140,41 @@ try{
  assert.ok((await page.getByLabel("Evidencia de edición interrumpida").inputValue()).includes("未確定 QA A"));
  await btn("Descartar evidencia de recuperación").click();
  assert.equal(await page.getByLabel("Evidencia de edición interrumpida").count(),0);
+ // Same owner and identical note ID, different project and draft.
+ await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
+ const oldScopeArticle=await article.elementHandle(),oldScopeEditor=await editor.elementHandle();
+ await page.getByLabel("Abrir en",{exact:true}).selectOption("inline");
+ await btn("Cambiar proyecto de prueba").click();
+ await page.getByRole("heading",{name:"Proyecto de prueba B",exact:true}).waitFor();
+ await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await oldScopeArticle.evaluate(n=>n.textContent),"");assert.equal(await oldScopeEditor.evaluate(n=>n.isConnected),false);
+ assert.ok(!(await editor.innerText()).includes("Borrador QA."));
+ await editor.locator("p").first().click();await page.keyboard.press("End");await page.keyboard.insertText(" Borrador alterno.");
+ await inspect();await article.getByText("Literal del proyecto alterno A.",{exact:true}).waitFor();
+ assert.equal(await page.getByText("Literal privado de cuenta A.",{exact:true}).count(),0);
+ await page.getByLabel("Abrir en",{exact:true}).selectOption("inline");await btn("Cambiar proyecto de prueba").click();
+ await page.getByRole("heading",{name:"Proyecto de prueba A",exact:true}).waitFor();
+ await status.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ assert.equal(await editor.innerText(),draft);await oldScopeArticle.dispose();await oldScopeEditor.dispose();
+ // A second tab in the SAME browser context must not inherit auth or drafts.
+ const tab=await context.newPage();tab.on("pageerror",e=>errors.push(e.message));
+ await tab.route("**/*",route=>{const dest=new URL(route.request().url()).origin;if(dest===origin||allowedEmulators.has(dest))return route.continue();outbound.push(dest);return route.abort();});
+ await tab.goto(origin+"/notebook-authorized-sdk");
+ await tab.getByText("Ingrese una cuenta ficticia del emulador.",{exact:true}).waitFor({timeout:20000});
+ assert.equal(await tab.locator(".tiptap").count(),0);
+ await tab.getByLabel("Correo ficticio de QA").fill(users[0].account.email);
+ await tab.getByLabel("Contraseña ficticia de QA").fill(password);
+ await tab.getByRole("button",{name:"Iniciar sesión de emulador",exact:true}).click();
+ await tab.getByText("Lectura de emulador confirmada. Solo consulta.",{exact:true}).waitFor({timeout:30000});
+ const tabEditor=tab.locator(".if-ws-rich-document .tiptap");
+ assert.ok(!(await tabEditor.innerText()).includes("Borrador QA."));
+ await tabEditor.locator("p").first().click();await tab.keyboard.press("End");await tab.keyboard.insertText(" Segunda pestaña.");
+ assert.equal(await editor.innerText(),draft);
+ await tab.getByRole("button",{name:"Cerrar sesión de prueba",exact:true}).click();
+ await tab.getByText("Sesión cerrada. El borrador permanece aislado en memoria.",{exact:true}).waitFor();
+ assert.equal(await editor.innerText(),draft);
+ await inspect();await article.getByText("Literal privado de cuenta A.",{exact:true}).waitFor();
+ await tab.close();
  assert.deepEqual(outbound,[]);assert.deepEqual(errors,[]);
  for(const endpoint of allowedEmulators)assert.ok(seen.has(endpoint),"Expected actual emulator traffic");
  console.log(JSON.stringify({engine,result:"pass",scenario:"authorized notebook SDK browser, two verified accounts, unverified denial and local cleanup"}));
@@ -147,7 +186,8 @@ try{
    const db=ctx.firestore();
    for(const {account} of users){
     const base=["users",account.uid,"projects",project];
-    for(const p of [[...base,"notes","n"],[...base,"works","w"],base,["users",account.uid,"library","w"]])await deleteDoc(doc(db,...p));
+    const other=["users",account.uid,"projects",otherProject];
+    for(const p of [[...base,"notes","n"],[...base,"works","w"],base,[...other,"notes","n"],[...other,"works","w"],other,["users",account.uid,"library","w"]])await deleteDoc(doc(db,...p));
    }
   });
  }finally{try{await Promise.all(users.map(({account})=>auth.deleteUser(account.uid)));}finally{await deleteApp(admin);await seed.close();}}

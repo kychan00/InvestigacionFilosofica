@@ -3,10 +3,11 @@ import {signInWithEmailAndPassword,signOut,onIdTokenChanged,getIdToken} from "fi
 import {openNotebookAuthClient} from "../firebase-emulator/workspace-notebook-auth-client.mjs";
 import {createEmulatorNotebookReadSession} from "../../../js/workspace/application/notebook-projection.js";
 import {createNotebookDraftVault} from "./notebook-draft-vault.mjs";
+import {notebookQaScope,otherNotebookQaScope} from "./notebook-project-scope.mjs";
 import {mountAuthorizedNotebook} from "./authorized-notebook-surface.mjs";
 const root=document.getElementById("spike"),status=document.getElementById("consult");
 const cfg=document.documentElement.dataset;
-const scope={scopeKind:"project",projectId:"qa-project"};
+const defaultScope=notebookQaScope("qa-project");
 const label=(text,type)=>{const node=document.createElement("label"),input=document.createElement("input");node.textContent=text+" ";input.type=type;input.autocomplete="off";node.append(input);return {node,input};};
 const email=label("Correo ficticio de QA","email"),password=label("Contraseña ficticia de QA","password");
 const login=document.createElement("button");login.type="button";login.textContent="Iniciar sesión de emulador";login.disabled=true;
@@ -38,13 +39,8 @@ login.addEventListener("click",async()=>{
   driver=await harness.connect();
   if(closed){driver.revoke();return;}
   const uid=driver.readContext().uid;
-  session=createEmulatorNotebookReadSession({uid,scope,driver});
-  if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
-  const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
-  let surface;
-  try{surface=mountAuthorizedNotebook({session,uid,scope,existingModel,labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});}
-  catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
-  active={uid,driver,session,surface};panel.hidden=true;
+  session=createEmulatorNotebookReadSession({uid,scope:defaultScope,driver});
+  mountScope({uid,scope:defaultScope,driver,session});
   if(session.ended||!driver.readContext())void switchAccount(true);
  }catch{
   session?.destroy();driver?.revoke();let signedOut=false;
@@ -55,7 +51,7 @@ login.addEventListener("click",async()=>{
 
 async function switchAccount(forced=false){
  if(closed||switching||!active)return;
- const previous=active;
+ const previous=active,scope=previous.scope;
  if(!forced&&!previous.surface.canLeave())return;
  if(!vault.hasRoom(previous.uid,scope)){if(forced){previous.surface.destroy();active=null;login.disabled=true;panel.hidden=true;status.textContent="Autorización terminada. Recuperación bloqueada por límite de memoria.";}else status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
  switching=true;login.disabled=true;
@@ -71,4 +67,39 @@ async function switchAccount(forced=false){
  }catch{
   if(!closed){status.textContent="No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";panel.hidden=true;}
  }finally{switching=false;}
+}
+
+function mountScope({uid,scope,driver,session}){
+ if(closed||!driver.readContext()||driver.readContext().uid!==uid||session.ended)throw Error("Inactive scope");
+ if(!vault.hasRoom(uid,scope))throw Error("Draft capacity reached");
+ const saved=vault.takeEntry(uid,scope),existingModel=saved?.model??null;
+ let surface;
+ try{
+  surface=mountAuthorizedNotebook({session,uid,scope,existingModel,projectLabel:scope.projectId==="qa-project"?"Proyecto de prueba A":"Proyecto de prueba B",labelText:"Firebase Auth y Firestore Emulator · cuentas y registros ficticios · borradores por pestaña.",readStatus:"Lectura de emulador confirmada. Solo consulta.",initialRecovery:saved?.recovery??null,observeNetwork:true,onSwitchAccount:()=>void switchAccount(),onSwitchProject:()=>void switchProject(),onRevoked:()=>void switchAccount(true),refreshToken:async()=>{try{await getIdToken(harness.auth.currentUser,true);}catch{driver.revoke();}},onDispose:()=>driver.revoke()});
+ }catch(error){if(existingModel)vault.put(uid,scope,existingModel,saved?.recovery);throw error;}
+ active={uid,scope,driver,session,surface};panel.hidden=true;
+}
+async function switchProject(){
+ if(closed||switching||!active)return;
+ const previous=active,next=otherNotebookQaScope(previous.scope);
+ if(!previous.surface.canLeave())return;
+ if(!vault.canSwitch(previous.uid,previous.scope,next)){status.textContent="Límite de borradores en memoria. No se descartó contenido.";return;}
+ switching=true;login.disabled=true;
+ let driver,session;
+ try{
+  // Retire old scope before any asynchronous SDK action. No overlapping editor.
+  vault.put(previous.uid,previous.scope,previous.surface.model,previous.surface.captureRecovery());
+  previous.session.destroy();previous.surface.destroy();previous.driver.revoke();active=null;
+  status.textContent="Comprobando el nuevo proyecto…";
+  driver=await harness.connect();
+  if(closed||driver.readContext()?.uid!==previous.uid)throw Error("Owner changed");
+  session=createEmulatorNotebookReadSession({uid:previous.uid,scope:next,driver});
+  await session.read(); // Confirm project access before restoring the target draft.
+  if(closed||driver.readContext()?.uid!==previous.uid||session.ended)throw Error("Owner changed");
+  mountScope({uid:previous.uid,scope:next,driver,session});
+ }catch{
+  session?.destroy();driver?.revoke();let signedOut=false;
+  try{await signOut(harness.auth);signedOut=!harness.auth.currentUser;}catch{/* fail closed */}
+  if(!closed){panel.hidden=!signedOut;login.disabled=!signedOut;status.textContent=signedOut?"Proyecto no disponible. Borrador anterior aislado; vuelva a iniciar sesión.":"No se confirmó el cierre de sesión. El acceso siguiente permanece bloqueado.";}
+ }finally{switching=false;if(!closed&&active&&(active.session.ended||!active.driver.readContext()))void switchAccount(true);}
 }

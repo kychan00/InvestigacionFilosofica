@@ -2,7 +2,7 @@
 // Emulator tokens are unsigned; this is not a production revocation guarantee.
 import {initializeApp,deleteApp} from "firebase/app";
 import {initializeAuth,inMemoryPersistence,connectAuthEmulator,onIdTokenChanged,getIdTokenResult,signOut} from "firebase/auth";
-import {getFirestore,connectFirestoreEmulator,terminate} from "firebase/firestore";
+import {initializeFirestore,memoryLocalCache,connectFirestoreEmulator,terminate} from "firebase/firestore";
 import {createNotebookSdkReadBundle} from "./workspace-notebook-sdk-reader.mjs";
 import {repositoryFail as fail} from "../../../js/workspace/application/workspace-repository-contract.js";
 
@@ -17,7 +17,7 @@ export async function openNotebookAuthClient(projectId,{authAddress,firestoreAdd
  const app=initializeApp({projectId,apiKey:"demo-workspace-auth-key",authDomain:projectId+".firebaseapp.com"},"notebook-"+allocateId());
  const auth=initializeAuth(app,{persistence:inMemoryPersistence});
  connectAuthEmulator(auth,"http://"+a.host+":"+a.port,{disableWarnings:true});
- const db=getFirestore(app);connectFirestoreEmulator(db,f.host,f.port);
+ const db=initializeFirestore(app,{localCache:memoryLocalCache()});connectFirestoreEmulator(db,f.host,f.port);
  const drivers=new Set();let closed=false,generation=0,observedUser=null,stop;
  function changed(user){
   generation++;observedUser=user;

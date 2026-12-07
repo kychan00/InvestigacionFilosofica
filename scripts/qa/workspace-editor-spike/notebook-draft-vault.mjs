@@ -8,6 +8,12 @@ export function createNotebookDraftVault({capacity=3}={}){
  }
  return Object.freeze({
   hasRoom(uid,scope){return drafts.has(valid(uid,scope))||drafts.size<capacity;},
+  canSwitch(uid,from,to){
+   const oldKey=valid(uid,from),newKey=valid(uid,to);
+   if(oldKey===newKey)return false;
+   // Reserve a slot for the next active draft so forced revocation can park it.
+   return drafts.size+(drafts.has(oldKey)?0:1)-(drafts.has(newKey)?1:0)<capacity;
+  },
   put(uid,scope,model,recovery=null){
    const key=valid(uid,scope);
    if(!model||typeof model.snapshot!=="function"||model.scope?.scopeKind!==scope.scopeKind||model.scope?.projectId!==scope.projectId)throw TypeError("Invalid draft scope");
