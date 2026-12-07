@@ -97,3 +97,8 @@ Los registros de deterministic-preflight confirman los 35 casos de workspace apr
 ## Fase 11B — restauración local
 
 [Restauración no destructiva](WORKSPACE_BACKUP_V1.md): fixture nueva e independiente, IDs remapeados, validación de historiales, ciclos discursivos, pregunta, citas V2, referencias ausentes explícitas, relaciones/posiciones y lecturas restauradas, confirmación de un solo uso y recuperación separada. Diez regresiones diferidas. Siguiente escritura y exportación académica 11C. Sin CI/producción.
+
+
+## Fase 11C — escritura y exportación local
+
+[Escritura, bibliografía y restauración](WORKSPACE_BACKUP_V1.md): ruta /readings?writing=1, revisión bibliográfica con agrupación conservadora por declaración de edición, Markdown/JSON y plan de restauración mediante PresentationHost con un editor. Tres unitarios nuevos y A12/A13 diferidos. Fase 11 abordada localmente; siguiente 12 bitácora y tareas. Sin CI/producción.

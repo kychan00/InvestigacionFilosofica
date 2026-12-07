@@ -23,7 +23,12 @@ import {createAtlasBoardView} from "../../../js/workspace/components/atlas-board
 import {createNotebookConsultationView} from "../../../js/workspace/components/notebook-consultation-view.js";
 import {describeSyntheticNotebookReference} from "../../../js/workspace/application/notebook-consultation.js";
 import {clearRetiredReadingContent as scrub} from "../../../js/workspace/components/reading-private-dom.js";
-const includeAtlas=new URLSearchParams(location.search).get("atlas")==="1";
+import {createProjectWritingView} from "../../../js/workspace/components/project-writing-view.js";
+import {captureProjectArchive} from "../../../js/workspace/application/project-archive.js";
+import {encodeWorkspaceBackup} from "../../../js/workspace/application/workspace-backup.js";
+import {createPageTree} from "../../../js/workspace/domain/page-tree.js";
+const includeWriting=new URLSearchParams(location.search).get("writing")==="1";
+const includeAtlas=includeWriting||new URLSearchParams(location.search).get("atlas")==="1";
 const uid="reading-lab",scope={scopeKind:"project",projectId:"reading-project"};
 const works=[
  {id:"primary",title:"Ontología ficticia",type:"book",year:1900,publisher:"Editorial registrada QA",authors:[{name:"Autor QA",sourceName:"QA, Autor"}]},
@@ -108,12 +113,28 @@ function atlasConsult(ref,opener){
  else scrub(node);
 }
 const atlasView=atlasGraph?createAtlasBoardView({graph:atlasGraph,readProject:()=>project,readProjection:()=>projection,notes:snapshot.notes,canAct:()=>!host.state&&!protocolView?.hasPending&&!conceptView?.hasPending&&!argumentView?.hasPending&&ui.canSuspend(),onConsult:atlasConsult}):null;
+const writingButton=includeWriting?createButton({label:"Escritura y respaldo",variant:"secondary",onPress(){
+ if(host.state||protocolView?.hasPending||conceptView?.hasPending||argumentView?.hasPending||atlasView?.hasPending||!ui.canSuspend())return;
+ const saved=ui.captureConsultationSelection();
+ const panel=createProjectWritingView({bibliography,documents:[model],actor:{uid,emailVerified:true},allocateId:()=>"restored-"+(++sequence),allocateProjectId:()=>"project-copy-"+(++sequence),capture(){
+  if(!ui.canSuspend()||protocolView?.hasPending||conceptView?.hasPending||argumentView?.hasPending||atlasView?.hasPending)throw Error("Edición pendiente");
+  // The lab has one local model, no persisted structural revisions or checkpoints.
+  const pages=createPageTree([{id:model.pageId,title:"Escrito de investigación QA",parentPageId:null,rank:1024,status:"active",revision:1}]).snapshot();
+  const workspaceText=encodeWorkspaceBackup({scope,confirmed:{treeRevision:1,pages,documents:[{pageId:model.pageId,structureRevision:1,blocks:model.snapshot()}],checkpoints:[]}});
+  return captureProjectArchive({uid,scope,project,snapshot,readProjection:()=>projection,workspaceText,protocol,concepts:register,arguments:argumentRegister,readingPlan:plan,bibliography,graph:atlasGraph});
+ }});
+ host.measure(host.element.getBoundingClientRect().width);
+ if(host.open({id:"project-writing",title:"Escritura y respaldo",node:panel.element,opener:writingButton.element,readOnly:true,supportedModes:["inline","side","modal","full"],defaultMode:"full"})){
+  opened={node:panel.element,saved,opener:writingButton.element,dispose:()=>panel.destroy()};panel.focus();
+ }else panel.destroy();
+}}):null;
+if(writingButton)life.addCleanup(()=>writingButton.destroy());
 const questionChange=protocolView?createButton({label:"Simular cambio de pregunta del proyecto",variant:"ghost",onPress(){
  if(host.state||atlasView?.hasPending||!ui.canSuspend())return;
  project={...project,researchQuestion:"¿Cómo cambia la comprensión de una obra?"};protocolView.refreshQuestion();conceptView?.refresh({keepRevision:true});atlasView?.refresh();
 }}):null;
 if(questionChange)life.addCleanup(()=>questionChange.destroy());
-main.append(exportButton.element,view.element,inlineSlot,ui.element,...(protocolView?[questionChange.element,protocolView.element]:[]),...(conceptView?[conceptView.element]:[]),...(argumentView?[argumentView.element]:[]),...(atlasView?[atlasView.element]:[]));
+main.append(...(writingButton?[writingButton.element]:[]),exportButton.element,view.element,inlineSlot,ui.element,...(protocolView?[questionChange.element,protocolView.element]:[]),...(conceptView?[conceptView.element]:[]),...(argumentView?[argumentView.element]:[]),...(atlasView?[atlasView.element]:[]));
 const host=createPresentationHost({main,inlineSlot,coordinator:createOverlayCoordinator(),fallbackFocus:feedback,canLeaveMain:()=>ui.canSuspend(),onState(state){
  if(!state&&opened){const previous=opened;opened=null;previous.dispose?.();previous.node.replaceChildren();if(document.activeElement===previous.opener)ui.restoreConsultationSelection(previous.saved);}
 }});

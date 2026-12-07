@@ -113,7 +113,8 @@ export function prepareReadingBibliographyExport({bibliography,documents=[],sele
  }
  return bounded({schemaVersion:1,kind:"readingBibliographyReview",identity:JSON.parse(JSON.stringify(identity)),entries});
 }
-export function confirmReadingBibliographyExport({bibliography,documents=[],review,decisions,confirmed}){
+export function confirmReadingBibliographyExport({bibliography,documents=[],review,decisions,confirmed,groupIdenticalEditions=false}){
+ if(typeof groupIdenticalEditions!=="boolean")invalid();
  if(confirmed!==true||review?.kind!=="readingBibliographyReview"||!Array.isArray(review.entries)||review.entries.length>MAX_SELECTION||!Array.isArray(decisions)||decisions.length>MAX_SELECTION)invalid();
  if(!equal(review.identity,bibliography?.identity))fail("CONFLICT","El ámbito de revisión cambió.");
  const fresh=prepareReadingBibliographyExport({bibliography,documents,selections:review.entries.map(e=>e.selection)});
@@ -136,9 +137,20 @@ export function confirmReadingBibliographyExport({bibliography,documents=[],revi
  // Keep distinct selected identities even when formatted references match.
  // A conservative text ordering is not a complete APA collation engine.
  included.sort((a,b)=>a.reference.localeCompare(b.reference,"es")||a.key.localeCompare(b.key,"en"));
- const manifest={schemaVersion:1,kind:"readingBibliographyExport",format:"apaPlainText",synthetic:true,included,excluded};
- const files=[{path:"bibliografia-apa.txt",mediaType:"text/plain",content:included.map(e=>e.reference).join("\n\n")+"\n"},
-  {path:"revision-bibliografica.json",mediaType:"application/json",content:JSON.stringify(manifest,null,2)+"\n"},...buildReadingExchangeFiles(included)];
+ const groups=[];
+ for(const entry of included){
+  const m=entry.metadata;
+  // Only identical, dated historical edition declarations for the same
+  // typed work can be grouped. Distinct provenance or unknown editions
+  // remain separate; this is not a proof of bibliographic equivalence.
+  const eligible=groupIdenticalEditions&&entry.selection.origin==="historicalCitation"&&Number.isInteger(m.consultedEdition?.year)&&m.bibliography?.title;
+  const match=eligible?groups.find(g=>g.eligible&&equal(g.first.metadata.sourceRef,m.sourceRef)&&equal(g.first.metadata.consultedEdition,m.consultedEdition)&&equal(g.first.metadata.bibliography,m.bibliography)&&g.first.reference===entry.reference):null;
+  if(match)match.keys.push(entry.key);else groups.push({first:entry,eligible:!!eligible,keys:[entry.key]});
+ }
+ const output=groups.map(g=>g.first);
+ const manifest={schemaVersion:1,kind:"readingBibliographyExport",format:"apaPlainText",synthetic:true,included,excluded,...(groupIdenticalEditions?{editionGroups:groups.map(g=>({representative:g.first.key,sourceKeys:g.keys}))}:{})};
+ const files=[{path:"bibliografia-apa.txt",mediaType:"text/plain",content:output.map(e=>e.reference).join("\n\n")+"\n"},
+  {path:"revision-bibliografica.json",mediaType:"application/json",content:JSON.stringify(manifest,null,2)+"\n"},...buildReadingExchangeFiles(output)];
  if(files.reduce((n,f)=>n+size(f.content),0)>MAX_BYTES)fail("LIMIT","Exportación bibliográfica supera el presupuesto local.");
- return freeze({files,summary:{included:included.length,excluded:excluded.length,withWarnings:included.filter(e=>e.warnings.length).length}});
+ return freeze({files,summary:{included:included.length,excluded:excluded.length,withWarnings:included.filter(e=>e.warnings.length).length,...(groupIdenticalEditions?{references:output.length,grouped:included.length-output.length}:{})}});
 }

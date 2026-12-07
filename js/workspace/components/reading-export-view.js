@@ -5,10 +5,10 @@ import {listReadingExportSources,prepareReadingBibliographyExport,confirmReading
 
 const origins={registered:"Registro bibliográfico",privateRecord:"Ficha privada",historicalCitation:"Captura histórica"};
 
-export function createReadingExportView({bibliography,documents=[]},doc=globalThis.document){
+export function createReadingExportView({bibliography,documents=[],groupIdenticalEditions=false},doc=globalThis.document){
  const life=createScopeLifecycle(),stage=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const heading=E("h3",{text:"Preparar bibliografía",attrs:{tabindex:-1}});
- const note=E("p",{text:"Datos ficticios. Cerrar esta consulta cancela la revisión local. El archivo JSON contiene metadatos e identidades de las fuentes seleccionadas."});
+ const note=E("p",{text:"Datos ficticios. Cerrar esta consulta cancela la revisión local. El archivo JSON contiene metadatos e identidades de las fuentes seleccionadas."+(groupIdenticalEditions?" Las capturas de la misma obra con declaración de edición fechada y metadatos idénticos se agrupan solo en la salida; se conserva cada procedencia.":"")});
  const feedback=E("p",{attrs:{role:"status","aria-live":"polite"}});
  const body=E("div",{className:"if-ws-reading-export-items"});
  const element=E("section",{className:"if-ws-reading-export",attrs:{"aria-label":"Exportación bibliográfica"},children:[heading,note,feedback,body]});
@@ -62,7 +62,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   body.append(prepare.element);refresh();
  }
  function confirmCurrent(){
-  return confirmReadingBibliographyExport({bibliography,documents,review,decisions:[...decisions.values()],confirmed:true});
+  return confirmReadingBibliographyExport({bibliography,documents,review,decisions:[...decisions.values()],confirmed:true,groupIdenticalEditions});
  }
  function showReview(){
   clearStage();
@@ -134,7 +134,7 @@ export function createReadingExportView({bibliography,documents=[]},doc=globalTh
   const apa=button("Descargar APA",()=>download(0),"primary"),json=button("Descargar revisión JSON",()=>download(1));
   const rich=button("Descargar APA con formato",()=>download(2)),bib=button("Descargar BibTeX",()=>download(3)),ris=button("Descargar RIS",()=>download(4)),csl=button("Descargar CSL-JSON",()=>download(5));
   const back=button("Nueva revisión",showSelection,"ghost");
-  body.append(E("p",{text:result.summary.included+" incluidas · "+result.summary.excluded+" excluidas · "+result.summary.withWarnings+" con advertencias revisadas."}),output,E("div",{className:"if-ws-reading-actions",children:[copy.element,apa.element,rich.element,json.element,bib.element,ris.element,csl.element,back.element]}),E("p",{className:"if-ws-kicker",text:"Los formatos de intercambio contienen referencias incluidas, no el historial de revisión. BibTeX usa campos BibLaTeX en UTF-8; RIS puede omitir traductor y año original. Conserve el JSON de revisión para la procedencia completa."}));
+  body.append(E("p",{text:result.summary.included+" incluidas · "+result.summary.excluded+" excluidas · "+result.summary.withWarnings+" con advertencias revisadas."+(groupIdenticalEditions?" "+result.summary.references+" referencias emitidas; "+result.summary.grouped+" capturas agrupadas.":"")}),output,E("div",{className:"if-ws-reading-actions",children:[copy.element,apa.element,rich.element,json.element,bib.element,ris.element,csl.element,back.element]}),E("p",{className:"if-ws-kicker",text:"Los formatos de intercambio contienen referencias incluidas, no el historial de revisión. BibTeX usa campos BibLaTeX en UTF-8; RIS puede omitir traductor y año original. Conserve el JSON de revisión para la procedencia completa."}));
  }
  showSelection();
  return Object.freeze({element,focus(){heading.focus();},destroy(){

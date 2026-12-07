@@ -215,3 +215,9 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 .if-ws-atlas-board .note-atlas-form .if-ui-button{max-inline-size:100%;white-space:normal;}
 /* Alias legacy colors locally without token cycles: shared tokens are inherited
    from the root; avoid redefining their upstream names on that root. */
+
+/* 11C: local file review, same bounded consultation surface. */
+.if-ws-project-writing,.if-ws-project-writing>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-project-writing :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-project-writing textarea{resize:vertical;}
+.if-ws-project-writing .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}

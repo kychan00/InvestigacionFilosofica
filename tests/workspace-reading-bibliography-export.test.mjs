@@ -113,3 +113,38 @@ test("confirmation rejects oversized decision envelopes before reading sources",
  const oversized=Array.from({length:501},()=>decisions(r)[0]);
  assert.throws(()=>done(bibliography,r,{decisions:oversized}),{code:"INVALID"});
 });
+
+test("writing export groups identical dated historical editions but preserves every selected citation",()=>{
+ const documents=[historical()];
+ const first=documents[0].get("c");
+ // Same captured edition and source, distinct historical block and locator.
+ const descriptor={type:"citationRef",typeVersion:2,payload:{...first.payload,locator:{kind:"page",value:"19"}}};
+ const duplicate=createLocalNotebookBlockDocument({uid,scope,pageId:"b",initial:[{...first,id:"c2",pageId:"b",payload:descriptor.payload}]});
+ documents.push(duplicate);
+ const bibliography=bib(),selections=[historySelection,{origin:"historicalCitation",pageId:"b",blockId:"c2"}];
+ const review=prepare({bibliography,documents,selections});
+ const result=done(bibliography,review,{documents,groupIdenticalEditions:true}),manifest=JSON.parse(result.files[1].content);
+ assert.equal(result.summary.included,2);assert.equal(result.summary.references,1);assert.equal(result.summary.grouped,1);
+ assert.equal(manifest.included.length,2);assert.equal(manifest.editionGroups[0].sourceKeys.length,2);
+ assert.equal(result.files[0].content.trim().split("\n\n").length,1);
+ assert.equal(documents[0].get("c").payload.locator.value,"12");assert.equal(duplicate.get("c2").payload.locator.value,"19");
+ assert.equal(done(bibliography,review,{documents}).summary.included,2);
+});
+test("writing export never groups distinct editions or registered provenance with historical capture",()=>{
+ const a=historical({year:1980}),b=historical({year:1990}),second=b.get("c");
+ const documents=[a,createLocalNotebookBlockDocument({uid,scope,pageId:"b",initial:[{...second,id:"c2",pageId:"b"}]})];
+ const bibliography=bib(),selections=[historySelection,{origin:"historicalCitation",pageId:"b",blockId:"c2"},selection()];
+ const review=prepare({bibliography,documents,selections}),result=done(bibliography,review,{documents,groupIdenticalEditions:true});
+ assert.equal(result.summary.references,3);assert.equal(result.summary.grouped,0);
+ assert.equal(JSON.parse(result.files[1].content).editionGroups.length,3);
+});
+test("unknown date and distinct work identity never imply an identical edition",()=>{
+ const a=historical(),first=a.get("c");
+ const row=(id,pageId,payload)=>createLocalNotebookBlockDocument({uid,scope,pageId,initial:[{...first,id,pageId,payload}]});
+ const noYear={...first.payload,consultedEdition:{...first.payload.consultedEdition,year:null}};
+ const other={...first.payload,sourceRef:{...first.payload.sourceRef,id:"other"},sourceSnapshot:{...first.payload.sourceSnapshot,workId:"other"}};
+ const documents=[a,row("c2","b",noYear),row("c3","d",noYear),row("c4","e",other)];
+ const bibliography=bib(),selections=documents.map(d=>({origin:"historicalCitation",pageId:d.pageId,blockId:d.active()[0].id}));
+ const review=prepare({bibliography,documents,selections}),result=done(bibliography,review,{documents,groupIdenticalEditions:true});
+ assert.equal(result.summary.references,4);assert.equal(result.summary.grouped,0);
+});

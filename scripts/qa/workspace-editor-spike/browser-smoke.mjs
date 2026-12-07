@@ -476,6 +476,40 @@ try{
   await graphics.getByRole("button",{name:"Cerrar vista gráfica",exact:true}).click();
   assert.equal(await editor.evaluate((n,p)=>n===p,debateEditor),true);
   assert.equal(await editor.evaluate(n=>n.textContent),debateText);await debateEditor.dispose();
+  // A12/A13: one editor, explicit document capture and separate restoration.
+  await page.goto(base+"/readings?writing=1");await page.setViewportSize({width:1440,height:900});
+  const writingEditor=await editor.elementHandle(),writingText=await editor.evaluate(n=>n.textContent);
+  await btn("Escritura y respaldo").click();
+  const writing=page.getByRole("region",{name:"Escritura y respaldo",exact:true});
+  await writing.getByRole("button",{name:"Preparar copia del proyecto",exact:true}).click();
+  await writing.getByRole("button",{name:"Descargar respaldo JSON",exact:true}).waitFor();
+  await writing.getByLabel("Archivo de escrito",{exact:true}).selectOption({label:"page-0001.md"});
+  const originalMarkdown=await writing.getByLabel("Vista previa del escrito",{exact:true}).inputValue();
+  assert.match(originalMarkdown,/Fragmento histórico QA reservado/);
+  assert.match(originalMarkdown,/1980/);
+  await writing.getByRole("button",{name:"Referencias bibliográficas",exact:true}).click();
+  const bibWriting=writing.getByRole("region",{name:"Exportación bibliográfica",exact:true});
+  await bibWriting.getByLabel("Seleccionar · Captura histórica · Edición histórica ficticia",{exact:true}).check();
+  await bibWriting.getByRole("button",{name:"Revisar selección",exact:true}).click();
+  await bibWriting.getByLabel("Decisión",{exact:true}).selectOption("include");
+  const ack=bibWriting.getByLabel("He revisado las advertencias",{exact:true});
+  if(await ack.count())await ack.check();
+  await bibWriting.getByRole("button",{name:"Confirmar bibliografía",exact:true}).click();
+  assert.match(await bibWriting.getByLabel("Bibliografía APA generada",{exact:true}).inputValue(),/1980/);
+  await writing.getByRole("button",{name:"Importar investigación",exact:true}).click();
+  await writing.getByRole("button",{name:"Revisar copia recién preparada",exact:true}).click();
+  await writing.getByRole("button",{name:"Restaurar en proyecto nuevo",exact:true}).click();
+  await writing.getByText("Proyecto restaurado localmente",{exact:true}).waitFor();
+  await writing.getByLabel("Archivo de escrito",{exact:true}).selectOption({label:"page-0001.md"});
+  const restoredMarkdown=await writing.getByLabel("Vista previa del escrito",{exact:true}).inputValue();
+  assert.match(restoredMarkdown,/Fragmento histórico QA reservado/);assert.match(restoredMarkdown,/1980/);
+  for(const theme of ["default","territory","marginalia","observatory"])for(const light of ["light","dark"])for(const width of [320,768,1440]){
+   await page.getByLabel("Apariencia",{exact:true}).selectOption(theme);await page.getByLabel("Luminosidad",{exact:true}).selectOption(light);
+   await page.setViewportSize({width,height:900});await overflow();
+  }
+  await page.setViewportSize({width:1440,height:900});await presentation.selectOption("inline");await btn("Cerrar consulta").click();
+  assert.equal(await editor.evaluate((n,p)=>n===p,writingEditor),true);
+  assert.equal(await editor.evaluate(n=>n.textContent),writingText);await writingEditor.dispose();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
-  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas and board"}));
+  console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas, board, writing and restore"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
