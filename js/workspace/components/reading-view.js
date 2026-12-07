@@ -37,11 +37,11 @@ export function createReadingView({plan,bibliography,onConsult},doc=globalThis.d
  if(plan?.identity?.synthetic!==true||!equal(plan.identity,bibliography?.identity))throw TypeError("Plan sintético de lectura requerido");
  return mountReadingView({plan,bibliography,onConsult},false,doc);
 }
-export function createAuthorizedReadingView({session,onConsult},doc=globalThis.document){
+export function createAuthorizedReadingView({session,onConsult,onEdit=null},doc=globalThis.document){
  const source=createAuthorizedReadingViewSource(session);
- return mountReadingView({...source,onConsult},true,doc);
+ return mountReadingView({...source,onConsult,onEdit},true,doc);
 }
-function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,doc){
+function mountReadingView({plan,bibliography,onConsult,onEdit=null,guard=()=>{}},authorized,doc){
  if(typeof onConsult!=="function")throw TypeError("Consulta bibliográfica requerida");
  guard();const bibliographyIssues=bibliography.issues().length,trackingIssues=authorized?plan.issues().length:0;guard();
  let mounting=true;
@@ -73,7 +73,7 @@ function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,
  const save=own(createButton({label:"Guardar seguimiento",variant:"primary",onPress:commit},doc));
  const cancel=own(createButton({label:"Cancelar seguimiento",variant:"ghost",onPress:()=>finish("Edición cancelada.")},doc));
  const form=E("section",{className:"if-ws-reading-form",attrs:{hidden:true,"aria-label":"Editar seguimiento de lectura"},children:[editTitle,E("p",{text:"El progreso es una posición declarada, no una confirmación de lectura completa."}),role.element,status.element,current.element,total.element,formStatus,E("div",{className:"if-ws-reading-actions",children:[save.element,cancel.element]})]});
- const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:authorized?"Emulador QA · seguimiento confirmado · solo consulta.":"Datos ficticios · seguimiento en memoria."}),...(bibliographyIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliographyIssues+" incidencias bibliográficas que requieren revisión."})]:[]),...(trackingIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+trackingIssues+" incidencias de seguimiento que requieren revisión."})]:[]),filters,feedback,...(authorized?[]:[form]),count,list,nav]});
+ const element=E("section",{className:"if-ws-reading-view",attrs:{"aria-label":"Lecturas de mi investigación"},children:[heading,E("p",{className:"if-ws-kicker",text:authorized?(onEdit?"Fixture QA · edición de prueba, sin escritura remota.":"Emulador QA · seguimiento confirmado · solo consulta."):"Datos ficticios · seguimiento en memoria."}),...(bibliographyIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+bibliographyIssues+" incidencias bibliográficas que requieren revisión."})]:[]),...(trackingIssues?[E("p",{className:"if-ws-kicker",text:"Hay "+trackingIssues+" incidencias de seguimiento que requieren revisión."})]:[]),filters,feedback,...(authorized?[]:[form]),count,list,nav]});
  function clearForm(){draft=null;form.hidden=true;editTitle.textContent="";role.input.value="";status.input.value="";current.input.value="";total.input.value="";formStatus.textContent="";}
  function finish(message){const ref=draft?.ref;clearForm();render();feedback.textContent=message;const target=[...list.querySelectorAll("article")].find(n=>n.getAttribute("data-reading-id")===ref?.id)?.querySelector("button");(target??heading).focus();}
  function start(ref){
@@ -105,7 +105,8 @@ function mountReadingView({plan,bibliography,onConsult,guard=()=>{}},authorized,
    const progress=row.progress,percent=progress?.percent??null;
    const progressText=!progress?"Progreso desconocido":progress.currentPage===null?"Página actual sin registrar":"Página "+progress.currentPage+(progress.totalPages===null?" · extensión sin registrar":" de "+progress.totalPages+(percent===null?"":" · "+Number(percent.toFixed(1))+" %"));
    const classification=row.state?labelOf(roles,row.state.role)+" · "+labelOf(statuses,row.state.status):row.trackingStatus==="unenrolled"?"Seguimiento sin inicializar":"Registro de seguimiento incompatible";
-   const edit=authorized?null:createButton({label:"Editar seguimiento",variant:"secondary",onPress:()=>start(row.ref)},doc);
+   const editable=!authorized||typeof onEdit==="function"&&row.trackingStatus==="ready"&&row.projectStatus==="active";
+   const edit=editable?createButton({label:"Editar seguimiento",variant:"secondary",onPress:()=>{if(life.disposed)return;if(!authorized){start(row.ref);return;}try{guard();if(onEdit(row.ref)===false&&!life.disposed)feedback.textContent="Resuelva la edición o consulta pendiente.";}catch{if(!life.disposed)feedback.textContent="No se pudo abrir la edición vigente.";} }},doc):null;
    const consult=createButton({label:"Consultar bibliografía",variant:"ghost",onPress:()=>{
     if(life.disposed)return;
     let item;try{guard();item=bibliography.get(row.ref);guard();}catch(error){if(!authorized)throw error;destroy();return;}

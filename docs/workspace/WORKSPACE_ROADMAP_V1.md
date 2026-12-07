@@ -180,3 +180,8 @@ Extensión del puerto de emulador existente para update CAS; solo wsReading, tim
 ## 06B.4c — recuperación de escrituras
 
 Coordinador candidato de intención y revisión fresca bajo lease existente, comparación base/intención/actual, sin replay ni rebase automático, bloqueo ante identidad distinta y retiro al revocar. Ocho unitarios diferidos. Siguiente 06B.4d interfaz de edición y recuperación; sin CI ni producción.
+
+
+## 06B.4d — interfaz de edición y recuperación
+
+Vista compartida y panel de recuperación con puerto explícito de fixture en memoria; conflicto, ACK_UNKNOWN y nueva edición desde estado vigente, sin cambiar ruta SDK solo consulta. Escenario browser ampliado no ejecutado. Siguiente 06B.4e auditoría transversal. Sin CI/producción.

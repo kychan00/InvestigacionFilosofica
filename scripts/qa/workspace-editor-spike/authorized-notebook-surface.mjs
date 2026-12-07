@@ -13,9 +13,11 @@ import {createTiptapEditorUI} from "./editor-ui.mjs";
 import {runNotebookCleanup} from "./notebook-cleanup.mjs";
 import {createAuthorizedReadingView,createAuthorizedReadingBibliographyArticle} from "../../../js/workspace/components/reading-view.js";
 import {clearRetiredReadingContent} from "../../../js/workspace/components/reading-private-dom.js";
+import {createAuthorizedReadingWriteRecovery} from "../../../js/workspace/application/authorized-reading-write-recovery.js";
+import {createAuthorizedReadingEditPanel} from "../../../js/workspace/components/authorized-reading-edit-panel.js";
 
 // Shared visual surface; caller owns session creation and authentication.
-export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null,observeNetwork=false,onSwitchProject=null,projectLabel=null,includeReadings=false}){
+export function mountAuthorizedNotebook({session,uid,scope,pageId="qa-page",labelText,fixtureEdit=null,endSession,endLabel="Cerrar sesión de prueba",readStatus="Lectura de prueba confirmada. Solo consulta.",onDispose=()=>{},existingModel=null,onSwitchAccount=null,onRevoked=null,initialRecovery=null,refreshToken=null,observeNetwork=false,onSwitchProject=null,projectLabel=null,includeReadings=false,fixtureReadingWrite=null}){
  const model=existingModel??createBlockDocument({scope,pageId});
  if(!existingModel)model.insert({id:"draft",type:"paragraph",payload:{content:[{text:"Borrador local independiente del cuaderno."}]}});
  if(model.pageId!==pageId||model.scope.scopeKind!==scope.scopeKind||model.scope.projectId!==scope.projectId)throw Error("Invalid local draft scope");
@@ -29,7 +31,8 @@ const main=document.createElement("div"),inlineSlot=document.createElement("div"
 main.className="if-ws-notebook-main";inlineSlot.className="if-ws-inline";
  // PresentationHost validates slot ownership at construction, not at mount.
  main.append(inlineSlot);
-let opened=null,disposed=false,reading=false,readController=null,readingView=null;
+let opened=null,disposed=false,reading=false,readController=null,readingView=null,editPanel=null,writeRecovery=null;
+const editing=()=>!!writeRecovery&&!["idle","closed"].includes(writeRecovery.phase);
 const readingSlot=document.createElement("div");readingSlot.className="if-ws-authorized-readings-slot";
 function retireReadings(){const previous=readingView;readingView=null;const focused=readingSlot.contains(document.activeElement);
  try{previous?.destroy();}finally{readingSlot.replaceChildren();if(focused&&!disposed)status.focus({preventScroll:true});}}
@@ -37,8 +40,8 @@ function clearOpenedNode(item){if(!item)return;if(item.reading)clearRetiredReadi
 function mountReadings(){
  if(!includeReadings||disposed||session.ended)return;
  const current=session.current;if(!current||disposed||session.ended)return;
- const next=createAuthorizedReadingView({session,onConsult(row,opener){
-  if(disposed||reading||readController?.state!=="ready"||session.ended||host.state||!ui.canSuspend())return false;
+ const next=createAuthorizedReadingView({session,onEdit:editPanel?ref=>{if(disposed||host.state||reading||!ui.canSuspend()||editing())return false;picker.close();search.setAttribute("aria-expanded","false");return editPanel.begin(ref);}:null,onConsult(row,opener){
+  if(disposed||reading||readController?.state!=="ready"||session.ended||host.state||editing()||!ui.canSuspend())return false;
   try{if(session.current!==current||disposed||session.ended)return false;}catch{return false;}
   picker.close();search.setAttribute("aria-expanded","false");
   const node=createAuthorizedReadingBibliographyArticle(row);node.tabIndex=-1;
@@ -62,13 +65,13 @@ const recovery=createNotebookRevocationRecovery(initialRecovery);
 const ui=createTiptapEditorUI({model,onCandidate:candidate=>recovery.observe(candidate),allocateId:()=>{let id;do{id="qa-new-"+globalThis.crypto.randomUUID();}while(model.get(id));return id;}});
 function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;life.listen(b,"click",fn);return b;}
 const search=button("Buscar referencias autorizadas",()=>{
- if(disposed||readController?.state!=="ready"||reading||session.ended||host.state)return;
+ if(disposed||readController?.state!=="ready"||reading||session.ended||host.state||editing())return;
  // Accessing current may synchronously revoke the session and retire the surface.
  let available=false;try{available=!!session.current;}catch{return;}
  if(!disposed&&available&&picker.open()&&!disposed&&!session.ended)search.setAttribute("aria-expanded","true");
 });
 search.disabled=true;search.setAttribute("aria-expanded","false");
-const reload=button("Actualizar lectura autorizada",()=>{void load();});
+const reload=button("Actualizar lectura autorizada",()=>{if(!editing())void load();});
 const projectSwitch=onSwitchProject?button("Cambiar proyecto de prueba",()=>{if(!ui.canSuspend())return;onSwitchProject();}):null;
 const renew=refreshToken?button("Renovar token de prueba",()=>{void Promise.resolve().then(refreshToken).catch(()=>{if(!disposed)status.textContent="No se pudo renovar la sesión de prueba.";});}):null;
 const change=fixtureEdit?button("Simular edición de nota autorizada",()=>{fixtureEdit();void load();}):null;
@@ -77,7 +80,7 @@ const revoke=button(endLabel,()=>{
  session.destroy();Promise.resolve().then(endSession).catch(()=>{if(!disposed)status.textContent="La consulta se retiró; cierre de autenticación no confirmado.";});
 });
 const picker=createUnifiedReferencePicker({catalog,onSelect:key=>{
- if(readController?.state!=="ready"||reading||session.ended||host.state||!ui.canSuspend())return false;
+ if(readController?.state!=="ready"||reading||session.ended||host.state||editing()||!ui.canSuspend())return false;
  const item=consultation.describe(key),node=createAuthorizedNotebookConsultationView(item),saved=ui.captureConsultationSelection();
  // The host retains no private title, body, details or selection descriptor.
  host.measure(host.element.getBoundingClientRect().width);
@@ -126,8 +129,15 @@ readController=createAuthorizedNotebookReadController({session,online:!observeNe
  else if(state==="unavailable")status.textContent="Servidor no disponible. Actualice la lectura cuando vuelva la conexión.";
  else if(state==="denied")status.textContent="Acceso al proyecto no confirmado. Consultas retiradas.";
  else if(state==="failed")status.textContent="Lectura no disponible. No se conservaron resultados.";
+ if(editPanel)editPanel.sync();
 }});
 function load(){return readController.load();}
+function syncEditControls(){if(disposed||session.ended)return;const busy=editing();reload.disabled=busy||reading||!readController.online||readController.state==="denied";search.disabled=busy||readController.state!=="ready"||!!host.state||!readingView;if(change)change.disabled=reload.disabled;if(projectSwitch)projectSwitch.disabled=busy;}
+if(fixtureReadingWrite!==null){
+ if(!includeReadings||typeof fixtureReadingWrite!=="function")throw Error("Explicit reading fixture required");
+ writeRecovery=createAuthorizedReadingWriteRecovery({session,write:fixtureReadingWrite,refresh:load});
+ editPanel=createAuthorizedReadingEditPanel({session,recovery:writeRecovery,onChange:syncEditControls,canReview:()=>readController.online});
+}
 const label=document.createElement("p");label.textContent=labelText;
 const controls=document.createElement("div");controls.className="if-ws-editor-tools";controls.append(...(projectSwitch?[projectSwitch]:[]),search,reload,...(change?[change]:[]),...(renew?[renew]:[]),revoke);
 const recoveredPanel=document.createElement("section");recoveredPanel.setAttribute("aria-label","Recuperación privada de edición interrumpida");
@@ -138,7 +148,7 @@ if(initialRecovery){
  const discard=button("Descartar evidencia de recuperación",()=>{recovery.discard();field.value="";recoveredPanel.replaceChildren();recoveredPanel.hidden=true;});
  recoveredPanel.append(heading,message,field,discard);
 }else recoveredPanel.hidden=true;
-main.prepend(controls,picker.element,recoveredPanel,ui.element,...(includeReadings?[readingSlot]:[]));if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
+main.prepend(controls,picker.element,recoveredPanel,ui.element,...(editPanel?[editPanel.element]:[]),...(includeReadings?[readingSlot]:[]));if(projectLabel){const projectHeading=document.createElement("h2");projectHeading.textContent=projectLabel;container.append(projectHeading);}container.append(label,host.element);root.append(container);try{if(!ui.mount()||!host.mount())throw Error("QA mount unavailable");}catch(error){destroy();throw error;}
 life.listen(document.getElementById("theme"),"change",e=>root.dataset.profileShell=e.target.value);
 life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.target.value);
  function destroy(){
@@ -150,6 +160,7 @@ life.listen(document.getElementById("light"),"change",e=>root.dataset.theme=e.ta
   const fields=[...container.querySelectorAll("textarea"),...ui.element.querySelectorAll("input")];
   runNotebookCleanup([
    ()=>readController.destroy(),
+   ()=>editPanel?.destroy(),
    ()=>{for(const field of fields)field.value="";},
    ()=>recoveredPanel.replaceChildren(),
    ()=>scrub("closed"),
@@ -171,5 +182,5 @@ if(observeNetwork){
  life.listen(window,"online",()=>{if(!disposed&&!session.ended)readController.reconnect();});
 }
 if(readController.online)void load();else readController.disconnect();
-return Object.freeze({destroy,canLeave:()=>!disposed&&ui.canSuspend(),captureRecovery:(forced=false)=>recovery.capture(forced&&!ui.isReady()),get model(){return model;}});
+return Object.freeze({destroy,canLeave:()=>!disposed&&!editing()&&ui.canSuspend(),captureRecovery:(forced=false)=>recovery.capture(forced&&!ui.isReady()),get model(){return model;}});
 }

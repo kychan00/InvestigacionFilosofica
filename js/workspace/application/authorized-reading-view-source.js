@@ -12,7 +12,7 @@ export function createAuthorizedReadingViewSource(session){
  }
  const plan=Object.freeze({identity,list(){
   guard();const rows=current.readingList().map(row=>Object.freeze({
-   ref:row.ref,title:row.title,trackingStatus:row.status,
+   ref:row.ref,title:row.title,trackingStatus:row.status,projectStatus:row.projectStatus,
    state:row.record?.state??null,progress:row.progress,writable:false
   }));guard();return Object.freeze(rows);
  },issues(){guard();const issues=current.readingIssues();guard();return issues;}});
