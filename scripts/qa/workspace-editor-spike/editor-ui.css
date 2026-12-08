@@ -220,6 +220,9 @@ html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{
 .if-ws-project-writing,.if-ws-project-writing>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
 .if-ws-project-writing :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
 .if-ws-project-writing textarea{resize:vertical;}
+.if-ws-project-writing h4{margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-project-writing :is(h4[tabindex="-1"],input[type="file"]):focus-visible{outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-project-writing .if-ws-reading-actions [aria-pressed="true"]{border-color:var(--if-ui-focus);font-weight:600;}
 .if-ws-project-writing .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
 
 /* 12: private organization uses the existing bounded review layout. */

@@ -299,3 +299,7 @@ Revisión dirigida de nueve fuentes, excepciones de respaldo sanitizadas por có
 ## 13B.3 — quinto corte: presupuesto de operaciones de respaldo
 
 Instrumentación agregada por llamada del emulador, captura/restauración/relectura/replay/consulta de marca; sin contenido ni persistencia de métricas, sin cambiar las comprobaciones de atomicidad. Cotas y límites en WORKSPACE_SAVE_AND_BUDGET_V1.md, no son factura real. Una regresión emulador nueva diferida. Próximo accesibilidad y dispositivos, luego rollback y validación acumulada. Sin CI, merge ni despliegue.
+
+## 13B.3 — sexto corte: accesibilidad de escritura y respaldo
+
+Botones nativos agrupados, sección vigente mediante aria-pressed, estado de trabajo aria-busy y anuncio atómico, encabezados de etapa enfocados tras acciones explícitas, sin mover foco en el montaje inicial. Navegación bloqueada durante operaciones pendientes; editor existente intacto. Estilos de foco/ajuste de títulos en laboratorio. Smoke A12/A13 ampliado con teclado, foco, cancelación, restauración y ancho 320 px, además de matriz previa; diferido en ambos motores. Ruta durable no montada en navegador: el smoke local no acredita su accesibilidad. Falta validación física y lector de pantalla; próximo rollback y revisión de cierre. Sin CI, merge ni despliegue.
