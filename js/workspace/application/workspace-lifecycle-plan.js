@@ -19,6 +19,12 @@ export function workspaceLifecyclePath(uid,scope){
  workspaceDocumentPath(uid,scope,"wsPages","lifecycle");
  return Object.freeze(["users",uid,"workspaceLifecycle",scope.scopeKind==="personal"?"personal":"project-"+scope.projectId]);
 }
+// An existing scope tombstone, even malformed or completed, is authoritative.
+// It must be read transactionally before service operations; root existence
+// alone is not proof of a live scope after a purge.
+export async function readWorkspaceUnfenced(tx,uid,scope){
+ if(await tx.get(workspaceLifecyclePath(uid,scope))!==null)fail("NOT_FOUND","Ámbito bloqueado por eliminación.");
+}
 function validActivation(actor,scope,id){workspaceDocumentPath(actor.uid,scope,"wsPages",id);}
 function verifyRoot(actor,scope,root,activationId){
  validActivation(actor,scope,activationId);

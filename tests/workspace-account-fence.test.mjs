@@ -14,3 +14,11 @@ test("eight-level save and seven-level named checkpoint theoretical cap",()=>{as
 test("restore and page creation account for additional fence access",()=>{assert.equal(accountFencedRuleBudget("restoreCheckpoint",{depth:5}).operations[0].calls,10);assert.equal(accountFencedRuleBudget("restoreCheckpoint",{depth:6}).withinDocumentedLimits,false);assert.equal(accountFencedRuleBudget("freePage",{depth:8}).operations[1].calls,10);});
 test("structural triple and empty block pair remain within arithmetic caps",()=>{assert.equal(accountFencedRuleBudget("emptyBlock").total,8);assert.equal(accountFencedRuleBudget("blockStatus").total,15);assert.equal(accountFencedRuleBudget("blockStatus").withinDocumentedLimits,true);});
 test("legacy 450 ledger and 62 link writes cannot be certified without cache measurements",()=>{assert.equal(accountFencedRuleBudget("legacyLedger",{writes:450}).total,450);assert.equal(accountFencedRuleBudget("legacyLinks",{writes:62}).total,124);assert.equal(accountFencedRuleBudget("legacyLedger",{writes:450}).withinDocumentedLimits,false);assert.equal(accountFencedRuleBudget("legacyLinks",{writes:62}).measured,false);});
+
+test("scope-fenced estimate reserves one extra lookup per scoped write without assuming cache",()=>{
+ assert.equal(accountFencedRuleBudget("save",{depth:1,scopeFence:true}).total,4);
+ assert.equal(accountFencedRuleBudget("save",{depth:8,scopeFence:true}).withinDocumentedLimits,false);
+ assert.equal(accountFencedRuleBudget("legacyLinks",{writes:62,scopeFence:true}).total,186);
+ assert.equal(accountFencedRuleBudget("legacyLedger",{writes:450,scopeFence:true}).total,450);
+ assert.equal(accountFencedRuleBudget("blockStatus",{scopeFence:true}).total,18);
+});

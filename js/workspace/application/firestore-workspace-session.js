@@ -1,6 +1,7 @@
 import {workspaceDocumentPath,decodeWorkspaceRoot,decodePageRecord,decodeBlockRecord,decodeCheckpointRecord,validateCompletePageTree} from "./firestore-record-codec.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal,WorkspaceRepositoryError} from "./workspace-repository-contract.js";
 import {readAccountFence} from "./workspace-account-fence.js";
+import {readWorkspaceUnfenced} from "./workspace-lifecycle-plan.js";
 import {validateScope} from "../domain/block-schema.js";
 import {validatePageTreeOperation} from "./page-tree-operation.js";
 import {validateStructuralOperation} from "./structural-operation.js";
@@ -28,6 +29,7 @@ export function createFirestoreWorkspaceSession({emulatorOnly,actor,scope,readTr
   try{
    const result=await readTransaction(async tx=>{
     await readAccountFence(tx,uid);
+    await readWorkspaceUnfenced(tx,uid,owner);
     const data=await tx.get(rootPath);if(!data)fail("NOT_FOUND","Ámbito no disponible.");
     const root=decodeWorkspaceRoot(owner,data);
     const decoded=(await list(tx,[...rootPath,"wsPages"])).map(p=>decodePageRecord(p.id,p.data));

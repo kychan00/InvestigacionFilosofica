@@ -38,3 +38,7 @@ Deny cliente conservado. Compilador confiable propuesto para duplicate/split/joi
 ## 06B.2b — reserva de seguimiento de lecturas
 
 Match explícito works fuera de legacyChild, create sin wsReading, update solo preservando el campo íntegro (diff top-level), delete legado con ownerWrite, noProjectLifecycle y legacyDeletable. Lecturas legacy sin cambio; escritura del seguimiento y alta cliente denegadas. Candidata de laboratorio, diez regresiones en harness real legacy diferidas. Ver WORKSPACE_READING_LEGACY_COMPAT_V1.md. No se modifica firestore.rules ni firebase.json; pendiente compilación y validación acumulada.
+
+## Fase 13B.1 — fence de ámbito
+
+Candidata de emulador: workspaceLifecycle/project-{id} y workspaceLifecycle/personal bloquean escrituras de raíz y descendientes incluso si reaparece una raíz activa; también nuevas lecturas Workspace (lectura legacy sin cambio). Cualquier registro presente, incluso malformado, deniega. Ejecutores y sesiones emulador leen el mismo fence en transacción; lectura y seguimiento de works ya lo verificaban. El lookup adicional se contabiliza con accountFencedRuleBudget(...,{scopeFence:true}); las cifras anteriores son históricas de fence global, no garantía de caché. La candidata no se despliega; regresiones nuevas pendientes de autorización.

@@ -10,6 +10,7 @@ import {workspaceDocumentPath,decodePageRecord,decodeBlockRecord,decodeWorkspace
 import {repositoryFail as fail,WorkspaceRepositoryError,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 import {validateScope} from "../domain/block-schema.js";
 import {readAccountFence} from "./workspace-account-fence.js";
+import {readWorkspaceUnfenced} from "./workspace-lifecycle-plan.js";
 import {operationReceiptPath,fingerprintOperation,createOperationReceipt,readOperationReceipt} from "./workspace-operation-receipt.js";
 
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
@@ -140,6 +141,7 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
     const ctx=await context(request,credential),attempts=new Set();
     const result=await runTransaction(async tx=>{
       await readAccountFence(tx,ctx.actor.uid);
+      await readWorkspaceUnfenced(tx,ctx.actor.uid,ctx.cmd.scope);
       const found=await inspect(tx,ctx);attempts.add(found);return found;
     });
     if(!attempts.has(result))fail("ACK_UNKNOWN","Lectura de confirmación no verificable.");
@@ -163,6 +165,7 @@ export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,run
       const confirmed=await runTransaction(async tx=>{
         if(!tx||typeof tx.get!=="function"||typeof tx.list!=="function"||typeof tx.stageWrites!=="function")fail("INVALID","Puerto transaccional incompleto.");
         await readAccountFence(tx,actor.uid);
+        await readWorkspaceUnfenced(tx,actor.uid,cmd.scope);
         if(receiptPath){
           const found=await inspect(tx,ctx);
           if(found.status==="committed"){const replay=freeze({...found.receipt,replayed:true});attempts.add(replay);return replay;}

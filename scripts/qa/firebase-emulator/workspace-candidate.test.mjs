@@ -160,4 +160,35 @@ test("malformed account fence fails closed and cannot be bypassed by batch",asyn
  const batch=writeBatch(owner);batch.update(at(owner,"wsBlocks","b"),save());batch.set(doc(owner,"users","alice","library","x"),{title:"New"});
  await assertFails(batch.commit());assert.equal((await getDoc(at(owner,"wsBlocks","b"))).data().revision,1);
 });
+test("scope fence blocks legacy and workspace writes even with an apparently active recreated root",async()=>{
+ for(const state of ["purging","completed","malformed"]){
+  await seed();
+  await env.withSecurityRulesDisabled(async ctx=>{
+   const db=ctx.firestore();
+   await setDoc(doc(db,"users","alice","workspaceLifecycle","project-p"),state==="malformed"?{}:{state});
+   for(const kind of ["subprojects","authors","notes","noteBoards","noteLinks","works"])await setDoc(at(db,kind,"x"),{title:"Fixture"});
+  });
+  await assertFails(updateDoc(at(owner),{title:"Changed"}));
+  await assertFails(updateDoc(at(owner),{deleting:true}));
+  for(const kind of ["subprojects","authors","notes","noteBoards","noteLinks","works"]){
+   await assertSucceeds(getDoc(at(owner,kind,"x"))); // unchanged legacy read policy
+   await assertFails(setDoc(at(owner,kind,"new"),{title:"New"}));
+   await assertFails(updateDoc(at(owner,kind,"x"),{title:"Changed"}));
+   await assertFails(deleteDoc(at(owner,kind,"x")));
+  }
+  await assertFails(getDoc(at(owner,"wsBlocks","b")));
+  await assertFails(updateDoc(at(owner,"wsBlocks","b"),save()));
+  await assertFails(getDoc(at(owner,"wsPages","a")));
+  // Another project is not fenced.
+  await assertSucceeds(setDoc(doc(owner,"users","alice","projects","other"),{title:"Other",status:"active"}));
+ }
+});
+test("personal tombstone denies workspace read and write while project stays usable",async()=>{
+ await seed({path:personal});
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users","alice","workspaceLifecycle","personal"),{state:"completed"}));
+ const ref=doc(owner,...personal,"wsBlocks","b");
+ await assertFails(getDoc(ref));await assertFails(updateDoc(ref,save()));
+ await assertSucceeds(setDoc(at(owner),{title:"Independent",status:"active"}));
+ await assertSucceeds(setDoc(at(owner,"notes","new"),{title:"Other scope"}));
+});
 test.after(async()=>{await trusted.close();await env.cleanup();});

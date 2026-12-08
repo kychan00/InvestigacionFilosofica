@@ -33,9 +33,11 @@ export function planAccountPurgeStart({actor,request,now,observation}){
 // Worst-case counts for the successful, narrow candidate branches only.
 // Each write adds one exists(account fence); do not assume cache reuse.
 // These are arithmetic estimates, not a compiled or measured rules proof.
-export function accountFencedRuleBudget(kind,{depth=1,writes=1}={}){
- if(!Number.isSafeInteger(depth)||depth<1||depth>9||!Number.isSafeInteger(writes)||writes<1||writes>500)throw new RangeError("Presupuesto inválido.");
- const row=(kind,get,exists,getAfter)=>({kind,get,exists:exists+1,getAfter});
+export function accountFencedRuleBudget(kind,{depth=1,writes=1,scopeFence=false}={}){
+ if(typeof scopeFence!=="boolean"||!Number.isSafeInteger(depth)||depth<1||depth>9||!Number.isSafeInteger(writes)||writes<1||writes>500)throw new RangeError("Presupuesto inválido.");
+ // scopeFence=true accounts for the additional scope tombstone lookup.
+ const scoped=scopeFence&&kind!=="legacyLedger";
+ const row=(kind,get,exists,getAfter)=>({kind,get,exists:exists+1+(scoped?1:0),getAfter});
  let operations;
  switch(kind){
   case "save":operations=[row("block",0,0,1+depth)];break;

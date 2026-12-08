@@ -26,6 +26,9 @@ service cloud.firestore {
       let key = 'project-' + pid;
       return !exists(/databases/$(database)/documents/users/$(uid)/workspaceLifecycle/$(key));
     }
+    function noPersonalLifecycle(uid) {
+      return !exists(/databases/$(database)/documents/users/$(uid)/workspaceLifecycle/personal);
+    }
     function legacyProjectCreate(d) {
       return !marked(d) && !d.keys().hasAny(['purging']) && notDeleting(d) && notPurging(d);
     }
@@ -262,16 +265,16 @@ service cloud.firestore {
       }
       match /projects/{pid} {
         allow read: if owner(uid);
-        allow create: if ownerWrite(uid) && legacyProjectCreate(request.resource.data) && noProjectLifecycle(uid,pid);
-        allow update: if ownerWrite(uid) && (projectUpdate(resource.data,request.resource.data)
+        allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyProjectCreate(request.resource.data);
+        allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && (projectUpdate(resource.data,request.resource.data)
           || (request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
             && rootPageCreation(uid,'projects',pid,resource.data,request.resource.data,false)));
-        allow delete: if ownerWrite(uid) && !marked(resource.data) && notPurging(resource.data)
+        allow delete: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && !marked(resource.data) && notPurging(resource.data)
           && resource.data.get('deleting',false) == true;
         match /{kind}/{entryId} {
           allow read: if legacyChild(kind) && owner(uid);
-          allow create,update: if legacyChild(kind) && ownerWrite(uid) && legacyWritable(uid,pid);
-          allow delete: if legacyChild(kind) && ownerWrite(uid) && legacyDeletable(uid,pid);
+          allow create,update: if legacyChild(kind) && ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyWritable(uid,pid);
+          allow delete: if legacyChild(kind) && ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyDeletable(uid,pid);
         }
         // Disjoint from legacyChild: overlapping allow would bypass protection.
         // No client enrollment or reading CAS yet.
@@ -286,31 +289,31 @@ service cloud.firestore {
             && legacyDeletable(uid,pid);
         }
         match /wsBlocks/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
-          allow update: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noProjectLifecycle(uid,pid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
+          allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && (request.resource.data.get('lastOperationKind','') == 'save'
               ? ordinarySave(resource.data,request.resource.data) && activeRootPage(uid,'projects',pid,resource.data.pageId)
               : request.resource.data.get('lastOperationKind','') == 'structure'
                 && structuralBlock(uid,'projects',pid,entryId,resource.data,request.resource.data));
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && createEmptyBlock(uid,'projects',pid,entryId,request.resource.data);
         }
         match /wsPages/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
-          allow update: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noProjectLifecycle(uid,pid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
+          allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
             && (exists(/databases/$(database)/documents/users/$(uid)/projects/$(pid)/wsBlocks/$(request.resource.data.lastStructureBlockId))
               ? structuralPage(uid,'projects',pid,entryId,resource.data,request.resource.data)
               : pageBlockCreation(uid,'projects',pid,entryId,resource.data,request.resource.data));
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && safeId(entryId)
             && createFreePage(uid,'projects',pid,entryId,request.resource.data,false);
         }
         match /wsRevisions/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noProjectLifecycle(uid,pid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false);
+          allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data,false)
             && safeId(request.resource.data.get('targetId',''))
             && (request.resource.data.get('reason','') == 'named'
@@ -322,34 +325,34 @@ service cloud.firestore {
       match /workspace/personal {
         allow get: if owner(uid);
         allow create,delete: if false;
-        allow update: if ownerWrite(uid) && request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
+        allow update: if ownerWrite(uid) && noPersonalLifecycle(uid) && request.resource.data.keys().hasAll(['lastTreePageId','lastTreeOperationId'])
           && rootPageCreation(uid,'workspace','personal',resource.data,request.resource.data,true);
         match /wsBlocks/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
-          allow update: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noPersonalLifecycle(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
+          allow update: if ownerWrite(uid) && noPersonalLifecycle(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && (request.resource.data.get('lastOperationKind','') == 'save'
               ? ordinarySave(resource.data,request.resource.data) && activeRootPage(uid,'workspace','personal',resource.data.pageId)
               : request.resource.data.get('lastOperationKind','') == 'structure'
                 && structuralBlock(uid,'workspace','personal',entryId,resource.data,request.resource.data));
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow create: if ownerWrite(uid) && noPersonalLifecycle(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && createEmptyBlock(uid,'workspace','personal',entryId,request.resource.data);
         }
         match /wsPages/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
-          allow update: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noPersonalLifecycle(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
+          allow update: if ownerWrite(uid) && noPersonalLifecycle(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && request.resource.data.keys().hasAll(['lastStructureBlockId','lastStructureOperationId'])
             && (exists(/databases/$(database)/documents/users/$(uid)/workspace/personal/wsBlocks/$(request.resource.data.lastStructureBlockId))
               ? structuralPage(uid,'workspace','personal',entryId,resource.data,request.resource.data)
               : pageBlockCreation(uid,'workspace','personal',entryId,resource.data,request.resource.data));
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow create: if ownerWrite(uid) && noPersonalLifecycle(uid) && safeId(entryId)
             && createFreePage(uid,'workspace','personal',entryId,request.resource.data,true);
         }
         match /wsRevisions/{entryId} {
-          allow read: if owner(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
-          allow create: if ownerWrite(uid) && safeId(entryId)
+          allow read: if owner(uid) && noPersonalLifecycle(uid) && readableRoot(get(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true);
+          allow create: if ownerWrite(uid) && noPersonalLifecycle(uid) && safeId(entryId)
             && writableRoot(getAfter(/databases/$(database)/documents/users/$(uid)/workspace/personal).data,true)
             && safeId(request.resource.data.get('targetId',''))
             && (request.resource.data.get('reason','') == 'named'

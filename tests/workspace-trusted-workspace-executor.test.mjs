@@ -77,3 +77,13 @@ test("corrupt receipt fails closed instead of retrying writes",async()=>{const s
 test("legacy synthetic mode cannot reconcile without explicit ledger",async()=>{const s=fixture();await reject(s.executor.reconcile(join(),"token"),"INVALID");});
 
 test("global account fence denies execute and reconcile before domain reads or stage",async()=>{const s=fixture({ledger:true});s.store.set(key(["workspaceAccountLifecycle","A"]),{state:"purging"});await reject(s.executor.execute(join(),"token"),"NOT_FOUND");await reject(s.executor.reconcile(join(),"token"),"NOT_FOUND");assert.deepEqual(s.events,["auth","get","auth","get"]);});
+
+test("scope tombstone denies trusted execute and receipt replay even if root reappears",async()=>{
+ const s=fixture({ledger:true});await s.executor.execute(join(),"token");
+ const tombstone=key(["users","A","workspaceLifecycle","project-p"]);
+ for(const f of [{state:"purging"},{state:"completed"},{}]){
+  s.store.set(tombstone,f);const before=JSON.stringify([...s.store]);s.events.length=0;
+  await reject(s.executor.execute(join(),"token"),"NOT_FOUND");await reject(s.executor.reconcile(join(),"token"),"NOT_FOUND");
+  assert.deepEqual(s.events,["auth","get","get","auth","get","get"]);assert.equal(JSON.stringify([...s.store]),before);
+ }
+});

@@ -45,4 +45,17 @@ test("coordinator inserts, archives, restores and moves blocks using full vector
 test("exact structural ack replay and later revision rejection",async()=>{await seed();const s=connect();const a=await s.mutateStructure(join);assert.deepEqual(a.blocks.map(b=>b.id).sort(),["x","y"]);assert.equal((await s.mutateStructure(join)).replayed,true);await s.saveBlock({operationId:"later",blockId:"x",expectedRevision:2,payload:{content:[{text:"Later"}]}});await assert.rejects(s.mutateStructure(join),e=>e.code==="ACK_UNKNOWN");assert.equal((await s.readPage("a")).blocks.find(b=>b.id==="x").revision,3);s.close();});
 test("tree no-op and obsolete replay do not misreport current page",async()=>{await seed();const s=connect();const op=treeOp("rename",1,{kind:"rename",id:"a",title:"New"});await s.mutateTree(op);assert.equal((await s.mutateTree(op)).replayed,true);const no=await s.mutateTree(treeOp("no",2,{kind:"rename",id:"a",title:"New"}));assert.deepEqual(no.pages,[]);assert.equal(no.treeRevision,2);await s.mutateTree(treeOp("later",2,{kind:"rename",id:"a",title:"Later"}));await assert.rejects(s.mutateTree(op),e=>e.code==="ACK_UNKNOWN");s.close();});
 test("dirty editor blocks structural operation before writes; invalid vector denied",async()=>{await seed();assert.throws(()=>trusted.connect(scope,"other"));const s=connect(),c=createWorkspaceMutationCoordinator({session:s,scope,allocateOperationId:()=>"edit"});const {controller}=await c.openPage("a");controller.stage("x",{content:[{text:"Draft"}]});await assert.rejects(c.mutate("mutateStructure",join),e=>e.code==="PENDING_DRAFT");assert.equal((await s.readPage("a")).structureRevision,1);assert.equal(await controller.flush("x"),true);await assert.rejects(c.mutate("mutateStructure",join),e=>e.code==="CONFLICT");assert.equal(c.close(),true);});
+test("reappeared project cannot be read or mutated by trusted port while scope tombstone survives",async()=>{
+ await seed();await trusted.execute("save",scope,save("first","Confirmed"));
+ const s=connect();
+ try{
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users","alice","workspaceLifecycle","project-p"),{state:"completed"}));
+  await assert.rejects(s.readTree(),e=>e.code==="NOT_FOUND");
+  await assert.rejects(s.readPage("a"),e=>e.code==="NOT_FOUND");
+  await assert.rejects(trusted.execute("save",scope,save("first","Confirmed")),e=>e.code==="NOT_FOUND");
+  await assert.rejects(trusted.reconcile("save",scope,save("first","Confirmed")),e=>e.code==="NOT_FOUND");
+  await env.withSecurityRulesDisabled(async ctx=>{const db=ctx.firestore();assert.equal((await getDoc(atForCheck(db))).data().revision,2);});
+ }finally{s.close();}
+ function atForCheck(db){return doc(db,...path,"wsBlocks","x");}
+});
 test.after(async()=>{await trusted.close();await env.cleanup();});
