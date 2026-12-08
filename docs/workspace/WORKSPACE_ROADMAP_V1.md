@@ -335,3 +335,7 @@ Proveedor lazy del perfil conectado a lifetime; flag false mantiene import y con
 ## Integración I.5 — cierre de composición y regresión de navegador
 
 Contexto explícito de proyecto en obras y notas; retirada de scope antes del destructor para invalidar callbacks de navegación y evitar reentrada. Retirada directa de vista por señal de propietario y de ruta. Una regresión unitaria diferida y caso smoke adicional en ruta loopback /profile con puerto inyectado, dos cuentas ficticias, dos proyectos, respuesta pendiente, cambio de cuenta, literal como texto, navegación compacta a 320px y limpieza de DOM. Sin Firebase ni solicitudes externas en el fixture. Se verifica ancho de contenedor 800px en viewport 1440px. La interfaz productiva sigue con flag false: no se ha probado Firebase real ni autorización remota, no se acredita seguridad de datos productivos. I.6 requiere autorización explícita de ronda acumulada; sin CI, merge ni despliegue.
+
+## Integración I.6 — reparación de inventario tras ronda autorizada
+
+cb58f66, ejecución 48150529121: 982/983 unitarios, Core Health/Mobile UI 2045/2046; una misma causa: cuarto adaptador SDK no registrado. Revisión expresa en WORKSPACE_PERSISTENCE_INVENTORY_V1.md; se conserva tripwire global y se añade restricción de imports y guard de rutas/límite en frontera SDK, dos regresiones adicionales. Sin relanzamiento, sin modificación de reglas productivas, flag false. Otras verificaciones de la ronda original todavía deben concluir; no confundir reparación estática con validación verde.

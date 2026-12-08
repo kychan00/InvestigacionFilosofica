@@ -12,9 +12,17 @@ const tracked=()=>execFileSync("git",["ls-files","-z"],{cwd:root,maxBuffer:16*10
 const included=p=>/\.(?:m?js|cjs|ts|tsx|py|sh|html|yml|yaml)$/.test(p)&&
  !/^(?:tests|vendor|assets|data|benchmark|scripts\/qa)\//.test(p);
 const directSdk=/(?:["'](?:firebase\/firestore(?:\/[^"']*)?|firebase-admin(?:\/[^"']*)?|@google-cloud\/firestore(?:\/[^"']*)?)["']|https:\/\/www\.gstatic\.com\/firebasejs\/[^\s"']+\/firebase-firestore\.js|\b(?:import|from)\s+(?:firebase_admin|google\.cloud\.firestore)\b|firestore\.googleapis\.com\/v1(?:beta1)?\/)/;
-const reviewed=new Set(["js/firebase-client.js","js/user-data.js","js/research-notes-store.js"]);
+const profileReader="js/workspace/application/profile-firebase-reader.js";
+const reviewed=new Set(["js/firebase-client.js","js/user-data.js","js/research-notes-store.js",profileReader]);
 test("direct first-party Firestore SDK or REST access stays in reviewed runtime adapters",()=>{
  const found=tracked().filter(included).filter(p=>directSdk.test(readFileSync(root+p,"utf8")));
  assert.deepEqual(found.filter(p=>!reviewed.has(p)),[],"New direct Firestore access requires writer and lifecycle review");
  for(const p of reviewed)assert.ok(found.includes(p),"Reviewed adapter disappeared or changed: "+p);
+});
+
+test("profile Firestore adapter remains restricted to reviewed named read imports",()=>{
+ const source=readFileSync(root+profileReader,"utf8");
+ const imports=source.match(/^import .*firebase-firestore\.js";$/gm)??[];
+ assert.deepEqual(imports,['import {collection,doc,getDocFromServer,getDocsFromServer,limit,query} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";']);
+ assert.doesNotMatch(source,/\b(?:setDoc|addDoc|updateDoc|deleteDoc|writeBatch|runTransaction|onSnapshot|firebase-admin|XMLHttpRequest|fetch)\b/);
 });

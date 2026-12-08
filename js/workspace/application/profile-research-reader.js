@@ -4,6 +4,17 @@ const text=(v,max)=>typeof v==="string"&&v.length<=max?v:"";
 const safeId=v=>noteDocumentId(v);
 const projectAvailable=p=>p&&p.deleting!==true&&p.purging!==true&&p.status!=="deleting"&&p.status!=="purging";
 const abort=()=>{throw Error("Private consultation unavailable");};
+// Repeat the path check at the SDK boundary, not merely in the view model.
+export function assertProfileReadPath(ownerUid,path,kind,count){
+ safeId(ownerUid);
+ if(!Array.isArray(path)||path[0]!=="users"||path[1]!==ownerUid)abort();
+ if(kind==="collection"&&count===PROFILE_READ_LIMIT+1){
+  if(path.length===3&&["projects","library"].includes(path[2]))return;
+  if(path.length===5&&path[2]==="projects"&&["works","notes"].includes(path[4])){safeId(path[3]);return;}
+ }
+ if(kind==="document"&&count===undefined&&path.length===4&&path[2]==="projects"){safeId(path[3]);return;}
+ abort();
+}
 // Read-only adapter over existing collections. Transport is injected for QA.
 // A local guard is not a replacement for deployed server authorization.
 export function createProfileResearchReader({ownerUid,signal,isCurrent,readCollection,readDocument}){
