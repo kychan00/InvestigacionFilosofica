@@ -98,3 +98,25 @@
 
 .if-ws-shell :is(.if-ws-editor-switcher,.if-ws-editor-slot){display:grid;gap:.5rem;inline-size:100%;max-inline-size:100%;min-inline-size:0;box-sizing:border-box;}
 .if-ws-shell .if-ws-editor-switcher>.if-ui-button{justify-self:start;}
+
+/* Embedded profile shell: the profile may be narrower than the viewport.
+   The existing standalone preview keeps its viewport-based layout. */
+.if-ws-shell.if-ws-profile-shell {
+  min-block-size:0;
+  min-inline-size:0;
+  container-type:inline-size;
+  container-name:if-ws-profile;
+}
+.if-ws-profile-shell .if-ws-layout {grid-template-columns:minmax(0,1fr);}
+.if-ws-profile-shell .if-ws-nav {display:none;}
+.if-ws-profile-shell.if-ws-menu-open .if-ws-nav {display:grid;}
+.if-ws-profile-shell .if-ws-header > .if-ui-button {display:inline-flex;}
+@container if-ws-profile (min-width:56rem) {
+  .if-ws-profile-shell .if-ws-layout {grid-template-columns:minmax(10rem,13rem) minmax(0,1fr);}
+  .if-ws-profile-shell .if-ws-nav {display:grid;}
+  .if-ws-profile-shell .if-ws-header > .if-ui-button {display:none;}
+}
+.if-ws-profile-shell .if-ws-title:focus-visible {
+  outline:2px solid var(--if-ui-focus);
+  outline-offset:3px;
+}

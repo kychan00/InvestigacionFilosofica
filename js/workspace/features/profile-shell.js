@@ -5,21 +5,31 @@ import {createCard} from "../../shared/ui/panel.js";
 import {createShellNavigation} from "../navigation/shell-navigation.js";
 
 const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",pages:"Páginas",document:"Documento"});
+const appearances=new Set(["default","territory","marginalia","observatory"]);
 const primary=Object.freeze([["projects","Organizar","Ver proyectos"],["library","Consultar","Consultar biblioteca"],["pages","Escribir","Consultar páginas"]]);
 // UI composition only. Factories are trusted application code, not a remote
 // payload or authorization proof. No fixture, SDK, editor or writes here.
-export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds=[],initialProject=null}={},doc=globalThis.document){
+export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds=[],initialProject=null,appearance={}}={},doc=globalThis.document){
  if(typeof ownerUid!=="string"||!ownerUid||!signal||typeof signal.addEventListener!=="function"||typeof signal.aborted!=="boolean")throw new TypeError("Owner lifetime required");
  if(!views||typeof views!=="object"||Object.keys(views).some(k=>!Object.hasOwn(labels,k)||k==="home"||typeof views[k]!=="function"))throw new TypeError("Invalid view factories");
  const allowedProjects=new Set(projectIds),factories=Object.freeze({...views}),navigation=createShellNavigation({projectIds,initialProject}),life=createScopeLifecycle();
  const E=(tag,options)=>el(tag,options,doc);
- const element=E("section",{className:"if-ui-root if-ws-shell",attrs:{"aria-label":"Mesa de Trabajo"}});
+ const element=E("section",{className:"if-ui-root if-ws-shell if-ws-profile-shell",attrs:{"aria-label":"Mesa de Trabajo"}});
  const heading=E("h2",{className:"if-ws-title",text:labels.home,attrs:{tabindex:-1}});
  const notice=E("p",{className:"if-ws-preview",attrs:{role:"status","aria-live":"polite"}});
  const nav=E("nav",{className:"if-ws-nav",attrs:{"aria-label":"Navegación de Mesa de Trabajo"}});
  const slot=E("div",{className:"if-ws-view"});
  const buttons=new Map();
  let mounted=false,closed=false,active=null,container=null,viewLife=null,transitioning=false;
+ function setAppearance(value={}){
+  if(closed||signal.aborted)return false;
+  const profileShell=appearances.has(value?.profileShell)?value.profileShell:"default";
+  const theme=value?.theme==="dark"?"dark":"light";
+  if(element.dataset.profileShell!==profileShell)element.dataset.profileShell=profileShell;
+  if(element.dataset.theme!==theme)element.dataset.theme=theme;
+  return true;
+ }
+ setAppearance(appearance);
  const button=(label,onPress,scope=life)=>{
   const b=createButton({label,onPress},doc);scope.addCleanup(()=>b.destroy());return b;
  };
@@ -104,5 +114,5 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   }catch{destroy();return false;}
  }
  if(signal.aborted)destroy();else signal.addEventListener("abort",destroy,{once:true});
- return Object.freeze({element,ownerUid,mount,navigate,back:goBack,destroy,get mounted(){return live()&&element.isConnected;},get state(){return live()?navigation.state:null;}});
+ return Object.freeze({element,ownerUid,mount,navigate,back:goBack,destroy,setAppearance,get mounted(){return live()&&element.isConnected;},get state(){return live()?navigation.state:null;}});
 }

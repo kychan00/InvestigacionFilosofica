@@ -4,7 +4,7 @@ import {createProfileWorkspaceShell} from "../js/workspace/features/profile-shel
 function fixture(){
  const doc={};
  class Node extends EventTarget{
-  constructor(tag){super();this.tag=tag;this.ownerDocument=doc;this.children=[];this.attrs=new Map();this.textContent="";this.hidden=false;this.disabled=false;this.className="";this.classList={toggle(){}};}
+  constructor(tag){super();this.tag=tag;this.ownerDocument=doc;this.children=[];this.attrs=new Map();this.textContent="";this.hidden=false;this.disabled=false;this.className="";this.dataset={};this.classList={toggle(){}};}
   get isConnected(){return this===doc.root||Boolean(this.parent?.isConnected);}
   get childElementCount(){return this.children.length;}
   appendChild(n){n.remove();this.children.push(n);n.parent=this;return n;}
@@ -47,4 +47,24 @@ test("pre-revoked owner never mounts a view",()=>{
  const {doc,target}=fixture(),controller=new AbortController();controller.abort();
  const shell=createProfileWorkspaceShell({ownerUid:"alice",signal:controller.signal},doc);
  assert.equal(shell.mount(target),false);assert.equal(shell.mounted,false);assert.equal(target.children.length,0);
+});
+
+test("profile appearance follows all four themes without replacing the active view",()=>{
+ const {doc,target}=fixture(),controller=new AbortController();let made=0,retired=0;
+ const content=doc.createElement("article");
+ const shell=createProfileWorkspaceShell({ownerUid:"alice",signal:controller.signal,appearance:{profileShell:"marginalia",theme:"dark"},views:{library(){made++;return {element:content,destroy(){retired++;}};}}},doc);
+ assert.deepEqual(shell.element.dataset,{profileShell:"marginalia",theme:"dark"});
+ assert.equal(shell.mount(target),true);assert.equal(shell.navigate("library"),true);
+ const parent=content.parent;
+ for(const profileShell of ["default","territory","marginalia","observatory"])for(const theme of ["light","dark"]){
+  assert.equal(shell.setAppearance({profileShell,theme}),true);
+  assert.deepEqual(shell.element.dataset,{profileShell,theme});
+  assert.equal(content.parent,parent);assert.equal(content.isConnected,true);
+  assert.equal(shell.state.route,"library");
+ }
+ assert.equal(made,1);assert.equal(retired,0);
+ assert.equal(shell.setAppearance({profileShell:"unknown",theme:"system"}),true);
+ assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light"});
+ controller.abort();assert.equal(retired,1);assert.equal(shell.setAppearance({profileShell:"territory",theme:"dark"}),false);
+ assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light"});
 });

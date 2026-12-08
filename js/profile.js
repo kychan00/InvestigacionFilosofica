@@ -94,6 +94,7 @@ const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   createComposition: workspaceProfileFactory,
   target: document.querySelector("#profile-research-workspace-mount"),
   onChange: () => {
+    syncWorkspaceProfileAppearance();
     const available = workspaceProfileAvailable();
     if (workspaceProfileLink) workspaceProfileLink.hidden = !available;
     if (!available && workspaceProfilePanel && !workspaceProfilePanel.hidden) {
@@ -102,6 +103,12 @@ const workspaceProfileLifetime = createProfileWorkspaceLifetime({
     }
   }
 });
+function syncWorkspaceProfileAppearance() {
+  workspaceProfileLifetime.current?.setAppearance?.({
+    profileShell: document.body.dataset.profileShell,
+    theme: document.documentElement.dataset.theme
+  });
+}
 function workspaceProfileAvailable() {
   return canExposeWorkspaceProfile({
     enabled: WORKSPACE_PROFILE_ENABLED,
@@ -663,6 +670,7 @@ function selectedProfileShell() {
 function applyProfileShell(value) {
   const shell = normalizeProfileShell(value);
   document.body.dataset.profileShell = shell;
+  syncWorkspaceProfileAppearance();
 
   if (shell === "territory") {
     applyProfileAccent("#a23d2c");
@@ -3730,6 +3738,7 @@ function scheduleAtlasDraw() {
 
 window.addEventListener("resize", scheduleAtlasDraw);
 window.addEventListener("philosophythemechange", scheduleAtlasDraw);
+window.addEventListener("philosophythemechange", syncWorkspaceProfileAppearance);
 
 const resizeObserver = new ResizeObserver(scheduleAtlasDraw);
 if (atlasCanvas) resizeObserver.observe(atlasCanvas);
