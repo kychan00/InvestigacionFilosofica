@@ -2,6 +2,9 @@ import {createSyntheticResearchProtocol} from "../domain/research-protocol.js";
 import {createSyntheticConceptProblemRegister} from "./concept-problem-register.js";
 import {createSyntheticArgumentRegister} from "./argument-register.js";
 import {createNotebookProjection} from "./notebook-projection.js";
+import {createSyntheticAtlasBoard} from "./atlas-board-projection.js";
+import {normalizeRelation,MAX_LINKS_PER_NOTE} from "../../research-notes-atlas-model.js";
+import {boardPosition} from "../../research-notes-board-model.js";
 import {workspaceDocumentPath,decodeWorkspaceRoot} from "./firestore-record-codec.js";
 import {assertAccountUnfenced} from "./workspace-account-fence.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
@@ -67,7 +70,7 @@ function check(actor,request,obs){
  try{
   concepts=createSyntheticConceptProblemRegister({uid,scope,protocol,readProjection:()=>projection,restoreHistories:histories.filter(h=>conceptKinds.includes(h.kind))});
   args=createSyntheticArgumentRegister({uid,scope,concepts,readProjection:()=>projection,restoreHistories:histories.filter(h=>argumentKinds.includes(h.kind))});
-  return {uid,scope,root,project,concepts,args,groups,operations,close(){args.close();concepts.close();protocol.close();}};
+  return {uid,scope,root,project,projection,concepts,args,groups,operations,close(){args.close();concepts.close();protocol.close();}};
  }catch(error){args?.close();concepts?.close();protocol.close();throw error;}
 }
 const modelFor=(c,kind)=>conceptKinds.includes(kind)?c.concepts:c.args;
@@ -104,4 +107,44 @@ export function planPersistedAcademicRevision({actor,request,observation}){
   if(observation.records.length+(currentRevision===0?2:1)>ACADEMIC_MAX_DOCUMENTS)fail("LIMIT","Inventario académico lleno; no se descarta historial.");
   return result(next,writes);
  }finally{c.close();}
+}
+
+// Coherent read-only graph over the canonical notebook and academic records.
+// No graph-wide durable revision is invented from unrelated legacy writes.
+export function readPersistedAtlasBoard({actor,request,observation,graph}){
+ if(!exact(request,["scope","expectedActivationId"]))fail("INVALID","Lectura gráfica incompatible.");
+ if(!exact(graph,["complete","noteLinks","noteBoards"])||graph.complete!==true||
+    !Array.isArray(graph.noteLinks)||graph.noteLinks.length>3000||
+    !Array.isArray(graph.noteBoards)||graph.noteBoards.length>200)fail("LIMIT","Inventario gráfico incompleto.");
+ const c=check(actor,request,observation);
+ let model;
+ try{
+  const notes=observation.notebook.notes,expected=new Map(notes.map(n=>[n.id,new Set()]));
+  if(expected.size!==notes.length)fail("INVALID","Identidad de anotación duplicada.");
+  const links=[],ids=new Set();
+  for(const row of graph.noteLinks){
+   if(!exact(row,["id","data"])||!plain(row.data))fail("INVALID","Relación física incompatible.");
+   let link;try{link=normalizeRelation(row.data);}catch{fail("INVALID","Relación física incompatible.");}
+   if(row.id!==link.id||row.data.id!==row.id||ids.has(row.id)||!expected.has(link.fromId)||!expected.has(link.toId))fail("INVALID","Identidad o extremos de relación incompatibles.");
+   // Do not assign synthetic suggestion provenance to legacy documents.
+   ids.add(row.id);links.push(link);
+   for(const id of [link.fromId,link.toId])expected.get(id).add(row.id);
+  }
+  for(const n of notes){
+   const actual=n.linkIds??[];
+   if(!Array.isArray(actual)||actual.length>MAX_LINKS_PER_NOTE||new Set(actual).size!==actual.length||
+      expected.get(n.id).size!==actual.length||actual.some(id=>!expected.get(n.id).has(id)))fail("INVALID","Índice de relaciones de nota divergente.");
+  }
+  const boards=new Map();
+  for(const row of graph.noteBoards){
+   if(!exact(row,["id","data"])||!plain(row.data)||!expected.has(row.id)||boards.has(row.id))fail("INVALID","Posición física incompatible.");
+   let p;try{p=boardPosition(row.data);}catch{fail("INVALID","Posición física incompatible.");}
+   if(p.x!==row.data.x||p.y!==row.data.y)fail("INVALID","Coordenada de mundo no canónica.");
+   boards.set(row.id,p);
+  }
+  model=createSyntheticAtlasBoard({uid:c.uid,scope:c.scope,snapshot:{uid:c.uid,projectId:c.scope.projectId,synthetic:true,
+   notes,noteLinks:links,noteBoards:boards},readProjection:()=>c.projection,concepts:c.concepts,arguments:c.args});
+  const {atlas,board}=model.view(c.project);
+  return freeze({environment:"emulator",readOnly:true,projectWritable:c.root.writable,atlas,board});
+ }finally{model?.close();c.close();}
 }

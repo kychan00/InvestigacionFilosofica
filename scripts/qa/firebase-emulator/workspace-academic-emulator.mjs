@@ -1,6 +1,6 @@
 // Isolated privileged emulator, no production endpoint or UI authority.
 import {Firestore,FieldValue,Timestamp} from "firebase-admin/firestore";
-import {ACADEMIC_COLLECTIONS,ACADEMIC_MAX_DOCUMENTS,academicRecordPath,readPersistedAcademic,planPersistedAcademicRevision} from "../../../js/workspace/application/academic-persistence.js";
+import {ACADEMIC_COLLECTIONS,ACADEMIC_MAX_DOCUMENTS,academicRecordPath,readPersistedAcademic,readPersistedAtlasBoard,planPersistedAcademicRevision} from "../../../js/workspace/application/academic-persistence.js";
 import {accountFencePath} from "../../../js/workspace/application/workspace-account-fence.js";
 import {workspaceLifecyclePath} from "../../../js/workspace/application/workspace-lifecycle-plan.js";
 import {repositoryFail as fail} from "../../../js/workspace/application/workspace-repository-contract.js";
@@ -15,7 +15,7 @@ export function createAcademicPersistenceEmulator(projectId,{afterCommit=null}={
  const ref=p=>db.doc(p.join("/")),value=s=>s.exists?s.data():null;
  function guard(token){if(closed)fail("SESSION_ENDED","Puerto académico cerrado.");if(token!==credential)fail("UNAUTHENTICATED","Credencial de fixture no autorizada.");}
  async function execute(kind,request,token){
-  guard(token);if(!exact(request,kind==="read"?["scope","expectedActivationId"]:["scope","expectedActivationId","kind","id","operationId","expectedRevision","data"]))fail("INVALID","Solicitud académica incompatible.");
+  guard(token);if(!exact(request,kind!=="revise"?["scope","expectedActivationId"]:["scope","expectedActivationId","kind","id","operationId","expectedRevision","data"]))fail("INVALID","Solicitud académica incompatible.");
   const cmd=structuredClone(request),root=academicRecordPath(uid,cmd.scope,"concept",cmd.expectedActivationId,"head").slice(0,-2);let staged=false;
   try{
    const result=await db.runTransaction(async tx=>{
@@ -38,6 +38,20 @@ export function createAcademicPersistenceEmulator(projectId,{afterCommit=null}={
     const notebook={library:await sources(["users",uid,"library"]),works:await sources([...root,"works"]),notes:await sources([...root,"notes"])};
     const observation={account,accountFence,scopeFence,root:rootData,records,complete:true,notebook};
     if(kind==="read")return readPersistedAcademic({actor,request:cmd,observation});
+    if(kind==="graph"){
+     // Preserve legacy subscription order for the Atlas's 90-note view.
+     // Read without orderBy first: missing timestamps must not hide notes.
+     const millis=v=>v instanceof Timestamp?v.toMillis():null;
+     if(notebook.notes.some(n=>millis(n.updatedAt)===null))fail("INVALID","Nota sin fecha confirmada para orden gráfico.");
+     notebook.notes.sort((a,b)=>millis(b.updatedAt)-millis(a.updatedAt)||(a.id<b.id?1:a.id>b.id?-1:0));
+     async function graphRows(name,limit){
+      const rows=await tx.get(db.collection([...root,name].join("/")).limit(limit+1));
+      if(rows.size>limit)fail("LIMIT","Inventario gráfico fuera de límite.");
+      return rows.docs.map(d=>({id:d.id,data:d.data()}));
+     }
+     const graph={complete:true,noteLinks:await graphRows("noteLinks",3000),noteBoards:await graphRows("noteBoards",200)};
+     return readPersistedAtlasBoard({actor,request:cmd,observation,graph});
+    }
     const plan=planPersistedAcademicRevision({actor,request:cmd,observation});
     if(plan.authorized!==false||plan.protocol!=="academic-revision-v1"||plan.writes.length>2)fail("INVALID","Plan académico incompatible.");
     guard(token);
@@ -56,5 +70,5 @@ export function createAcademicPersistenceEmulator(projectId,{afterCommit=null}={
    guard(token);return result;
   }catch(error){if(staged)fail("ACK_UNKNOWN","Edición posiblemente confirmada; concilie la misma operación.");throw error;}
  }
- return Object.freeze({read:(r,t)=>execute("read",r,t),revise:(r,t)=>execute("revise",r,t),async close(){if(!closed){closed=true;await db.terminate();}}});
+ return Object.freeze({read:(r,t)=>execute("read",r,t),readGraph:(r,t)=>execute("graph",r,t),revise:(r,t)=>execute("revise",r,t),async close(){if(!closed){closed=true;await db.terminate();}}});
 }
