@@ -24,3 +24,11 @@ test("purge step refuses absent or mismatched lock",()=>{const s=step();s.observ
 test("personal purge never sweeps project legacy data",()=>{const s=step();s.request.scope={scopeKind:"personal"};s.observation.root={schemaVersion:1,treeRevision:1,status:"active",workspaceActivationId:"activate-1",purging:true,purgeOperationId:"purge-1"};s.observation.inventory.paths=[["users","A","workspace","personal","notes","x"]];err(()=>planWorkspacePurgeStep(s),"INVALID");assert.deepEqual(workspaceLifecyclePath("A",s.request.scope),["users","A","workspaceLifecycle","personal"]);});
 
 test("global account fence blocks independent scope purge and status changes",()=>{const s=start();s.observation.accountFence={state:"purging"};err(()=>planWorkspacePurgeStart(s),"NOT_FOUND");s.request={scope,operationId:"archive",activationId:"activate-1",expectedStatus:"active",action:"archive"};err(()=>planWorkspaceStatusChange(s),"NOT_FOUND");const q=step();q.observation.accountFence={state:"purging"};err(()=>planWorkspacePurgeStep(q),"NOT_FOUND");});
+
+test("completed scope replay requires a fresh complete empty descendant scan",()=>{
+ const s=step();s.observation.job.state="completed";s.observation.root=null;
+ s.observation.inventory.paths=[[...path,"notes","orphan"]];err(()=>planWorkspacePurgeStep(s),"CONFLICT");
+ s.observation.inventory.paths=[];s.observation.inventory.complete=false;err(()=>planWorkspacePurgeStep(s),"INVALID");
+ s.observation.inventory.complete=true;s.observation.inventory.unknownDescendants=true;err(()=>planWorkspacePurgeStep(s),"INVALID");
+ s.observation.inventory.unknownDescendants=false;assert.deepEqual(planWorkspacePurgeStep(s).writes,[]);
+});

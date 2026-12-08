@@ -97,6 +97,9 @@ export function planWorkspacePurgeStep({actor,request,observation}){
  const job=checkJob(observation.job,request),jobPath=workspaceLifecyclePath(actor.uid,request.scope);
  if(job.state==="completed"){
   if(observation.root!==null)fail("CONFLICT","Raíz reaparecida; revisión requerida.");
+  // Even after completion, a missing root does not prove absence of orphans.
+  validateInventory(observation.inventory);
+  if(observation.inventory.paths.length||observation.inventory.hasMore)fail("CONFLICT","Descendientes reaparecidos; revisión requerida.");
   return freeze({protocol:"workspace-purge-v1",authorized:false,state:"completed",deletedCount:job.deletedCount,writes:[]});
  }
  assertLocked(observation.root,request);validateInventory(observation.inventory);

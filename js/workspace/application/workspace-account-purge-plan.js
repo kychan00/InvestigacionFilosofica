@@ -16,7 +16,7 @@ function validateWorker(worker,request){
  if(!exact(request,["uid","operationId"]))fail("INVALID","Solicitud de worker incompatible.");
  workspaceDocumentPath(request.uid,{scopeKind:"personal"},"wsPages",request.operationId);
 }
-function allowedPath(p,uid){
+export function isAccountPurgeDescendantPath(p,uid){
  if(!Array.isArray(p)||!p.every(segment)||p[0]!=="users"||p[1]!==uid)return false;
  if(p.length===4)return direct.includes(p[2])||p[2]==="projects"||p[2]==="workspace"&&["personal","settings"].includes(p[3]);
  if(p.length===6)return p[2]==="projects"&&project.includes(p[4])||p[2]==="workspace"&&p[3]==="personal"&&workspace.includes(p[4]);
@@ -28,7 +28,7 @@ function checkInventory(inv,uid){
  fail("INVALID","Inventario global no verificable.");
  const paths=[],seen=new Set();
  for(const row of inv.leaves){
-  if(!exact(row,["path","exists","descendantsEmpty"])||row.exists!==true||row.descendantsEmpty!==true||!allowedPath(row.path,uid))fail("INVALID","Descendiente no autorizado o no vacío.");
+  if(!exact(row,["path","exists","descendantsEmpty"])||row.exists!==true||row.descendantsEmpty!==true||!isAccountPurgeDescendantPath(row.path,uid))fail("INVALID","Descendiente no autorizado o no vacío.");
   const key=JSON.stringify(row.path);if(seen.has(key))fail("INVALID","Descendiente duplicado.");
   seen.add(key);paths.push([...row.path]);
  }
