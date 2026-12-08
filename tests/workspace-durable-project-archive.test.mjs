@@ -4,6 +4,7 @@ import {capturePersistedProjectArchive} from "../js/workspace/application/durabl
 import {decodeProjectArchive} from "../js/workspace/application/project-archive.js";
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
 import {prepareDurableProjectRestore} from "../js/workspace/application/durable-project-restore.js";
+import {planDurableProjectMaterialization,RESTORE_MAX_WRITES} from "../js/workspace/application/durable-project-materialization.js";
 import {planPersistedProtocolRevision} from "../js/workspace/application/protocol-persistence.js";
 import {planPersistedAcademicRevision} from "../js/workspace/application/academic-persistence.js";
 import {planPersistedOrganizationMutation} from "../js/workspace/application/organization-persistence.js";
@@ -90,4 +91,27 @@ test("historical checkpoint restore provenance is not fabricated from a portable
  assert.equal(target.workspace.confirmed.checkpoints[0].reason,"restoreCheckpoint");
  assert.equal(target.workspace.confirmed.checkpoints[0].baseRevision,1);
  assert.equal(p.authorized,false);
+});
+
+function materialize(text,extra={}){
+ let i=0;return planDurableProjectMaterialization({text,actor,targetScope:{scopeKind:"project",projectId:"restored-project"},allocateId:()=>"new-restore-"+(++i),activationId:"new-activation",title:"Restaurada",importedAt:t,...extra});
+}
+test("physical restore plan round trips all durable readers, creates only a paused new root and no old authority",()=>{
+ const a=capture(fixture()),p=materialize(a.text),d=decodeProjectArchive(p.targetArchive).data;
+ assert.equal(p.authorized,false);assert.ok(p.writes.length<RESTORE_MAX_WRITES);
+ assert.ok(p.writes.every(w=>w.method==="create"));
+ const root=p.writes.at(-1);assert.deepEqual(root.path,["users","alice","projects","restored-project"]);assert.equal(root.fields.status,"paused");
+ assert.equal(p.writes.find(w=>w.path.at(-2)==="wsConcepts"&&w.fields.recordType==="revision").fields.operationId,null);
+ assert.equal(p.writes.find(w=>w.path.at(-2)==="wsProtocol"&&w.path.at(-1)==="r1").fields.operationId,null);
+ assert.equal(p.writes.find(w=>w.path.at(-2)==="works").fields.wsReading.revision,2);
+ assert.equal(d.notebook.library.length,1);assert.ok(p.writes.every(w=>!w.path.includes("p")));
+ assert.ok(!JSON.stringify(p.writes).includes("fixture-epoch"));
+});
+test("materialization rejects invalid destination metadata and refuses oversized atomic import",()=>{
+ const a=capture(fixture());
+ assert.throws(()=>materialize(a.text,{title:" "}),{code:"INVALID"});
+ assert.throws(()=>materialize(a.text,{importedAt:{seconds:-1,nanoseconds:0}}),{code:"INVALID"});
+ const d=JSON.parse(a.text),page=d.workspace.confirmed.documents[0],b=page.blocks[0];
+ for(let i=0;i<400;i++)page.blocks.push({...b,id:"extra-"+i,rank:2048*(i+1)});
+ assert.throws(()=>materialize(JSON.stringify(d)),{code:"LIMIT"});
 });

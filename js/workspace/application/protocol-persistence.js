@@ -39,19 +39,23 @@ function context(actor,request,observation){
   else{
    const head=records.get("head");
    if(!exact(head,["schemaVersion","activationId","revision","updatedAt"])||head.schemaVersion!==1||head.activationId!==request.expectedActivationId||!Number.isSafeInteger(head.revision)||head.revision<1||head.revision>=cap||!stamp(head.updatedAt)||records.size!==head.revision+2)fail("INVALID","Cabecera de protocolo incompatible.");
+   let liveHistory=false;
    for(let i=0;i<=head.revision;i++){
     const row=records.get("r"+i);
-    if(!exact(row,["schemaVersion","revision","state","operationId","createdAt"])||row.schemaVersion!==1||row.revision!==i||!stamp(row.createdAt))fail("INVALID","Historial de protocolo incompleto.");
+    const imported=Object.hasOwn(row??{},"importedArchive");
+    if(!exact(row,["schemaVersion","revision","state","operationId","createdAt",...(imported?["importedArchive"]:[])])||row.schemaVersion!==1||row.revision!==i||!stamp(row.createdAt)||imported&&(i===0||row.importedArchive!==true||row.operationId!==null||liveHistory))fail("INVALID","Historial de protocolo incompleto.");
     if(i===0){
      if(row.operationId!==null)fail("INVALID","Revisión inicial incompatible.");
      model=createSyntheticResearchProtocol({uid,scope,project}); 
      if(!equal(model.get().state,row.state))fail("INVALID","Estado inicial de protocolo incompatible.");
     }else{
-     protocolPersistencePath(uid,scope,row.operationId);
-     if(ops.has(row.operationId))fail("INVALID","Operación de protocolo duplicada.");
+     if(!imported){
+      liveHistory=true;protocolPersistencePath(uid,scope,row.operationId);
+      if(ops.has(row.operationId))fail("INVALID","Operación de protocolo duplicada.");
+     }
      const next=model.revise({expectedRevision:i-1,state:row.state});
      if(next.revision!==i||!equal(next.state,row.state))fail("INVALID","Historial de protocolo no canónico.");
-     ops.set(row.operationId,next);
+     if(!imported)ops.set(row.operationId,next);
     }
    }
   }

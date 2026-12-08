@@ -45,19 +45,19 @@ function check(actor,request,obs){
    if(!exact(d,["recordType","schemaVersion","activationId","kind","id","revision","updatedAt"])||!revision(d.revision)||!stamp(d.updatedAt))fail("INVALID","Cabecera académica incompatible.");
    g.head=d.revision;
   }else{
-   if(!exact(d,["recordType","schemaVersion","activationId","kind","id","revision","operationId","data","createdAt"])||d.recordType!=="revision"||!revision(d.revision)||!stamp(d.createdAt))fail("INVALID","Revisión académica incompatible.");
-   academicRecordPath(uid,scope,kind,d.operationId,"head");
-   if(operations.has(d.operationId))fail("INVALID","Operación académica duplicada.");
+   const imported=Object.hasOwn(d,"importedArchive");
+   if(!exact(d,["recordType","schemaVersion","activationId","kind","id","revision","operationId","data","createdAt",...(imported?["importedArchive"]:[])])||d.recordType!=="revision"||!revision(d.revision)||!stamp(d.createdAt)||imported&&(d.importedArchive!==true||d.operationId!==null))fail("INVALID","Revisión académica incompatible.");
+   if(!imported){academicRecordPath(uid,scope,kind,d.operationId,"head");if(operations.has(d.operationId))fail("INVALID","Operación académica duplicada.");}
    const record={kind,id,schemaVersion:1,revision:d.revision,data:d.data};
-   g.revisions.set(d.revision,record);operations.set(d.operationId,record);
+   g.revisions.set(d.revision,{record,imported});if(!imported)operations.set(d.operationId,record);
   }
   groups.set(k,g);
  }
  const histories=[];
  for(const g of groups.values()){
   if(g.head===null||g.revisions.size!==g.head)fail("INVALID","Historial académico incompleto.");
-  const revisions=[];
-  for(let i=1;i<=g.head;i++){const row=g.revisions.get(i);if(!row)fail("INVALID","Falta una revisión académica.");revisions.push(row);}
+  const revisions=[];let liveHistory=false;
+  for(let i=1;i<=g.head;i++){const row=g.revisions.get(i);if(!row||row.imported&&liveHistory)fail("INVALID","Falta una revisión académica o su procedencia es incompatible.");if(!row.imported)liveHistory=true;revisions.push(row.record);}
   histories.push({kind:g.kind,id:g.id,revisions});
  }
  const project={uid,id:scope.projectId,synthetic:true,researchQuestion:obs.root.researchQuestion??null};
