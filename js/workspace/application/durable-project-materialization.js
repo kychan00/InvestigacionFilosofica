@@ -25,6 +25,7 @@ function comparable(d){
  for(const k of ["noteLinks","noteBoards"])sort(r.graph[k]);
  return r;
 }
+export function equalRestoredArchives(left,right){return equal(comparable(decodeProjectArchive(left).data),comparable(decodeProjectArchive(right).data));}
 function work(row){const {source:s,id}=row;return {...s,id,pages:s.publicationPages,referenceUrl:s.url};}
 // Recompile from the original archive, not a caller-supplied write plan.
 // No SDK or authority: a trusted adapter must verify account, destination
@@ -106,6 +107,6 @@ export function planDurableProjectMaterialization({text,actor,targetScope,alloca
  if(!equal(comparable(d),comparable(decodeProjectArchive(recaptured.text).data)))fail("INVALID","La materialización no conserva el archivo remapeado.");
  create(root,rootData);
  return freeze({protocol:"durable-project-materialization-v1",authorized:false,scope,activationId,targetArchive:prepared.targetArchive,
-  checkpointProvenanceUnavailable:prepared.checkpointProvenanceUnavailable,unavailableReferences:prepared.unavailableReferences,
+  checkpointProvenanceUnavailable:prepared.checkpointProvenanceUnavailable,unavailableReferences:prepared.unavailableReferences,idMap:prepared.idMap,
   writes,estimatedJsonBytes:totalBytes});
 }

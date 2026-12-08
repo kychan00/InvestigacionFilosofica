@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
 import {doc,setDoc,Timestamp,getDocFromServer} from "firebase/firestore";
+import {createHash} from "node:crypto";
 import {createProjectArchiveEmulator} from "./workspace-project-archive-emulator.mjs";
 import {decodeProjectArchive} from "../../../js/workspace/application/project-archive.js";
 import {newResearchNote} from "../../../js/research-notes-model.js";
@@ -48,5 +49,48 @@ test("archive fails closed on tombstones or incompatible history; no production 
  }
  await seed();await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),...p,"wsProtocol","unexpected"),{}));
  await assert.rejects(port.capture(request,token),{code:"INVALID"});
+});
+const targetScope={scopeKind:"project",projectId:"restored"},target=[...u,"projects","restored"];
+const restoration=text=>({scope:targetScope,operationId:"restore-op",title:"Investigación restaurada",text,confirmed:true});
+async function inspect(path){let result;await env.withSecurityRulesDisabled(async ctx=>{const s=await getDocFromServer(doc(ctx.firestore(),...path));result=s.exists()?s.data():null;});return result;}
+test("durable restore commits complete new paused project, independent reopen and source unchanged",async()=>{
+ await seed();const before=await port.capture(request,token),cmd=restoration(before.text),result=await port.restore(cmd,token);
+ assert.equal(result.status,"confirmed");assert.equal(result.replayed,false);assert.ok(result.writeCount>1);
+ const next=createProjectArchiveEmulator(projectId);
+ try{
+  const d=decodeProjectArchive((await next.capture({scope:targetScope,expectedActivationId:result.activationId},token)).text).data;
+  assert.equal(d.project.researchQuestion,"Pregunta");assert.equal(d.workspace.confirmed.documents[0].blocks[0].payload.content[0].text,"Párrafo");
+  assert.equal(d.academic.concepts[0].revisions[0].data.label,"Concepto");assert.equal(d.organization.journal[0].body,"Reflexión");
+  assert.equal(d.notebook.readings[0].state.currentPage,3);assert.deepEqual(d.graph.noteBoards[0].position,{x:12,y:30});
+  assert.notEqual(d.notebook.notes[0].id,"n");assert.equal((await inspect(target)).status,"paused");
+  assert.equal((await next.restore(cmd,token)).writeCount,0);
+ }finally{await next.close();}
+ assert.equal((await port.capture(request,token)).text,before.text);
+});
+test("lost restore acknowledgement reconciles same operation without duplicate data",async()=>{
+ await seed();const a=await port.capture(request,token),cmd=restoration(a.text);
+ const lost=createProjectArchiveEmulator(projectId,{afterRestoreCommit:()=>{throw Error("lost fixture ACK");}});
+ try{await assert.rejects(lost.restore(cmd,token),{code:"ACK_UNKNOWN"});}finally{await lost.close();}
+ const r=await port.restore(cmd,token);assert.equal(r.replayed,true);assert.equal(r.writeCount,0);
+ await assert.rejects(port.restore({...cmd,title:"Otro título"},token),{code:"CONFLICT"});
+});
+test("restore refuses existing root, orphan descendant and destination/account fences without creating root",async()=>{
+ for(const path of [target,[...target,"unexpected","missing-parent","nested","orphan"],["workspaceAccountLifecycle","alice"],[...u,"workspaceLifecycle","project-restored"]]){
+  await seed();const a=await port.capture(request,token);
+  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),...path),{sentinel:true}));
+  await assert.rejects(port.restore(restoration(a.text),token),e=>["CONFLICT","NOT_FOUND"].includes(e.code));
+  assert.deepEqual(await inspect(target),path===target?{sentinel:true}:null);
+  assert.equal((await inspect(path)).sentinel,true);
+ }
+});
+test("restore refuses account bibliography collision including absent archive bibliography",async()=>{
+ await seed();const a=await port.capture(request,token),cmd=restoration(a.text);
+ const hash=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex"),identity=hash(["alice","restored","restore-op"]);
+ const collision=[...u,"workBibliographies","r-"+hash([identity,"workProject","w"])];
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),...collision),{sentinel:true}));
+ await assert.rejects(port.restore(cmd,token),{code:"CONFLICT"});
+ assert.equal(await inspect(target),null);assert.equal((await inspect(collision)).sentinel,true);
+ await assert.rejects(port.restore({...cmd,confirmed:false},token),{code:"INVALID"});
+ await assert.rejects(port.restore(cmd,"wrong"),{code:"UNAUTHENTICATED"});
 });
 test.after(async()=>{await port.close();await env.cleanup();});
