@@ -161,10 +161,28 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
    throw error;
   }finally{busy=false;activeRestores.delete(lock);}
  }
+ // Read only the atomic root marker. This is evidence of a commit,
+ // not a comparison of all restored content and not a permission to retry.
+ async function inspectRestore(request,token){
+  guard(token);
+  if(!exact(request,["scope","operationId"])||!exact(request.scope,["scopeKind","projectId"])||request.scope.scopeKind!=="project")fail("INVALID","Consulta de restauración incompatible.");
+  const {scope,operationId}=structuredClone(request);
+  const root=workspaceDocumentPath(uid,scope,"wsPages",operationId).slice(0,-2);
+  const activationId="restore-"+digest([uid,scope.projectId,operationId]);
+  const status=await db.runTransaction(async tx=>{
+   guard(token);
+   const [af,sf,account,dest]=await tx.getAll(ref(accountFencePath(uid)),ref(workspaceLifecyclePath(uid,scope)),ref(["users",uid]),ref(root));
+   if(af.exists||sf.exists||!account.exists||account.data().deleting===true||account.data().purging===true||account.data().status==="purging")fail("NOT_FOUND","Ámbito bloqueado.");
+   const d=dest.exists?dest.data():null;
+   return d?.workspaceVersion===1&&d.workspaceActivationId===activationId&&d.workspaceRestoreOperationId===operationId&&
+    typeof d.workspaceRestoreDigest==="string"&&/^[a-f0-9]{64}$/.test(d.workspaceRestoreDigest)?"commitObserved":"unknown";
+  },{maxAttempts:1});
+  guard(token);return Object.freeze({environment:"emulator",scope,operationId,status});
+ }
  // Construct the UI capability only after validating the fixture credential.
  function bindWritingPort(token){
   guard(token);
-  return Object.freeze({environment:"emulator",ownerUid:uid,capture:request=>capture(request,token),restore:request=>restore(request,token)});
+  return Object.freeze({environment:"emulator",ownerUid:uid,capture:request=>capture(request,token),restore:request=>restore(request,token),inspectRestore:request=>inspectRestore(request,token)});
  }
- return Object.freeze({capture,restore,bindWritingPort,async close(){if(busy)fail("CONFLICT","Restauración en curso.");if(!closed){closed=true;await db.terminate();}}});
+ return Object.freeze({capture,restore,inspectRestore,bindWritingPort,async close(){if(busy)fail("CONFLICT","Restauración en curso.");if(!closed){closed=true;await db.terminate();}}});
 }

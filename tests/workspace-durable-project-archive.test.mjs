@@ -4,7 +4,7 @@ import {capturePersistedProjectArchive} from "../js/workspace/application/durabl
 import {decodeProjectArchive} from "../js/workspace/application/project-archive.js";
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
 import {prepareDurableProjectRestore} from "../js/workspace/application/durable-project-restore.js";
-import {createDurableProjectWritingSession} from "../js/workspace/application/durable-project-writing-session.js";
+import {createDurableProjectWritingSession,createDurableRestoreRecovery} from "../js/workspace/application/durable-project-writing-session.js";
 import {planDurableProjectMaterialization,RESTORE_MAX_WRITES} from "../js/workspace/application/durable-project-materialization.js";
 import {planPersistedProtocolRevision} from "../js/workspace/application/protocol-persistence.js";
 import {planPersistedAcademicRevision} from "../js/workspace/application/academic-persistence.js";
@@ -118,7 +118,7 @@ test("materialization rejects invalid destination metadata and refuses oversized
 });
 
 function writingSession(port,extra={}){
- let i=0;return createDurableProjectWritingSession({port:{environment:"emulator",ownerUid:uid,...port},actor,sourceRequest:request,
+ let i=0;return createDurableProjectWritingSession({port:{environment:"emulator",ownerUid:uid,inspectRestore:async()=>{},...port},actor,sourceRequest:request,recovery:createDurableRestoreRecovery(uid),
   signal:new AbortController().signal,allocateId:()=>"writing-id-"+(++i),allocateProjectId:()=>"writing-project",allocateOperationId:()=>"writing-operation",...extra});
 }
 test("writing session captures only confirmed scoped V2 and requires explicit review before dispatch",async()=>{
@@ -195,4 +195,48 @@ test("revocation during in-flight restore never publishes a late confirmation",a
  const s=writingSession({capture:async()=>source,restore:r=>new Promise(resolve=>{finish=()=>resolve({environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"});})},{signal:life.signal});
  s.prepare(source.text,"Privada");const pending=s.confirm({confirmed:true});life.abort();finish();
  await assert.rejects(pending,{code:"SESSION_ENDED"});assert.equal(s.state,"closed");
+});
+
+test("retired restore retains only destination identity and blocks new work until read-only reconciliation",async()=>{
+ const recovery=createDurableRestoreRecovery(uid),source=capture(fixture());
+ let writes=0,reads=0;
+ const port={capture:async()=>source,restore:async()=>{writes++;throw Object.assign(Error("lost"),{code:"ACK_UNKNOWN"});},
+  inspectRestore:async p=>({environment:"emulator",...p,status:++reads===1?"unknown":"commitObserved"})};
+ const a=writingSession(port,{recovery});a.prepare(source.text,"Private title");
+ await assert.rejects(a.confirm({confirmed:true}),{code:"ACK_UNKNOWN"});a.close();
+ assert.deepEqual(recovery.pending,{scope:{scopeKind:"project",projectId:"writing-project"},operationId:"writing-operation"});
+ const b=writingSession(port,{recovery});
+ assert.equal(b.state,"recovery");assert.throws(()=>b.prepare(source.text,"Otra"),{code:"CONFLICT"});
+ assert.equal((await b.reconcile()).status,"unknown");assert.equal(b.state,"recovery");assert.ok(recovery.pending);
+ assert.equal((await b.reconcile()).status,"commitObserved");assert.equal(b.state,"idle");assert.equal(recovery.pending,null);
+ assert.equal(writes,1);b.close();
+});
+
+test("recovery identity cannot be shared across accounts or settled by a stale handle",()=>{
+ const recovery=createDurableRestoreRecovery(uid),other=createDurableRestoreRecovery("bob");
+ const port={capture:async()=>{},restore:async()=>{}};
+ assert.throws(()=>writingSession(port,{recovery:other}),{code:"UNAUTHENTICATED"});
+ const h=recovery.reserve({scope,operationId:"first"});
+ assert.throws(()=>recovery.reserve({scope,operationId:"second"}),{code:"CONFLICT"});
+ assert.equal(recovery.settle({...h}),false);assert.equal(recovery.settle(h),true);
+ const next=recovery.reserve({scope,operationId:"second"});assert.equal(recovery.settle(h),false);assert.equal(recovery.pending,next);
+});
+
+test("definitive precommit rejection clears reservation but closing during dispatch does not",async()=>{
+ const recovery=createDurableRestoreRecovery(uid),source=capture(fixture());
+ const s=writingSession({capture:async()=>source,restore:async()=>{throw Object.assign(Error("conflict"),{code:"CONFLICT"});}},{recovery});
+ s.prepare(source.text,"Copia");await assert.rejects(s.confirm({confirmed:true}),{code:"CONFLICT"});
+ assert.equal(recovery.pending,null);assert.equal(s.cancel(),true);s.close();
+ const life=new AbortController();let finish;
+ const a=writingSession({capture:async()=>source,restore:r=>new Promise(resolve=>{finish=()=>resolve({environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"});})},{recovery,signal:life.signal});
+ a.prepare(source.text,"Copia");const promise=a.confirm({confirmed:true});life.abort();finish();
+ await assert.rejects(promise,{code:"SESSION_ENDED"});assert.ok(recovery.pending);
+});
+
+test("revoked read-only reconciliation cannot clear or publish pending identity",async()=>{
+ const recovery=createDurableRestoreRecovery(uid),life=new AbortController();let finish;
+ const handle=recovery.reserve({scope,operationId:"pending"});
+ const s=writingSession({capture:async()=>{},restore:async()=>{},inspectRestore:p=>new Promise(resolve=>{finish=()=>resolve({environment:"emulator",...p,status:"commitObserved"});})},{recovery,signal:life.signal});
+ const pending=s.reconcile();life.abort();finish();
+ await assert.rejects(pending,{code:"SESSION_ENDED"});assert.equal(recovery.pending,handle);
 });

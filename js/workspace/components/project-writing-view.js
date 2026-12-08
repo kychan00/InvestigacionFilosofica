@@ -113,8 +113,23 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
   confirm.update({disabled:durableSession.state==="restoring"});cancel.update({disabled:uncertain||durableSession.state==="restoring"});
   body.append(confirm.element,cancel.element);
  }
+ function showDurableRecovery(){
+  retire();
+  body.append(E("h4",{text:"Restauración pendiente de comprobar"}),E("p",{text:"La sesión anterior se cerró sin confirmación. Solo se conserva la identidad de destino en memoria; no se volverá a enviar el archivo."}));
+  const check=button("Consultar confirmación anterior",async()=>{
+   if(pending)return;const token=stage.capture();pending=true;check.update({disabled:true});
+   try{
+    const result=await durableSession.reconcile();if(!stage.isCurrent(token))return;
+    if(result.status==="commitObserved"||result.status==="resolvedElsewhere"){
+     showImport();feedback.textContent=result.status==="commitObserved"?"Se encontró la marca de confirmación del destino. Revise el proyecto antes de usarlo; no se comparó todo su contenido.":"La solicitud ya fue conciliada.";
+    }else feedback.textContent="No hay confirmación verificable. No se creará otra copia.";
+   }catch{if(stage.isCurrent(token))feedback.textContent="No se pudo comprobar la restauración anterior.";}
+   finally{if(stage.isCurrent(token)){pending=false;check.update({disabled:false});}}
+  },stage,"primary");body.append(check.element);
+ }
  function showImport(){
   retire();
+  if(durableSession&&["recovery","reconciling"].includes(durableSession.state)){showDurableRecovery();return;}
   if(durableSession&&["review","restoring","uncertain"].includes(durableSession.state)){showDurableReview();return;}
   // The restricted shared factory intentionally excludes file inputs.
   const file=doc.createElement("input");file.type="file";file.accept=".json,application/json";file.setAttribute("aria-label","Archivo JSON de investigación");
@@ -129,7 +144,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
   body.append(E("p",{text:durableSession?"Seleccione un JSON local para revisar y confirmar una copia persistente en el emulador aislado.":"Seleccione un JSON local. No se envía a un servidor. La restauración abre una copia sintética de inspección, no otro editor."}),file);
   if(saved)body.append(button("Revisar copia recién preparada",()=>{if(!pending)inspect(saved);}).element);
  }
- const navigate=fn=>()=>{if(durableSession&&["restoring","capturing"].includes(durableSession.state))return;fn();};
+ const navigate=fn=>()=>{if(durableSession&&["restoring","capturing","reconciling"].includes(durableSession.state))return;fn();};
  tabs.append(button("Escrito y archivo JSON",navigate(showExport),life).element,button("Referencias bibliográficas",navigate(showBibliography),life).element,button("Importar investigación",navigate(showImport),life).element);
  function destroy(){
   if(closed)return;closed=true;element.hidden=true;saved=null;
@@ -144,6 +159,6 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
   }
  }
  if(durableSession)life.listen(durableSession.signal,"abort",destroy);
- showExport();
+ if(durableSession?.state==="recovery")showDurableRecovery();else showExport();
  return Object.freeze({element,focus(){if(!closed)heading.focus();},destroy});
 }

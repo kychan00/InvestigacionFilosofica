@@ -5,7 +5,7 @@ import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
 import {doc,setDoc,Timestamp,getDocFromServer} from "firebase/firestore";
 import {createHash} from "node:crypto";
 import {createProjectArchiveEmulator} from "./workspace-project-archive-emulator.mjs";
-import {createDurableProjectWritingSession} from "../../../js/workspace/application/durable-project-writing-session.js";
+import {createDurableProjectWritingSession,createDurableRestoreRecovery} from "../../../js/workspace/application/durable-project-writing-session.js";
 import {decodeProjectArchive} from "../../../js/workspace/application/project-archive.js";
 import {newResearchNote} from "../../../js/research-notes-model.js";
 const projectId="demo-workspace-archive-fixture",token="verified-alice-fixture";
@@ -97,7 +97,7 @@ test("restore refuses account bibliography collision including absent archive bi
 });
 test("writing session connects the existing capture and restore SDK port through an injected isolated capability",async()=>{
  await seed();let i=0;
- const session=createDurableProjectWritingSession({port:port.bindWritingPort(token),signal:new AbortController().signal,
+ const session=createDurableProjectWritingSession({port:port.bindWritingPort(token),signal:new AbortController().signal,recovery:createDurableRestoreRecovery("alice"),
   actor:{uid:"alice",emailVerified:true},sourceRequest:request,allocateId:()=>"preview-"+(++i),allocateProjectId:()=>"restored-ui",allocateOperationId:()=>"ui-op"});
  try{
   const a=await session.capture(),review=session.prepare(a.text,"Copia UI");
@@ -132,5 +132,32 @@ test("archive demo identities isolate equal project IDs and reject the other acc
   assert.equal((await port.capture(request,token)).text,aliceArchive.text);
   assert.equal((await bob.capture(request,bobToken)).text,bobArchive.text);
  }finally{await bob.close();}
+});
+test("retired restore reconciles root marker in a fresh session without archive or another write",async()=>{
+ await seed();await seed("bob",false);
+ const recovery=createDurableRestoreRecovery("alice"),life=new AbortController();
+ const lost=createProjectArchiveEmulator(projectId,{afterRestoreCommit:()=>{life.abort();throw Error("lost ACK");}});
+ let i=0;
+ const opts={actor:{uid:"alice",emailVerified:true},sourceRequest:request,recovery,
+  allocateId:()=>"preview-"+(++i),allocateProjectId:()=>"restored-ui",allocateOperationId:()=>"ui-op"};
+ const s=createDurableProjectWritingSession({...opts,port:lost.bindWritingPort(token),signal:life.signal});
+ const bob=createProjectArchiveEmulator(projectId,{fixtureUid:"bob"});
+ try{
+  const archive=await s.capture();s.prepare(archive.text,"Private title");
+  await assert.rejects(s.confirm({confirmed:true}),{code:"SESSION_ENDED"});
+  const pending=recovery.pending;
+  assert.deepEqual(pending,{scope:{scopeKind:"project",projectId:"restored-ui"},operationId:"ui-op"});
+  assert.equal((await bob.inspectRestore(pending,"verified-bob-fixture")).status,"unknown");
+  await assert.rejects(port.inspectRestore(pending,"verified-bob-fixture"),{code:"UNAUTHENTICATED"});
+  const path=[...u,"projects","restored-ui"],before=await inspect(path);
+  assert.equal(before.status,"paused");
+  const fresh=createDurableProjectWritingSession({...opts,port:port.bindWritingPort(token),signal:new AbortController().signal});
+  try{
+   assert.equal(fresh.state,"recovery");
+   assert.equal((await fresh.reconcile()).status,"commitObserved");
+   assert.equal(recovery.pending,null);assert.equal(fresh.state,"idle");
+   assert.deepEqual(await inspect(path),before);
+  }finally{fresh.close();}
+ }finally{s.close();await lost.close();await bob.close();}
 });
 test.after(async()=>{await port.close();await env.cleanup();});
