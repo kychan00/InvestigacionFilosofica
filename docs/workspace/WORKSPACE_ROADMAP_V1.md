@@ -275,3 +275,11 @@ Ronda 13 47950972523: 1022/1022 unitarios/emulador, 5/7 jobs; ambas matrices res
 13B.1: scope/account fences, descendant scan and dedicated purge executor implemented in isolated emulator; writer coverage regressions and first-party SDK inventory tripwire prepared. Next one authorized accumulated validation, then 13B.2. Production gates remain blocked.
 
 13B.1 round 47974812736: 905/905 unit, 139/146 emulator, 6/7 accumulated jobs; seven purge tests stopped on a void-returning fixture read helper. Fixed server read/result capture and baseline checks without weakening assertions. No functional changes or rerun; await authorization.
+
+## 13B.2 — cierre de validación aislada
+
+Candidato 2dd0f9a: run 48117266353, 950/950 unitarios y 172/172 emulador, siete jobs acumulados aprobados. Core Health, Private Notebook y Mobile UI aprobados. UI Lab Chromium aprobado; WebKit cancelado durante instalación de dependencias y aprobado en el intento posterior (run 48117285361, job 147672526850). Cinco workflows / once verificaciones aprobados. El commit 7f71025 solo eliminó un espacio final. No se habilita producción.
+
+## 13B.3 — primer corte: aislamiento del respaldo
+
+El adaptador Admin SDK de laboratorio admite únicamente dos identidades fijas (Alice y Bob), credenciales de fixture separadas y ámbito derivado de la identidad del adaptador, nunca del JSON importado. Regresión de emulador con mismo ID de proyecto y de destino para ambas cuentas, rechazo de credenciales cruzadas, contenido y restauraciones independientes y originales intactos. Prueba escrita, ejecución diferida. No es autenticación real ni protección frente a un proceso privilegiado arbitrario; la capacidad inyectada en la UI todavía requiere vinculación comprobada al dueño y ciclo de vida de la cuenta. Pendientes: cierre seguro, solicitudes inciertas tras retiro, red/logs/retención y costos, accesibilidad y rollback. No CI, merge, despliegue ni reglas productivas.

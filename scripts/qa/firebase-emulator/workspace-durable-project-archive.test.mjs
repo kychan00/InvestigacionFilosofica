@@ -14,11 +14,12 @@ const env=await initializeTestEnvironment({projectId,firestore:{rules:await read
 const port=createProjectArchiveEmulator(projectId),scope={scopeKind:"project",projectId:"p"},request={scope,expectedActivationId:"activation"},u=["users","alice"],p=[...u,"projects","p"],t=Timestamp.fromMillis(1000);
 const work={id:"w",title:"Obra ficticia",type:"book",authors:[{name:"Autor QA"}]};
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
-async function seed(){
- await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{
+async function seed(uid="alice",clear=true){
+ const u=["users",uid],p=[...u,"projects","p"];
+ if(clear)await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{
   const db=ctx.firestore(),base={schemaVersion:1,activationId:"activation"};
   for(const [path,data] of [
-   [u,{}],[p,{workspaceVersion:1,status:"active",treeRevision:1,workspaceActivationId:"activation",researchQuestion:"Pregunta"}],
+   [u,{}],[p,{workspaceVersion:1,status:"active",treeRevision:1,workspaceActivationId:"activation",researchQuestion:uid==="alice"?"Pregunta":"Pregunta privada Bob"}],
    [[...p,"works","w"],{...work,wsReading:{schemaVersion:1,assignmentEpoch:"fixture-epoch-000001",revision:1,state:{role:"primary",status:"reading",currentPage:3,totalPages:10},updatedAt:t}}],
    [[...u,"library","private"],{...work,title:"Excluir privada"}],
    [[...p,"notes","n"],{...newResearchNote(work,{type:"idea",body:"Texto QA"}),createdAt:t,updatedAt:t}],
@@ -103,5 +104,30 @@ test("writing session connects the existing capture and restore SDK port through
   assert.equal(review.scope.projectId,"restored-ui");assert.equal(await inspect([...u,"projects","restored-ui"]),null);
   const result=await session.confirm({confirmed:true});assert.equal(result.scope.projectId,"restored-ui");assert.equal((await inspect([...u,"projects","restored-ui"])).status,"paused");
  }finally{session.close();}
+});
+test("archive demo identities isolate equal project IDs and reject the other account credential",async()=>{
+ await seed();await seed("bob",false);
+ assert.throws(()=>createProjectArchiveEmulator(projectId,{fixtureUid:"mallory"}));
+ const bob=createProjectArchiveEmulator(projectId,{fixtureUid:"bob"}),bobToken="verified-bob-fixture";
+ try{
+  const aliceArchive=await port.capture(request,token),bobArchive=await bob.capture(request,bobToken);
+  assert.equal(decodeProjectArchive(aliceArchive.text).data.project.researchQuestion,"Pregunta");
+  assert.equal(decodeProjectArchive(bobArchive.text).data.project.researchQuestion,"Pregunta privada Bob");
+  assert.ok(!aliceArchive.text.includes("Pregunta privada Bob"));
+  for(const [adapter,wrong] of [[port,bobToken],[bob,token]]){
+   await assert.rejects(adapter.capture(request,wrong),{code:"UNAUTHENTICATED"});
+   await assert.rejects(adapter.restore(restoration(aliceArchive.text),wrong),{code:"UNAUTHENTICATED"});
+  }
+  const bobTarget=["users","bob","projects","restored"];
+  assert.equal(await inspect(target),null);assert.equal(await inspect(bobTarget),null);
+  const ar=await port.restore(restoration(aliceArchive.text),token);
+  assert.equal(await inspect(bobTarget),null);
+  const br=await bob.restore(restoration(bobArchive.text),bobToken);
+  assert.notEqual(ar.activationId,br.activationId);
+  assert.equal(decodeProjectArchive((await port.capture({scope:targetScope,expectedActivationId:ar.activationId},token)).text).data.project.researchQuestion,"Pregunta");
+  assert.equal(decodeProjectArchive((await bob.capture({scope:targetScope,expectedActivationId:br.activationId},bobToken)).text).data.project.researchQuestion,"Pregunta privada Bob");
+  assert.equal((await port.capture(request,token)).text,aliceArchive.text);
+  assert.equal((await bob.capture(request,bobToken)).text,bobArchive.text);
+ }finally{await bob.close();}
 });
 test.after(async()=>{await port.close();await env.cleanup();});

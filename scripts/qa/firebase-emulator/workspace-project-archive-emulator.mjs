@@ -11,7 +11,8 @@ import {workspaceDocumentPath} from "../../../js/workspace/application/firestore
 import {accountFencePath} from "../../../js/workspace/application/workspace-account-fence.js";
 import {workspaceLifecyclePath} from "../../../js/workspace/application/workspace-lifecycle-plan.js";
 import {repositoryFail as fail} from "../../../js/workspace/application/workspace-repository-contract.js";
-const uid="alice",actor=Object.freeze({uid,emailVerified:true}),credential="verified-alice-fixture";
+// Fixed demo identities only; never derive Admin scope from a request payload.
+const fixtureCredentials=Object.freeze({alice:"verified-alice-fixture",bob:"verified-bob-fixture"});
 const timeDto=t=>t instanceof Timestamp?{seconds:t.seconds,nanoseconds:t.nanoseconds}:null;
 const timestamps=d=>{const r={...d};for(const k of ["createdAt","updatedAt"])if(Object.hasOwn(r,k))r[k]=timeDto(r[k]);return r;};
 const workDto=d=>{const raw=d.wsReading;return raw&&typeof raw==="object"&&!Array.isArray(raw)?{...d,wsReading:{...raw,updatedAt:timeDto(raw.updatedAt)}}:d;};
@@ -25,7 +26,9 @@ function sdkFields(fields){
  if(out.wsReading)out.wsReading={...out.wsReading,updatedAt:stamp(out.wsReading.updatedAt)};
  return out;
 }
-export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null}={}){
+export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,fixtureUid="alice"}={}){
+ if(typeof fixtureUid!=="string"||!Object.hasOwn(fixtureCredentials,fixtureUid))throw Error("Unknown archive fixture identity");
+ const uid=fixtureUid,actor=Object.freeze({uid,emailVerified:true}),credential=fixtureCredentials[uid];
  const host=process.env.FIRESTORE_EMULATOR_HOST||"";
  if(!/^demo-workspace-archive-[a-z0-9-]+$/.test(projectId)||!/^(127\.0\.0\.1|localhost):\d+$/.test(host))throw Error("Only dedicated loopback archive fixture allowed");
  if(afterRestoreCommit!==null&&typeof afterRestoreCommit!=="function")throw Error("Invalid fixture hook");
