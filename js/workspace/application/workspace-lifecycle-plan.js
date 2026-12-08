@@ -103,7 +103,7 @@ export function planWorkspacePurgeStep({actor,request,observation}){
   return freeze({protocol:"workspace-purge-v1",authorized:false,state:"completed",deletedCount:job.deletedCount,writes:[]});
  }
  assertLocked(observation.root,request);validateInventory(observation.inventory);
- const {paths,hasMore}=observation.inventory,allowed=request.scope.scopeKind==="personal"?workspaceCollections:[...workspaceCollections,...legacyCollections],seen=new Set();
+ const {paths,hasMore}=observation.inventory,allowed=request.scope.scopeKind==="personal"?workspaceCollections:[...workspaceCollections,...legacyCollections,"wsProtocol"],seen=new Set();
  for(const p of paths){
   if(!Array.isArray(p)||p.length!==path.length+2||!samePath(p.slice(0,-2),path)||!allowed.includes(p.at(-2))||
   typeof p.at(-1)!=="string"||!p.at(-1)||p.at(-1).includes("/")||p.at(-1)==="."||p.at(-1)===".."||seen.has(JSON.stringify(p)))fail("INVALID","Descendiente fuera del alcance autorizado.");

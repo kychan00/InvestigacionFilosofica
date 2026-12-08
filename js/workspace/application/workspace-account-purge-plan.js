@@ -7,7 +7,7 @@ const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 const direct=["library","workBibliographies","savedAuthors","authorIdentityDecisions","workspaceLifecycle"];
 const workspace=["wsPages","wsBlocks","wsRevisions","wsOperations"];
-const project=["subprojects","works","authors","notes","noteBoards","noteLinks",...workspace];
+const project=["subprojects","works","authors","notes","noteBoards","noteLinks","wsProtocol",...workspace];
 const states=["purging","dataRemoved","completed"];
 const segment=v=>typeof v==="string"&&v.length>0&&v!=="."&&v!==".."&&!v.includes("/")&&!/[\u0000-\u001f\u007f]/u.test(v);
 const prefix=(a,b)=>a.length<b.length&&a.every((v,i)=>b[i]===v);
