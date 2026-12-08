@@ -18,5 +18,5 @@ export function createShellNavigation({ projectIds = [], initialProject = null }
     if (!history.length) return false;
     current = history.pop(); return true;
   }
-  return Object.freeze({ navigate, back, get state(){return current;}, get canGoBack(){return history.length>0;} });
+  return Object.freeze({ navigate, back, get state(){return current;}, get canGoBack(){return history.length>0;}, get previous(){return history.at(-1)??null;} });
 }
