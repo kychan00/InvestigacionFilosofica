@@ -47,3 +47,7 @@ Dependencias: job 147867013330 completado con éxito; el informe explícito mant
 - Barrera `workspaceServiceControl/release` cerrada hasta confirmar respaldo, IAM, exclusión de escritores, reglas y servicio; flag false y endpoint null. No escribir documentos de producción para preparar el lanzamiento.
 
 Próxima decisión: autorización separada para revisar infraestructura y preparar entorno controlado. Validar identidad real, guardado y recarga, aislamiento, presupuesto, rollback y compatibilidad; después decidir merge/publicación con conocimiento del disparador Pages. Sin ampliación de V1.
+
+## DECISIÓN SUPERSEDENTE — Spark / coste cero obligatorio
+
+Las instrucciones anteriores de Cloud Run y cuenta de servicio quedan canceladas para V1. No aprovisionar, no usar Blaze, no contratar ni vincular facturación. El perfil usa el SDK Web de Firestore con Firebase Auth y reglas explícitas. Las únicas reglas de lanzamiento propuestas son `firestore.spark.rules`, configuración separada `firebase.spark.json`. No activar perfil antes de validar y publicar las reglas exactas con autorización. El backend experimental no es requisito. Se limita V1 a páginas libres, escritura y archivo/restauración de bloques; las operaciones avanzadas quedan fuera. Quotas Spark compartidas: al agotarse se informa de fallo, no se promete disponibilidad ilimitada. Mantener GitHub Pages y su build de Tiptap.

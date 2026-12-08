@@ -9,7 +9,7 @@ import {createBlockPreview} from "./block-preview.js";
 import {createNativeEditorSession,editableText} from "../application/native-editor-session.js";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const names={...Object.fromEntries(types),pageRef:"Página vinculada",workRef:"Obra vinculada",noteRef:"Nota vinculada",citationRef:"Captura de cita"};
-export function createNativeBlockEditor({model,allocateId,references,onOpenReference,onStructure=null,onEditorStatus=()=>{}},doc=globalThis.document){
+export function createNativeBlockEditor({model,allocateId,references,onOpenReference,onStructure=null,allowedStructure=null,onEditorStatus=()=>{}},doc=globalThis.document){
   const life=createScopeLifecycle(), rowsLife=createScopeLifecycle();
   life.addCleanup(()=>rowsLife.dispose());
   const E=(tag,options)=>el(tag,options,doc);
@@ -92,7 +92,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
     }
     discard.update({label:discardCandidate===recoverSelect.value&&discardCandidate!==null?"Confirmar descarte del borrador":"Restaurar texto aplicado",disabled:!!composing||!pending.length});
     if(referenceTrigger)referenceTrigger.update({disabled:!!composing||!!session.pending});
-    slash.element.hidden=!(b?.type==="paragraph"&&!b.payload.semanticRole&&!hasMarks(b.payload.content)&&session.value(selected)==="/"&&!session.pending&&!composing);
+    slash.element.hidden=!!allowedStructure&&!allowedStructure.includes("convertSlash")||!(b?.type==="paragraph"&&!b.payload.semanticRole&&!hasMarks(b.payload.content)&&session.value(selected)==="/"&&!session.pending&&!composing);
     const usable=!!selection&&selection.start<selection.end&&selection.id===selected&&!!b?.payload.content&&!session.pending&&!composing;
     formats.hidden=!usable;
     for(const button of [...markButtons,link])button.update({disabled:!usable});
@@ -127,6 +127,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
   }
   function structure(intent,local,id,offset){
     if(!onStructure)return change(local,id,offset);
+    if(allowedStructure&&!allowedStructure.includes(intent.kind)){status("Operación no disponible en el plan gratuito.");return false;}
     if(composing||session.pending){status("Resuelva primero el texto pendiente.");return false;}
     onStructure(intent);return true;
   }
@@ -250,7 +251,7 @@ export function createNativeBlockEditor({model,allocateId,references,onOpenRefer
       },rowsLife);
       toggle.element.classList.add("if-ws-editor-action-trigger");
       toggle.element.setAttribute("aria-expanded",String(!actions.hidden));toggle.element.setAttribute("aria-controls",actions.id);head.append(toggle.element);
-      const action=(label,fn,disabled=false)=>{const button=own(label,fn,rowsLife);button.update({disabled});actions.append(button.element);};
+      const action=(label,fn,disabled=false)=>{if(allowedStructure&&!label.startsWith("Archivar bloque "))return;const button=own(label,fn,rowsLife);button.update({disabled});actions.append(button.element);};
       action("Subir bloque "+(i+1),()=>structure({kind:"move",id:b.id,beforeId:blocks[i-1].id},()=>model.move(b.id,blocks[i-1].id),b.id),i===0);
       action("Bajar bloque "+(i+1),()=>structure({kind:"move",id:b.id,beforeId:blocks[i+2]?.id??null},()=>model.move(b.id,blocks[i+2]?.id??null),b.id),i===blocks.length-1);
       action("Duplicar bloque "+(i+1),()=>{const id=allocateId();structure({kind:"duplicate",id:b.id,newId:id},()=>model.duplicate(b.id,id),id);});

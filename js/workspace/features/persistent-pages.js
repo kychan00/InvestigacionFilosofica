@@ -57,7 +57,10 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   activate.element.hidden=!needsActivation;
   activate.update({disabled:busy||!needsActivation});
   create.update({disabled:busy||uncertain||!writable||dirty});
-  sub.update({disabled:busy||uncertain||!writable||dirty||!active});
+  sub.element.hidden=session?.capabilities?.flatPages===true;
+  template.hidden=session?.capabilities?.flatPages===true;
+  if(template.hidden)template.value="free";
+  sub.update({disabled:busy||uncertain||!writable||dirty||!active||sub.element.hidden});
   active?.ui?.setStructureBlocked?.(dirty||busy||uncertain);
   editorSlot.inert=busy;title.update({disabled:busy||!writable});template.disabled=busy||!writable;
  }
@@ -86,7 +89,7 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   if(snapshot.writable&&snapshot.visible&&!model.readOnly){
    state.controller=createBlockSaveController({session:{saveBlock:op=>session.saveBlock(op),close(){}},scope,pageId:snapshot.page.id,confirmed:snapshot.blocks,allocateOperationId:allocateId});
    state.controller.setAutoSaveEnabled(false);
-   const options={model,allocateId,onStructure:intent=>void changeStructure(intent),onEditorStatus:()=>{if(active===state&&state.ui)refresh();}};
+   const options={model,allocateId,allowedStructure:session.capabilities?.structure,onStructure:intent=>void changeStructure(intent),onEditorStatus:()=>{if(active===state&&state.ui)refresh();}};
    if(typeof richFactory==="function"){
     try{
      state.ui=richFactory({...options,contentOnly:true,persistentProfile:true,onCandidate:event=>{if(active===state&&live())state.candidate=event;}},doc);
@@ -119,7 +122,7 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   await run(async()=>{const snapshot=await session.readPage(id);if(!live())return;install(snapshot);renderTree();report("Página consultada en el servidor.");});
  }
  async function initialize(){
-  await run(async()=>{session=await openSession({scope,signal:context.signal});if(!live()){session?.close();session=null;return;}await loadTree();if(!live())return;report("Seleccione o cree una página.");});
+  await run(async()=>{session=await openSession({scope,signal:context.signal});if(!live()){session?.close();session=null;return;}await loadTree();if(!live())return;report(session.capabilities?.flatPages?"Seleccione o cree una página libre. Guardado directo en Firebase.":"Seleccione o cree una página.");});
   if(live())renderTree();
  }
  async function activateScope(){
@@ -146,6 +149,7 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
  }
  async function changeStructure(intent){
   if(!active?.controller||!canSuspend())return;
+  if(session.capabilities?.structure&&!session.capabilities.structure.includes(intent.kind)){report("Esta operación no está disponible en el plan gratuito. Puede insertar o archivar bloques.");return;}
   const state=active,op={operationId:allocateId(),pageId:state.snapshot.page.id,expectedStructureRevision:state.snapshot.structureRevision,expectedRevisions:state.model.snapshot().map(b=>({id:b.id,revision:state.controller.comparison(b.id).confirmed.revision})),intent:structuralIntent(intent)};
   await run(async()=>{await session.mutateStructure(op);uncertain=true;const snapshot=await session.readPage(op.pageId);if(!live())return;install(snapshot);uncertain=false;report("Estructura guardada.");},{mutation:true});
  }

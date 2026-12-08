@@ -14,7 +14,7 @@ const included=p=>/\.(?:m?js|cjs|ts|tsx|py|sh|html|yml|yaml)$/.test(p)&&
 const directSdk=/(?:["'](?:firebase\/firestore(?:\/[^"']*)?|firebase-admin(?:\/[^"']*)?|@google-cloud\/firestore(?:\/[^"']*)?)["']|https:\/\/www\.gstatic\.com\/firebasejs\/[^\s"']+\/firebase-firestore\.js|\b(?:import|from)\s+(?:firebase_admin|google\.cloud\.firestore)\b|firestore\.googleapis\.com\/v1(?:beta1)?\/)/;
 const profileReader="js/workspace/application/profile-firebase-reader.js";
 const serverBootstrap="server/workspace/workspace-bootstrap.mjs";
-const reviewed=new Set(["js/firebase-client.js","js/user-data.js","js/research-notes-store.js",profileReader,serverBootstrap]);
+const reviewed=new Set(["js/firebase-client.js","js/user-data.js","js/research-notes-store.js",profileReader,serverBootstrap,"js/workspace/application/spark-firestore-adapter.js"]);
 test("direct first-party Firestore SDK or REST access stays in reviewed runtime adapters",()=>{
  const found=tracked().filter(included).filter(p=>directSdk.test(readFileSync(root+p,"utf8")));
  assert.deepEqual(found.filter(p=>!reviewed.has(p)),[],"New direct Firestore access requires writer and lifecycle review");
@@ -34,4 +34,12 @@ test("Admin SDK bootstrap is outside browser code and uses ambient credentials a
  assert.match(source,/auth\.verifyIdToken\(token,checkRevoked\)/);
  assert.doesNotMatch(source,/\b(?:cert|privateKey|serviceAccount)\b/);
  assert.doesNotMatch(readFileSync(root+profileReader,"utf8"),/server\/workspace|firebase-admin/);
+});
+
+test("Spark writer is a narrow owner-bound SDK adapter, not a server dependency",()=>{
+ const source=readFileSync(root+"js/workspace/application/spark-firestore-adapter.js","utf8");
+ assert.match(source,/runTransaction\(db,/);
+ assert.match(source,/allowed\(w.path,"document"\)/);
+ assert.doesNotMatch(source,/firebase-admin|XMLHttpRequest|\bfetch\b|deleteDoc|writeBatch|onSnapshot/);
+ assert.doesNotMatch(readFileSync(root+profileReader,"utf8"),/workspace-remote-session|WORKSPACE_SERVICE_ENDPOINT/);
 });

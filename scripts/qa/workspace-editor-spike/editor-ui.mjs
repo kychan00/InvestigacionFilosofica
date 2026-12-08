@@ -9,7 +9,7 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,onConsultBlock=null,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null,persistentProfile=false},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,onConsultBlock=null,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null,persistentProfile=false,allowedStructure=null},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
   const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":persistentProfile?"Editor enriquecido":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
@@ -98,7 +98,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     ["Duplicar",c=>!!c.id,c=>({kind:"duplicate",id:c.id})],
     ["Unir con siguiente",c=>c.canJoin,c=>({kind:"join",id:c.id,followingId:c.followingId,offset:c.joinOffset})],
     ["Archivar",c=>!!c.id,c=>({kind:"archive",id:c.id})]
-  ].map(([label,allowed,intent])=>({allowed,b:preservePointerSelection(button(label,()=>{
+  ].filter(([label])=>!allowedStructure||label==="Archivar").map(([label,allowed,intent])=>({allowed,b:preservePointerSelection(button(label,()=>{
     const c=actionContext();
     if(!structureBlocked&&c.id&&allowed(c)&&mounted&&!mounted.blocked)run(intent(c));
   }))}));
@@ -207,7 +207,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
     insertion.hidden=contentOnly&&!onStructure;
     for(const {type,b} of markButtons){b.update({disabled:blocked||s.empty});b.element.setAttribute("aria-pressed",String(mounted.editor.isActive(type)));}
     for(const b of [link,unlink,linkToggle])b.update({disabled:blocked||s.empty});
-    resume.update({disabled:blocked});select.disabled=structuralBlocked;insert.update({disabled:structuralBlocked});convert.update({disabled:structuralBlocked});convertSlot.hidden=!c.canConvertSlash||blocked;
+    resume.update({disabled:blocked});select.disabled=structuralBlocked;insert.update({disabled:structuralBlocked});convert.update({disabled:structuralBlocked});convertSlot.hidden=!c.canConvertSlash||blocked||!!allowedStructure&&!allowedStructure.includes("convertSlash");
     undo.update({disabled:blocked||!model.localHistory.canUndo});redo.update({disabled:blocked||!model.localHistory.canRedo});
     const target=actionContext();
     if(actionAnchor!==null&&!target.id)closeActions();
@@ -252,7 +252,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   }
   return {element,mount(){
     if(mounted||life.disposed||!element.isConnected)return false;
-    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,onConsultBlock,unifiedCatalog,contentOnly,onStructure,onCandidate,onStatus:state=>{report(state.message);onEditorStatus(state);}});
+    mounted=mountEditable(host,{model,allocateId,references,onOpenReference,onConsultBlock,unifiedCatalog,contentOnly,onStructure:allowedStructure&&onStructure?intent=>{if(allowedStructure.includes(intent.kind))onStructure(intent);else report("Operación no disponible en el plan gratuito.");}:onStructure,onCandidate,onStatus:state=>{report(state.message);onEditorStatus(state);}});
     life.addCleanup(()=>mounted.destroy());
     mounted.editor.on("selectionUpdate",refresh);mounted.editor.on("transaction",refresh);
     life.addCleanup(()=>{mounted.editor.off("selectionUpdate",refresh);mounted.editor.off("transaction",refresh);});

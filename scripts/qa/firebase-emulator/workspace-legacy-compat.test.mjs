@@ -5,9 +5,9 @@ import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/ru
 import {doc,collection,getDoc,getDocs,setDoc,updateDoc,serverTimestamp,deleteDoc,deleteField,writeBatch,Timestamp} from "firebase/firestore";
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const root=new URL("../../../",import.meta.url);
-const release=process.env.WORKSPACE_RELEASE_LEGACY==="1";
-const rules=await readFile(new URL(release?"../../../server/workspace/firestore-release.rules":"./workspace-candidate.rules",import.meta.url),"utf8");
-const env=await initializeTestEnvironment({projectId:release?"demo-workspace-release-legacy":"demo-workspace-legacy-compat",firestore:{rules}});
+const release=process.env.WORKSPACE_RELEASE_LEGACY==="1",spark=process.env.WORKSPACE_SPARK_LEGACY==="1";
+const rules=await readFile(new URL(spark?"../../../firestore.spark.rules":release?"../../../server/workspace/firestore-release.rules":"./workspace-candidate.rules",import.meta.url),"utf8");
+const env=await initializeTestEnvironment({projectId:spark?"demo-workspace-spark-legacy":release?"demo-workspace-release-legacy":"demo-workspace-legacy-compat",firestore:{rules}});
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
 const outsider=env.authenticatedContext("bob",{email_verified:true}).firestore();
 const auth={currentUser:{uid:"alice",emailVerified:true}};

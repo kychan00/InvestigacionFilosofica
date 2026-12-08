@@ -35,7 +35,7 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
  function note(n){return article(n.title,n.unavailable?[E("p",{text:"Conserve el registro original; esta vista no admite su formato."})]:[
   E("p",{text:n.source}),E("p",{text:n.locatorType+": "+n.locator}),n.edition&&E("p",{text:n.edition}),n.translator&&E("p",{text:"Traductor: "+n.translator}),
   E(n.type==="quote"?"blockquote":"p",{className:"if-ws-notebook-consultation-body",text:n.body})]);}
- const projectLabel=id=>"Proyecto · "+(projects.items.find(p=>p.id===id)?.title??"No seleccionado");
+ const projectLabel=id=>id===null?"Páginas personales":"Proyecto · "+(projects.items.find(p=>p.id===id)?.title??"No seleccionado");
  function legacy(button,area,projectId,label){
   if(typeof openLegacy!=="function")return null;
   return button(label,()=>{if(!signal.aborted&&isCurrent())openLegacy({area,projectId});});
