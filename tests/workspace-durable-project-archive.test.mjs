@@ -4,6 +4,7 @@ import {capturePersistedProjectArchive} from "../js/workspace/application/durabl
 import {decodeProjectArchive} from "../js/workspace/application/project-archive.js";
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
 import {prepareDurableProjectRestore} from "../js/workspace/application/durable-project-restore.js";
+import {createDurableProjectWritingSession} from "../js/workspace/application/durable-project-writing-session.js";
 import {planDurableProjectMaterialization,RESTORE_MAX_WRITES} from "../js/workspace/application/durable-project-materialization.js";
 import {planPersistedProtocolRevision} from "../js/workspace/application/protocol-persistence.js";
 import {planPersistedAcademicRevision} from "../js/workspace/application/academic-persistence.js";
@@ -114,4 +115,39 @@ test("materialization rejects invalid destination metadata and refuses oversized
  const d=JSON.parse(a.text),page=d.workspace.confirmed.documents[0],b=page.blocks[0];
  for(let i=0;i<400;i++)page.blocks.push({...b,id:"extra-"+i,rank:2048*(i+1)});
  assert.throws(()=>materialize(JSON.stringify(d)),{code:"LIMIT"});
+});
+
+function writingSession(port){
+ let i=0;return createDurableProjectWritingSession({port:{environment:"emulator",...port},actor,sourceRequest:request,
+  allocateId:()=>"writing-id-"+(++i),allocateProjectId:()=>"writing-project",allocateOperationId:()=>"writing-operation"});
+}
+test("writing session captures only confirmed scoped V2 and requires explicit review before dispatch",async()=>{
+ const source=capture(fixture());let calls=0;
+ const s=writingSession({capture:async()=>source,restore:async r=>{calls++;assert.equal(r.confirmed,true);return {environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"};}});
+ assert.equal((await s.capture()).text,source.text);
+ await assert.rejects(s.confirm({confirmed:true}),{code:"INVALID"});
+ const p=s.prepare(source.text,"Copia");assert.equal(p.requiresReview,true);assert.equal(calls,0);
+ await assert.rejects(s.confirm({confirmed:false}),{code:"INVALID"});
+ assert.equal((await s.confirm({confirmed:true})).scope.projectId,"writing-project");assert.equal(calls,1);assert.equal(s.state,"idle");s.close();
+});
+test("writing session reconciles exact request after ACK_UNKNOWN and refuses another target",async()=>{
+ const source=capture(fixture()),sent=[];
+ const s=writingSession({capture:async()=>source,restore:async r=>{sent.push(r);if(sent.length===1)throw Object.assign(Error("lost"),{code:"ACK_UNKNOWN"});if(sent.length===2)throw Object.assign(Error("fenced"),{code:"NOT_FOUND"});return {environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh",replayed:true};}});
+ s.prepare(source.text,"Copia");
+ await assert.rejects(s.confirm({confirmed:true}),{code:"ACK_UNKNOWN"});
+ assert.equal(s.state,"uncertain");assert.equal(s.cancel(),false);assert.throws(()=>s.prepare(source.text,"Otra"),{code:"CONFLICT"});
+ await assert.rejects(s.confirm({confirmed:true}),{code:"NOT_FOUND"});assert.equal(s.state,"uncertain");
+ assert.equal((await s.confirm({confirmed:true})).replayed,true);assert.deepEqual(sent[0],sent[1]);assert.deepEqual(sent[1],sent[2]);s.close();
+});
+test("writing session suppresses stale confirmation after close and rejects concurrent dispatch",async()=>{
+ const source=capture(fixture());let release;
+ const s=writingSession({capture:async()=>source,restore:r=>new Promise(resolve=>{release=()=>resolve({environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"});})});
+ s.prepare(source.text,"Copia");const inFlight=s.confirm({confirmed:true});
+ await assert.rejects(s.confirm({confirmed:true}),{code:"INVALID"});
+ s.close();release();await assert.rejects(inFlight,{code:"SESSION_ENDED"});assert.equal(s.state,"closed");
+});
+test("writing session rejects non-emulator port and nonconfirmed capture",async()=>{
+ assert.throws(()=>createDurableProjectWritingSession({port:{environment:"production"},actor,sourceRequest:request}),{code:"INVALID"});
+ const s=writingSession({capture:async()=>({...capture(fixture()),confirmedOnly:false}),restore:async()=>{}});
+ await assert.rejects(s.capture(),{code:"INVALID"});assert.equal(s.state,"idle");s.close();
 });

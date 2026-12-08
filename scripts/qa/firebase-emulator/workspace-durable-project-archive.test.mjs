@@ -5,6 +5,7 @@ import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
 import {doc,setDoc,Timestamp,getDocFromServer} from "firebase/firestore";
 import {createHash} from "node:crypto";
 import {createProjectArchiveEmulator} from "./workspace-project-archive-emulator.mjs";
+import {createDurableProjectWritingSession} from "../../../js/workspace/application/durable-project-writing-session.js";
 import {decodeProjectArchive} from "../../../js/workspace/application/project-archive.js";
 import {newResearchNote} from "../../../js/research-notes-model.js";
 const projectId="demo-workspace-archive-fixture",token="verified-alice-fixture";
@@ -92,5 +93,15 @@ test("restore refuses account bibliography collision including absent archive bi
  assert.equal(await inspect(target),null);assert.equal((await inspect(collision)).sentinel,true);
  await assert.rejects(port.restore({...cmd,confirmed:false},token),{code:"INVALID"});
  await assert.rejects(port.restore(cmd,"wrong"),{code:"UNAUTHENTICATED"});
+});
+test("writing session connects the existing capture and restore SDK port through an injected isolated capability",async()=>{
+ await seed();let i=0;
+ const session=createDurableProjectWritingSession({port:{environment:"emulator",capture:r=>port.capture(r,token),restore:r=>port.restore(r,token)},
+  actor:{uid:"alice",emailVerified:true},sourceRequest:request,allocateId:()=>"preview-"+(++i),allocateProjectId:()=>"restored-ui",allocateOperationId:()=>"ui-op"});
+ try{
+  const a=await session.capture(),review=session.prepare(a.text,"Copia UI");
+  assert.equal(review.scope.projectId,"restored-ui");assert.equal(await inspect([...u,"projects","restored-ui"]),null);
+  const result=await session.confirm({confirmed:true});assert.equal(result.scope.projectId,"restored-ui");assert.equal((await inspect([...u,"projects","restored-ui"])).status,"paused");
+ }finally{session.close();}
 });
 test.after(async()=>{await port.close();await env.cleanup();});

@@ -8,13 +8,13 @@ import {encodeWorkspaceBackup,BACKUP_MAX_BYTES} from "../application/workspace-b
 import {prepareSyntheticProjectRestore} from "../application/project-restore.js";
 import {clearRetiredReadingContent as scrub} from "./reading-private-dom.js";
 
-export function createProjectWritingView({capture,bibliography,documents,actor,allocateId,allocateProjectId},doc=globalThis.document){
+export function createProjectWritingView({capture,bibliography,documents,actor,allocateId,allocateProjectId,durableSession=null},doc=globalThis.document){
  const life=createScopeLifecycle(),stage=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const heading=E("h3",{text:"Escritura y respaldo",attrs:{tabindex:-1}});
  const feedback=E("p",{attrs:{role:"status","aria-live":"polite"}});
  const body=E("div",{className:"if-ws-reading-export-items"});
  const tabs=E("div",{className:"if-ws-reading-actions"});
- const element=E("section",{className:"if-ws-reading-export if-ws-project-writing",attrs:{"aria-label":"Escritura y respaldo"},children:[heading,E("p",{text:"Laboratorio local · datos ficticios. No se modifica el proyecto original. Las copias JSON contienen contenido privado y no están cifradas."}),tabs,feedback,body]});
+ const element=E("section",{className:"if-ws-reading-export if-ws-project-writing",attrs:{"aria-label":"Escritura y respaldo"},children:[heading,E("p",{text:(durableSession?"Laboratorio aislado · persistencia de emulador. ":"Laboratorio local · datos ficticios. ")+"No se modifica el proyecto original. Las copias JSON contienen contenido privado y no están cifradas."}),tabs,feedback,body]});
  let closed=false,saved=null,plan=null,restored=null,preview=null,bib=null,urls=new Map(),pending=false;
  function button(label,onPress,owner=stage,variant="secondary"){
   const b=createButton({label,onPress,variant},doc);owner.addCleanup(()=>b.destroy());return b;
@@ -43,12 +43,19 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
  }
  function prepare(){
   if(pending)return;
+  if(durableSession){
+   const token=stage.capture();pending=true;
+   void (async()=>{try{const fresh=await durableSession.capture();if(!stage.isCurrent(token))return;
+    decodeProjectArchive(fresh.text);saved=fresh.text;showExport();feedback.textContent="Copia confirmada del emulador preparada.";
+   }catch{if(stage.isCurrent(token))feedback.textContent="No se pudo preparar la copia confirmada.";}
+   finally{if(stage.isCurrent(token))pending=false;}})();return;
+  }
   try{const fresh=capture();decodeProjectArchive(fresh.text);saved=fresh.text;showExport();feedback.textContent="Copia local preparada.";}
   catch{feedback.textContent="No se pudo preparar el archivo. Revise el estado del editor y los registros."; }
  }
  function showExport(){
   retire();
-  body.append(E("p",{text:"El archivo es una instantánea explícita del estado confirmado del modelo local. La vista Markdown no es restaurable; conserva la cita y sus datos de edición."}),button("Preparar copia del proyecto",prepare,stage,"primary").element);
+  body.append(E("p",{text:(durableSession?"El archivo contiene únicamente datos confirmados del emulador. ":"El archivo es una instantánea explícita del estado confirmado del modelo local. ")+"La vista Markdown no es restaurable; conserva la cita y sus datos de edición."}),button("Preparar copia del proyecto",prepare,stage,"primary").element);
   if(!saved)return;
   const checked=decodeProjectArchive(saved),summary=checked.summary;
   body.append(E("p",{text:summary.pages+" páginas · "+summary.blocks+" bloques · "+summary.notes+" notas · "+summary.concepts+" registros conceptuales · "+summary.arguments+" formulaciones"+(summary.tasks===undefined?"":" · "+summary.tasks+" tareas · "+summary.journalEntries+" entradas de bitácora")}),button("Descargar respaldo JSON",()=>download("investigacion-project.json",saved,"application/json")).element);
@@ -60,6 +67,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
  }
  function inspect(text){
   if(closed)return;
+  if(durableSession){showDurableTitle(text);return;}
   retire();
   try{
    const targetScope={scopeKind:"project",projectId:allocateProjectId()};
@@ -77,8 +85,35 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
    if(!r.ready)feedback.textContent="El plan contiene referencias internas no resueltas; no se puede confirmar.";
   }catch{showImport();feedback.textContent="Archivo incompatible o restauración no disponible. Se conserva el original.";}
  }
+ function showDurableTitle(text){
+  retire();const title=doc.createElement("input");title.type="text";title.className="if-ui-input";title.maxLength=240;title.setAttribute("aria-label","Título del proyecto restaurado");
+  body.append(E("p",{text:"Se creará un proyecto nuevo y pausado en el emulador. Revise el contenido antes de confirmar."}),title,
+   button("Revisar restauración persistente",()=>{try{durableSession.prepare(text,title.value.trim());showDurableReview();}
+    catch{feedback.textContent="No se pudo preparar el destino; revise el título y el archivo.";}} ,stage,"primary").element,
+   button("Cancelar",showImport).element);
+ }
+ function showDurableReview(){
+  retire();
+  const r=durableSession.review;
+  if(!r){showImport();return;}
+  body.append(E("h4",{text:"Revisión de restauración persistente"}),E("p",{text:r.title+" · destino nuevo: "+r.scope.projectId}),
+   E("p",{text:r.summary.pages+" páginas · "+r.summary.blocks+" bloques · "+r.summary.notes+" notas · "+r.unavailableCount+" referencias ausentes · "+r.provenanceUnavailableCount+" checkpoints sin procedencia operativa"}));
+  const uncertain=durableSession.state==="uncertain";
+  if(uncertain)body.append(E("p",{text:"Confirmación incierta. Concilie la misma solicitud; no cree otro destino."}));
+  const confirm=button(uncertain?"Conciliar misma restauración":"Confirmar restauración persistente",async()=>{
+   if(pending)return;const token=stage.capture();pending=true;confirm.update({disabled:true});cancel.update({disabled:true});
+   try{const result=await durableSession.confirm({confirmed:true});if(!stage.isCurrent(token))return;
+    retire();body.append(E("h4",{text:"Proyecto restaurado en el emulador"}),E("p",{text:"Destino pausado: "+result.scope.projectId+". Contenido confirmado mediante relectura."}));feedback.textContent="Restauración confirmada.";
+   }catch{if(stage.isCurrent(token)){showDurableReview();feedback.textContent=durableSession.state==="uncertain"?"Confirmación incierta; conserve esta solicitud.":"No se pudo confirmar el destino.";}
+   }finally{if(stage.isCurrent(token))pending=false;}
+  },stage,"primary");
+  const cancel=button("Cancelar restauración",()=>{if(durableSession.cancel())showImport();});
+  confirm.update({disabled:durableSession.state==="restoring"});cancel.update({disabled:uncertain||durableSession.state==="restoring"});
+  body.append(confirm.element,cancel.element);
+ }
  function showImport(){
   retire();
+  if(durableSession&&["review","restoring","uncertain"].includes(durableSession.state)){showDurableReview();return;}
   // The restricted shared factory intentionally excludes file inputs.
   const file=doc.createElement("input");file.type="file";file.accept=".json,application/json";file.setAttribute("aria-label","Archivo JSON de investigación");
   stage.listen(file,"change",async()=>{
@@ -89,10 +124,11 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
    catch{if(stage.isCurrent(token))feedback.textContent="No se pudo leer el archivo.";}
    finally{if(stage.isCurrent(token)){pending=false;file.value="";file.disabled=false;}}
   });
-  body.append(E("p",{text:"Seleccione un JSON local. No se envía a un servidor. La restauración abre una copia sintética de inspección, no otro editor."}),file);
+  body.append(E("p",{text:durableSession?"Seleccione un JSON local para revisar y confirmar una copia persistente en el emulador aislado.":"Seleccione un JSON local. No se envía a un servidor. La restauración abre una copia sintética de inspección, no otro editor."}),file);
   if(saved)body.append(button("Revisar copia recién preparada",()=>{if(!pending)inspect(saved);}).element);
  }
- tabs.append(button("Escrito y archivo JSON",showExport,life).element,button("Referencias bibliográficas",showBibliography,life).element,button("Importar investigación",showImport,life).element);
+ const navigate=fn=>()=>{if(durableSession&&["restoring","capturing"].includes(durableSession.state))return;fn();};
+ tabs.append(button("Escrito y archivo JSON",navigate(showExport),life).element,button("Referencias bibliográficas",navigate(showBibliography),life).element,button("Importar investigación",navigate(showImport),life).element);
  showExport();
- return Object.freeze({element,focus(){heading.focus();},destroy(){if(closed)return;closed=true;try{retire();saved=null;scrub(element);}finally{try{stage.dispose();}finally{life.dispose();element.replaceChildren();element.remove();}}}});
+ return Object.freeze({element,focus(){heading.focus();},destroy(){if(closed)return;closed=true;try{retire();durableSession?.close();saved=null;scrub(element);}finally{try{stage.dispose();}finally{life.dispose();element.replaceChildren();element.remove();}}}});
 }
