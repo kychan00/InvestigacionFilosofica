@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertFails} from "@firebase/rules-unit-testing";
-import {doc,setDoc,getDoc,updateDoc} from "firebase/firestore";
+import {doc,setDoc,getDocFromServer,updateDoc} from "firebase/firestore";
 import {createWorkspacePurgeEmulator} from "./workspace-purge-emulator.mjs";
 const projectId="demo-workspace-purge-fixture",token="verified-alice-fixture";
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
@@ -17,10 +17,22 @@ const root={workspaceVersion:1,status:"active",treeRevision:1,workspaceActivatio
 const other=["users","bob","library","x"];
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
 const seed=async rows=>{await env.clearFirestore();await env.withSecurityRulesDisabled(async ctx=>{for(const [path,data] of rows)await setDoc(doc(ctx.firestore(),...path),data);});};
-const read=async path=>env.withSecurityRulesDisabled(async ctx=>{const s=await getDoc(doc(ctx.firestore(),...path));return s.exists()?s.data():null;});
+// withSecurityRulesDisabled resolves void, not the callback's result.
+// Capture the fresh server observation before the privileged context closes.
+const read=async path=>{
+ let observed;
+ await env.withSecurityRulesDisabled(async ctx=>{
+  const s=await getDocFromServer(doc(ctx.firestore(),...path));
+  observed=s.exists()?s.data():null;
+ });
+ assert.notEqual(observed,undefined,"Privileged fixture read must return a document or explicit null");
+ return observed;
+};
 const err=(promise,code)=>assert.rejects(promise,e=>e.code===code);
 test("scope start fences legacy writes; one batch removes descendants, separate step completes root",async()=>{
  await seed([[u,{displayName:"Fixture"}],[p,root],[note,{}],[receipt,{}],[lib,{}],[other,{}]]);
+ // Verify the helper itself against a known live and missing document.
+ assert.deepEqual(await read(p),root);assert.equal(await read(sf),null);
  assert.equal((await purge.startScope(scopeStart,token)).writeCount,2);
  await assertFails(updateDoc(doc(owner,...note),{title:"Changed"}));
  await assertFails(setDoc(doc(owner,...p,"notes","new"),{}));
