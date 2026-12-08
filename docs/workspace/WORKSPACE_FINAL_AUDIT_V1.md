@@ -43,3 +43,9 @@ Evidencia principal: 894/894 unitarios y 128/128 emulador, dependencias y dos jo
 - Se elimina únicamente línea vacía EOF del fixture emulador. No se modifica seguridad, datos, política de aceptación o CI.
 
 Reparaciones candidatas sin ejecución. Mantener gates G6/G7/G-S2/G-S3 pendientes. Próxima validación solo por autorización explícita.
+
+## Ronda 47950972523 — 6e101aa (código de 3135ede)
+
+894/894 unitarios y 128/128 emulador; 5/7 jobs principales aprobados. Core health, UI Lab y Private notebook incidentales aprobados; Mobile UI: pending al consultar. Ambos smoke avanzaron todas las matrices de anchura anteriores y A14, incluido redimensionamiento con reflexión pendiente y restauración de copia con una tarea y tres entradas de bitácora. Ambos fallaron en la misma línea 570: el selector de botón «Cerrar consulta» no existe en la segunda consulta de escritura, abierta en modo full. El contrato de PresentationHost especifica «Volver al trabajo» para full. No hubo nuevo fallo de overflow en los pasos alcanzados; la ejecución no completó las aserciones finales de errores de página/red.
+
+Reparación exclusiva de QA y documentación: verificar modo solicitado full, pulsar el botón real «Volver al trabajo», comprobar retirada y limpieza del panel restaurado, visibilidad, identidad y texto del único editor original, anchura y conservar aserciones finales de errores/red sin relajarlas. Sin cambios funcionales ni nuevas funcionalidades. No relanzar hasta autorización explícita. Gates de lanzamiento pendientes.

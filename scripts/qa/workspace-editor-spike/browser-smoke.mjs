@@ -559,7 +559,7 @@ try{
    await page.setViewportSize({width,height:900});await overflow();
   }
   await page.setViewportSize({width:1440,height:900});await presentation.selectOption("inline");await btn("Cerrar consulta").click();
-  assert.equal(await editor.evaluate((n,p)=>n===p,orgEditor),true);assert.equal(await editor.evaluate(n=>n.textContent),orgText);await orgEditor.dispose();
+  assert.equal(await editor.evaluate((n,p)=>n===p,orgEditor),true);assert.equal(await editor.evaluate(n=>n.textContent),orgText);
   await btn("Escritura y respaldo").click();await writing.getByRole("button",{name:"Preparar copia del proyecto",exact:true}).click();
   await writing.getByText(/1 tareas · 3 entradas de bitácora/).waitFor();
   await writing.getByRole("button",{name:"Importar investigación",exact:true}).click();
@@ -567,7 +567,18 @@ try{
   await writing.getByRole("button",{name:"Restaurar en proyecto nuevo",exact:true}).click();
   await writing.getByText("Proyecto restaurado localmente",{exact:true}).waitFor();
   await writing.getByText(/1 tareas · 3 entradas de bitácora/).waitFor();
-  await btn("Cerrar consulta").click();
+  // A fresh writing consultation opens in full mode, even after closing an
+  // inline organization consultation. Use the actual full-mode close control.
+  assert.equal(await presentation.inputValue(),"full");
+  const restoredWriting=await writing.elementHandle();
+  await btn("Volver al trabajo").click();
+  await writing.waitFor({state:"detached"});
+  await assertRetiredNode(restoredWriting,{detached:true});await restoredWriting.dispose();
+  await editor.waitFor({state:"visible"});
+  assert.equal(await editor.count(),1);
+  assert.equal(await editor.evaluate((n,p)=>n===p,orgEditor),true);
+  assert.equal(await editor.evaluate(n=>n.textContent),orgText);await orgEditor.dispose();
+  await overflow();
   assert.deepEqual(errors,[]);assert.deepEqual(outbound,[]);
   console.log(JSON.stringify({engine,result:"pass",scenario:"Tiptap shell continuity, fallback, notebook, readings, protocol, concepts, arguments, atlas, board, writing, restore and organization"}));
 }finally{await context?.close();await browser?.close();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
