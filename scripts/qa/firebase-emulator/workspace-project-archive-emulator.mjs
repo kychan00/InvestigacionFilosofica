@@ -161,5 +161,10 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
    throw error;
   }finally{busy=false;activeRestores.delete(lock);}
  }
- return Object.freeze({capture,restore,async close(){if(busy)fail("CONFLICT","Restauración en curso.");if(!closed){closed=true;await db.terminate();}}});
+ // Construct the UI capability only after validating the fixture credential.
+ function bindWritingPort(token){
+  guard(token);
+  return Object.freeze({environment:"emulator",ownerUid:uid,capture:request=>capture(request,token),restore:request=>restore(request,token)});
+ }
+ return Object.freeze({capture,restore,bindWritingPort,async close(){if(busy)fail("CONFLICT","Restauración en curso.");if(!closed){closed=true;await db.terminate();}}});
 }

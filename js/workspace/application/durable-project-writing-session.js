@@ -3,15 +3,28 @@ import {planDurableProjectMaterialization} from "./durable-project-materializati
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
 // UI-owned lease over an injected isolated port. No SDK, HTTP, storage,
-// production token or authority here. The owner must close on account/scope
-// change. A closed lease never publishes an in-flight result.
-export function createDurableProjectWritingSession({port,actor,sourceRequest,allocateId,allocateProjectId,allocateOperationId}){
+// production token or authority here. The trusted owner supplies an account/
+// scope lifetime signal. A closed lease never publishes an in-flight result.
+export function createDurableProjectWritingSession({port,actor,sourceRequest,allocateId,allocateProjectId,allocateOperationId,signal}){
  if(port?.environment!=="emulator"||typeof port.capture!=="function"||typeof port.restore!=="function"||
    actor?.emailVerified!==true||typeof allocateId!=="function"||typeof allocateProjectId!=="function"||typeof allocateOperationId!=="function"||
    sourceRequest?.scope?.scopeKind!=="project")fail("INVALID","Puerto de escritura aislado requerido.");
- const source=structuredClone(sourceRequest),owner=Object.freeze({...actor});
+ if(typeof actor.uid!=="string"||!actor.uid||port.ownerUid!==actor.uid)fail("UNAUTHENTICATED","Identidad de respaldo incompatible.");
+ if(!signal||typeof signal.addEventListener!=="function"||typeof signal.removeEventListener!=="function"||typeof signal.aborted!=="boolean")fail("INVALID","Vigencia de sesión requerida.");
+ if(signal.aborted)fail("SESSION_ENDED","Consulta de escritura cerrada.");
+ const source=structuredClone(sourceRequest),owner=Object.freeze({...actor}),lifetime=new AbortController();
  let state="idle",closed=false,request=null,review=null;
- function guard(){if(closed)fail("SESSION_ENDED","Consulta de escritura cerrada.");}
+ function close(){
+  if(closed)return;
+  closed=true;request=null;review=null;state="closed";
+  signal.removeEventListener("abort",close);lifetime.abort();
+ }
+ function guard(){
+  if(signal.aborted)close();
+  if(closed)fail("SESSION_ENDED","Consulta de escritura cerrada.");
+  if(port.ownerUid!==owner.uid){close();fail("SESSION_ENDED","Consulta de escritura cerrada.");}
+ }
+ signal.addEventListener("abort",close,{once:true});
  function idle(){guard();if(state!=="idle")fail("CONFLICT","Hay una restauración en revisión o pendiente.");}
  async function capture(){
   idle();state="capturing";
@@ -20,7 +33,8 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
    const d=decodeProjectArchive(a.text).data;
    if(a.environment!=="emulator"||a.confirmedOnly!==true||d.schemaVersion!==2||!equal(d.scope,source.scope)||d.workspace.pending.length||d.workspace.uncertain!==null)fail("INVALID","Captura durable incompatible.");
    return {text:a.text};
-  }finally{if(!closed)state="idle";}
+  }catch(error){guard();throw error;}
+  finally{if(!closed)state="idle";}
  }
  function prepare(text,title){
   idle();
@@ -32,6 +46,8 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
   // establish destination absence or account-library capacity.
   const p=planDurableProjectMaterialization({text,actor:owner,targetScope:scope,allocateId,
    activationId:"restore-preview-activation",title,importedAt:{seconds:0,nanoseconds:0}}),{summary}=decodeProjectArchive(p.targetArchive);
+  // Allocators are injected callbacks; recheck after the synchronous plan.
+  guard();
   // Preview identities are advisory, never forwarded as a privileged plan.
   request={scope,operationId,title,text,confirmed:true};
   review=Object.freeze({scope:Object.freeze({...scope}),title,summary,unavailableCount:p.unavailableReferences.length,
@@ -49,7 +65,7 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
    const outcome=Object.freeze({scope:Object.freeze({...result.scope}),activationId:result.activationId,replayed:result.replayed===true});
    request=null;review=null;state="idle";return outcome;
   }catch(error){
-   if(closed)fail("SESSION_ENDED","Consulta de escritura cerrada.");
+   guard();
    // A transport failure may happen after commit. Only an explicit
    // pre-commit rejection is safe to discard; never allocate another target
    // when confirmation is unknown.
@@ -60,6 +76,6 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
   }
  }
  function cancel(){guard();if(state!=="review")return false;request=null;review=null;state="idle";return true;}
- return Object.freeze({capture,prepare,confirm,cancel,get state(){return closed?"closed":state;},get review(){guard();return review;},
-  close(){closed=true;request=null;review=null;state="closed";}});
+ return Object.freeze({capture,prepare,confirm,cancel,close,ownerUid:owner.uid,signal:lifetime.signal,
+  get state(){return closed?"closed":state;},get review(){guard();return review;}});
 }

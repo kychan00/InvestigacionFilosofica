@@ -117,9 +117,9 @@ test("materialization rejects invalid destination metadata and refuses oversized
  assert.throws(()=>materialize(JSON.stringify(d)),{code:"LIMIT"});
 });
 
-function writingSession(port){
- let i=0;return createDurableProjectWritingSession({port:{environment:"emulator",...port},actor,sourceRequest:request,
-  allocateId:()=>"writing-id-"+(++i),allocateProjectId:()=>"writing-project",allocateOperationId:()=>"writing-operation"});
+function writingSession(port,extra={}){
+ let i=0;return createDurableProjectWritingSession({port:{environment:"emulator",ownerUid:uid,...port},actor,sourceRequest:request,
+  signal:new AbortController().signal,allocateId:()=>"writing-id-"+(++i),allocateProjectId:()=>"writing-project",allocateOperationId:()=>"writing-operation",...extra});
 }
 test("writing session captures only confirmed scoped V2 and requires explicit review before dispatch",async()=>{
  const source=capture(fixture());let calls=0;
@@ -158,4 +158,41 @@ test("writing review refuses restore exceeding atomic write limit before any por
  let calls=0;const s=writingSession({capture:async()=>{calls++;},restore:async()=>{calls++;}});
  assert.throws(()=>s.prepare(JSON.stringify(d),"Copia grande"),{code:"LIMIT"});
  assert.equal(calls,0);assert.equal(s.state,"idle");s.close();
+});
+
+test("writing session rejects mismatched account capability and missing or retired lifetime",()=>{
+ let calls=0;const port={capture:async()=>{calls++;},restore:async()=>{calls++;}};
+ assert.throws(()=>writingSession({...port,ownerUid:"bob"}),{code:"UNAUTHENTICATED"});
+ assert.throws(()=>writingSession(port,{signal:null}),{code:"INVALID"});
+ const life=new AbortController();life.abort();
+ assert.throws(()=>writingSession(port,{signal:life.signal}),{code:"SESSION_ENDED"});
+ assert.equal(calls,0);
+});
+
+test("revocation suppresses both successful and rejected late archive responses",async()=>{
+ for(const rejected of [false,true]){
+  const life=new AbortController(),source=capture(fixture());let settle;
+  const s=writingSession({capture:()=>new Promise((resolve,reject)=>{settle=()=>rejected?reject(Error("Private remote detail")):resolve(source);}),restore:async()=>{}},{signal:life.signal});
+  const pending=s.capture();life.abort();settle();
+  await assert.rejects(pending,{code:"SESSION_ENDED"});
+  assert.equal(s.state,"closed");assert.equal(s.signal.aborted,true);
+  assert.throws(()=>s.review,{code:"SESSION_ENDED"});
+ }
+});
+
+test("revocation clears review and blocks confirmation and new allocations",async()=>{
+ const life=new AbortController(),source=capture(fixture());let calls=0;
+ const s=writingSession({capture:async()=>source,restore:async()=>{calls++;}},{signal:life.signal});
+ s.prepare(source.text,"Privada");life.abort();
+ assert.throws(()=>s.review,{code:"SESSION_ENDED"});
+ assert.throws(()=>s.prepare(source.text,"Otra"),{code:"SESSION_ENDED"});
+ await assert.rejects(s.confirm({confirmed:true}),{code:"SESSION_ENDED"});
+ assert.equal(calls,0);s.close();
+});
+
+test("revocation during in-flight restore never publishes a late confirmation",async()=>{
+ const life=new AbortController(),source=capture(fixture());let finish;
+ const s=writingSession({capture:async()=>source,restore:r=>new Promise(resolve=>{finish=()=>resolve({environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"});})},{signal:life.signal});
+ s.prepare(source.text,"Privada");const pending=s.confirm({confirmed:true});life.abort();finish();
+ await assert.rejects(pending,{code:"SESSION_ENDED"});assert.equal(s.state,"closed");
 });

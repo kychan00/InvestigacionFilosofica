@@ -97,7 +97,7 @@ test("restore refuses account bibliography collision including absent archive bi
 });
 test("writing session connects the existing capture and restore SDK port through an injected isolated capability",async()=>{
  await seed();let i=0;
- const session=createDurableProjectWritingSession({port:{environment:"emulator",capture:r=>port.capture(r,token),restore:r=>port.restore(r,token)},
+ const session=createDurableProjectWritingSession({port:port.bindWritingPort(token),signal:new AbortController().signal,
   actor:{uid:"alice",emailVerified:true},sourceRequest:request,allocateId:()=>"preview-"+(++i),allocateProjectId:()=>"restored-ui",allocateOperationId:()=>"ui-op"});
  try{
   const a=await session.capture(),review=session.prepare(a.text,"Copia UI");
@@ -110,6 +110,9 @@ test("archive demo identities isolate equal project IDs and reject the other acc
  assert.throws(()=>createProjectArchiveEmulator(projectId,{fixtureUid:"mallory"}));
  const bob=createProjectArchiveEmulator(projectId,{fixtureUid:"bob"}),bobToken="verified-bob-fixture";
  try{
+  assert.throws(()=>port.bindWritingPort(bobToken),{code:"UNAUTHENTICATED"});
+  assert.throws(()=>bob.bindWritingPort(token),{code:"UNAUTHENTICATED"});
+  assert.equal(bob.bindWritingPort(bobToken).ownerUid,"bob");
   const aliceArchive=await port.capture(request,token),bobArchive=await bob.capture(request,bobToken);
   assert.equal(decodeProjectArchive(aliceArchive.text).data.project.researchQuestion,"Pregunta");
   assert.equal(decodeProjectArchive(bobArchive.text).data.project.researchQuestion,"Pregunta privada Bob");

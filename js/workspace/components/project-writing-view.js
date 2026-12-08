@@ -9,6 +9,7 @@ import {prepareSyntheticProjectRestore} from "../application/project-restore.js"
 import {clearRetiredReadingContent as scrub} from "./reading-private-dom.js";
 
 export function createProjectWritingView({capture,bibliography,documents,actor,allocateId,allocateProjectId,durableSession=null},doc=globalThis.document){
+ if(durableSession&&(actor?.uid!==durableSession.ownerUid||durableSession.signal?.aborted!==false))throw Error("Sesión de respaldo incompatible.");
  const life=createScopeLifecycle(),stage=createScopeLifecycle(),E=(tag,props)=>el(tag,props,doc);
  const heading=E("h3",{text:"Escritura y respaldo",attrs:{tabindex:-1}});
  const feedback=E("p",{attrs:{role:"status","aria-live":"polite"}});
@@ -130,6 +131,19 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
  }
  const navigate=fn=>()=>{if(durableSession&&["restoring","capturing"].includes(durableSession.state))return;fn();};
  tabs.append(button("Escrito y archivo JSON",navigate(showExport),life).element,button("Referencias bibliográficas",navigate(showBibliography),life).element,button("Importar investigación",navigate(showImport),life).element);
+ function destroy(){
+  if(closed)return;closed=true;element.hidden=true;saved=null;
+  try{retire();}finally{
+   try{durableSession?.close();}finally{
+    try{scrub(element);}finally{
+     try{stage.dispose();}finally{
+      try{life.dispose();}finally{element.replaceChildren();element.remove();}
+     }
+    }
+   }
+  }
+ }
+ if(durableSession)life.listen(durableSession.signal,"abort",destroy);
  showExport();
- return Object.freeze({element,focus(){heading.focus();},destroy(){if(closed)return;closed=true;try{retire();durableSession?.close();saved=null;scrub(element);}finally{try{stage.dispose();}finally{life.dispose();element.replaceChildren();element.remove();}}}});
+ return Object.freeze({element,focus(){if(!closed)heading.focus();},destroy});
 }
