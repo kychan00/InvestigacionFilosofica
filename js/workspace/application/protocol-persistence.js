@@ -46,7 +46,7 @@ function context(actor,request,observation){
     if(!exact(row,["schemaVersion","revision","state","operationId","createdAt",...(imported?["importedArchive"]:[])])||row.schemaVersion!==1||row.revision!==i||!stamp(row.createdAt)||imported&&(i===0||row.importedArchive!==true||row.operationId!==null||liveHistory))fail("INVALID","Historial de protocolo incompleto.");
     if(i===0){
      if(row.operationId!==null)fail("INVALID","Revisión inicial incompatible.");
-     model=createSyntheticResearchProtocol({uid,scope,project}); 
+     model=createSyntheticResearchProtocol({uid,scope,project});
      if(!equal(model.get().state,row.state))fail("INVALID","Estado inicial de protocolo incompatible.");
     }else{
      if(!imported){
