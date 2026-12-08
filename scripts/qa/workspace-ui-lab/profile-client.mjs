@@ -3,9 +3,19 @@ import {createProfileWorkspaceLifetime} from "/js/workspace/application/profile-
 const target=document.getElementById("shell-mount"),status=document.getElementById("profile-status");
 const alice={uid:"alice",emailVerified:true},bob={uid:"bob",emailVerified:true};
 let user=alice,release=null;
+const stores=new Map();
+function fixtureSession(uid,scope){
+ const key=JSON.stringify([uid,scope]);let s=stores.get(key);
+ if(!s){s={treeRevision:1,pages:[],blocks:[],structureRevision:1};stores.set(key,s);}
+ return {close(){},async readTree(){return {treeRevision:s.treeRevision,pages:structuredClone(s.pages),writable:true};},async readPage(id){return {page:structuredClone(s.pages.find(p=>p.id===id)),blocks:structuredClone(s.blocks.filter(b=>b.pageId===id)),structureRevision:s.structureRevision,visible:true,writable:true};},
+ async mutateTree(op){const i=op.intent;s.pages.push({id:i.id,title:i.title,parentPageId:i.parentPageId,rank:s.pages.length*1024+1024,status:"active",revision:1,templateId:"free",kind:"free",icon:"page",favorite:false,outline:[]});s.treeRevision++;return {status:"confirmed"};},
+ async mutateStructure(op){const i=op.intent;if(i.kind!=="insert"||i.type!=="paragraph")throw Error("Unexpected fixture intent");s.blocks.push({schemaVersion:1,id:i.newId,pageId:op.pageId,rank:s.blocks.length*1024+1024,status:"active",revision:1,type:"paragraph",typeVersion:1,payload:{content:[]},lastOperationId:op.operationId,updatedAt:Date.now()});s.structureRevision++;return {status:"confirmed"};},
+ async saveBlock(op){const b=s.blocks.find(b=>b.id===op.blockId);if(b.revision!==op.expectedRevision)throw Object.assign(Error("Conflict"),{code:"CONFLICT"});Object.assign(b,{payload:structuredClone(op.payload),revision:b.revision+1,lastOperationId:op.operationId,updatedAt:Date.now()});return {status:"confirmed",block:structuredClone(b)};}};
+}
 const life=createProfileWorkspaceLifetime({enabled:true,getCurrentUser:()=>user,target,
  verify:async u=>({claims:{sub:u.uid,email_verified:true},expirationTime:new Date(Date.now()+600000).toISOString()}),
  createComposition:ctx=>createProfileResearchComposition({...ctx,isCurrent:()=>user?.uid===ctx.ownerUid&&!ctx.signal.aborted,
+  openPages:({scope})=>fixtureSession(ctx.ownerUid,scope),
   readDocument:async path=>({id:path.at(-1),status:"active"}),
   readCollection:async path=>{
    if(path[1]!==ctx.ownerUid)throw Error("Wrong account");

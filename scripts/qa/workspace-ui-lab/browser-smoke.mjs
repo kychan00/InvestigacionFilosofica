@@ -324,6 +324,34 @@ try {
     assert.equal(await root.count(),0);
     assert.equal(await page.locator("#shell-mount").textContent(),"");
   });
+  await runCase("Profile pages use existing editor, confirmed save and navigation guard",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto(base+"/profile");
+    await page.getByText("Perfil listo",{exact:true}).waitFor();
+    await btn("Ver proyectos").click();
+    const project=page.locator("article").filter({has:page.getByRole("heading",{name:"Proyecto Alfa",exact:true})});
+    await project.getByRole("button",{name:"Escribir páginas",exact:true}).click();
+    await page.getByText("Seleccione o cree una página.",{exact:true}).waitFor();
+    await page.getByLabel("Título de la nueva página").fill("Reflexión filosófica");
+    await btn("Nueva página").click();
+    await page.getByText("Página creada y confirmada.",{exact:true}).waitFor();
+    await btn("Insertar bloque").click();
+    await page.getByText("Estructura guardada.",{exact:true}).waitFor();
+    const text=page.getByRole("textbox",{name:"Párrafo 1",exact:true});
+    await text.fill("El sentido del ser <b>literal</b>");
+    await btn("Regresar").click();
+    assert.equal(await text.inputValue(),"El sentido del ser <b>literal</b>");
+    await btn("Guardar cambios").click();
+    await page.getByText("Cambios guardados y confirmados.",{exact:true}).waitFor();
+    await btn("Regresar").click();
+    await project.getByRole("button",{name:"Escribir páginas",exact:true}).click();
+    await btn("Reflexión filosófica").click();
+    await text.waitFor();
+    assert.equal(await text.inputValue(),"El sentido del ser <b>literal</b>");
+    await btn("Cerrar sesión ficticia").click();
+    await page.getByText("Perfil retirado",{exact:true}).waitFor();
+    assert.equal(await text.count(),0);
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

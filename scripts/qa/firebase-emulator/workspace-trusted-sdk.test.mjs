@@ -93,3 +93,34 @@ test("service composition uses verified owner, real transactions, receipts and e
   assert.ok(verifies>=6);
  }finally{await admin.terminate();}
 });
+
+test("service activates an existing project, creates a page and persists an editor block across connections",async()=>{
+ await seed();
+ const host=process.env.FIRESTORE_EMULATOR_HOST||"";
+ assert.match(host,/^(127\.0\.0\.1|localhost):\d+$/);
+ const admin=new Firestore({projectId,host,ssl:false}),releaseId="qa-writing",rulesDigest="b".repeat(64);
+ const scope={scopeKind:"project",projectId:"q"},root=admin.doc("users/alice/projects/q"),clock=1700000000000,sec=clock/1000;
+ const config={enabled:true,projectId,releaseId,rulesDigest,db:admin,FieldValue,Timestamp:AdminTimestamp,now:()=>clock,verifyIdToken:async()=>({uid:"alice",sub:"alice",aud:projectId,iss:"https://securetoken.google.com/"+projectId,email_verified:true,auth_time:sec-10,iat:sec-5,exp:sec+300,firebase:{}})};
+ const call=(service,method,args=[])=>service.dispatch("Bearer aaa.bbb.ccc",JSON.stringify({scope,method,args}));
+ try{
+  await admin.doc("users/alice").set({displayName:"Fixture"});
+  await root.set({title:"Investigación existente",status:"active"});
+  await admin.doc("workspaceServiceControl/release").set({enabled:true,releaseId,rulesDigest});
+  const service=createWorkspaceAdminService(config);
+  await assert.rejects(call(service,"readTree"),e=>e.code==="NOT_ACTIVATED");
+  assert.equal((await call(service,"activate",["activate-q"])).status,"activated");
+  assert.equal((await call(service,"activate",["activate-q"])).status,"replayed");
+  assert.equal((await root.get()).data().title,"Investigación existente");
+  const create={operationId:"create-q",expectedTreeRevision:1,intent:{kind:"create",id:"page-q",title:"Reflexión",parentPageId:null,beforeId:null,templateId:"free",icon:"page",blockIds:[]}};
+  assert.equal((await call(service,"mutateTree",[create])).status,"confirmed");
+  const empty=await call(service,"readPage",["page-q"]);
+  assert.deepEqual(empty.blocks,[]);
+  const insert={operationId:"insert-q",pageId:"page-q",expectedStructureRevision:empty.structureRevision,expectedRevisions:[],intent:{kind:"insert",newId:"block-q",type:"paragraph",beforeId:null}};
+  assert.equal((await call(service,"mutateStructure",[insert])).status,"confirmed");
+  const op={operationId:"save-q",blockId:"block-q",expectedRevision:1,payload:{content:[{text:"El sentido del ser"}]}};
+  assert.equal((await call(service,"saveBlock",[op])).status,"confirmed");
+  const other=new Firestore({projectId,host,ssl:false});
+  try{const reopened=await call(createWorkspaceAdminService({...config,db:other}),"readPage",["page-q"]);assert.equal(reopened.blocks[0].payload.content[0].text,"El sentido del ser");assert.equal(reopened.blocks[0].revision,2);}
+  finally{await other.terminate();}
+ }finally{await admin.terminate();}
+});

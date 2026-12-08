@@ -37,10 +37,10 @@ test("late composition after logout is disposed without mounting",async()=>{
  const pending=s.life.sync(s.alice);await ready;s.setUser(null);s.life.retire();release();
  assert.equal(await pending,false);assert.equal(s.created[0].mounted,false);assert.equal(s.created[0].signal.aborted,true);assert.deepEqual(s.destroyed,["alice"]);assert.equal(s.life.current,null);
 });
-test("token expiry and same-account replacement invalidate old composition",async()=>{
+test("same-account token renewal preserves the editor; expiry retires it",async()=>{
  const s=setup();assert.equal(await s.life.sync(s.alice),true);const first=s.life.current;
- assert.equal(await s.life.sync(s.alice),true);assert.equal(first.signal.aborted,true);assert.deepEqual(s.destroyed,["alice"]);
- s.tick(10000);assert.equal(s.life.current,null);assert.equal(s.created[1].signal.aborted,true);assert.deepEqual(s.destroyed,["alice","alice"]);assert.equal(s.timers.size,0);
+ assert.equal(await s.life.sync(s.alice),true);assert.equal(s.life.current,first);assert.equal(first.signal.aborted,false);assert.deepEqual(s.destroyed,[]);
+ s.tick(10000);assert.equal(s.life.current,null);assert.equal(first.signal.aborted,true);assert.deepEqual(s.destroyed,["alice"]);assert.equal(s.timers.size,0);
 });
 
 test("expiry cancels an unresolved composition factory before it can mount",async()=>{
@@ -49,4 +49,10 @@ test("expiry cancels an unresolved composition factory before it can mount",asyn
  const pending=s.life.sync(s.alice);await ready;s.tick(10000);
  assert.equal(ctx.signal.aborted,true);release();assert.equal(await pending,false);
  assert.equal(s.created[0].mounted,false);assert.deepEqual(s.destroyed,["alice"]);assert.equal(s.life.current,null);
+});
+
+test("failed same-account token renewal retires the mounted composition",async()=>{
+ let count=0;const s=setup({verify:async u=>({claims:{sub:u.uid,email_verified:++count===1},expirationTime:new Date(10000).toISOString()})});
+ assert.equal(await s.life.sync(s.alice),true);const first=s.life.current;
+ assert.equal(await s.life.sync(s.alice),false);assert.equal(first.signal.aborted,true);assert.equal(s.life.current,null);
 });

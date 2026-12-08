@@ -16,29 +16,45 @@ export function createProfileWorkspaceLifetime({enabled=false,getCurrentUser,ver
  function same(g){
   return generation===g&&!g.controller.signal.aborted&&getCurrentUser()===g.user&&g.user.emailVerified===true&&g.user.uid===g.uid;
  }
+ function expiration(result,g){
+  const expiry=Date.parse(result?.expirationTime);
+  return result?.claims?.sub===g.uid&&result.claims.email_verified===true&&Number.isFinite(expiry)&&expiry>now()?expiry:null;
+ }
+ function arm(g){
+  if(expiryTimer!==null){cancel(expiryTimer);expiryTimer=null;}
+  function expire(){
+   if(generation!==g)return;
+   const remaining=g.expires-now();
+   if(remaining<=0||!same(g)){retire();return;}
+   expiryTimer=schedule(expire,Math.min(remaining,2147483647));
+  }
+  expire();
+ }
+ async function renew(g){
+  const attempt=++g.refresh;
+  try{
+   const result=await verify(g.user);
+   if(generation!==g||attempt!==g.refresh)return false;
+   const expiry=expiration(result,g);
+   if(!same(g)||expiry===null||g.expires<=now()){retire();return false;}
+   g.expires=expiry;arm(g);return same(g)&&composition?.mounted===true;
+  }catch{if(generation===g&&attempt===g.refresh)retire();return false;}
+ }
  async function sync(user){
   if(!configured)return false;
   // Ignore a stale observer emission rather than retiring a newer account.
   if(getCurrentUser()!==user)return false;
+  if(generation&&composition?.mounted===true&&same(generation)&&generation.expires>now())return renew(generation);
   retire();
   if(!user||user.emailVerified!==true||typeof user.uid!=="string"||!user.uid)return false;
-  const g={user,uid:user.uid,controller:new AbortController(),expires:0};generation=g;
+  const g={user,uid:user.uid,controller:new AbortController(),expires:0,refresh:0};generation=g;
   let candidate=null;
   try{
    const result=await verify(user);
    if(!same(g)){if(generation===g)retire();return false;}
-   const expiry=Date.parse(result?.expirationTime);
-   if(result?.claims?.sub!==g.uid||result.claims.email_verified!==true||!Number.isFinite(expiry)||expiry<=now()){retire();return false;}
-   g.expires=expiry;
-   // Do not let the presentation outlive the verified ID token. The timer
-   // complements (does not replace) auth observation and server rules.
-   function expire(){
-    if(generation!==g)return;
-    const remaining=g.expires-now();
-    if(remaining<=0||!same(g)){retire();return;}
-    expiryTimer=schedule(expire,Math.min(remaining,2147483647));
-   }
-   expire();
+   const expiry=expiration(result,g);
+   if(expiry===null){retire();return false;}
+   g.expires=expiry;arm(g);
    if(!same(g))return false;
    candidate=await createComposition(Object.freeze({ownerUid:g.uid,signal:g.controller.signal}));
    if(!same(g)||g.expires<=now()){dispose(candidate);if(generation===g)retire();return false;}

@@ -2,12 +2,15 @@ import {collection,doc,getDocFromServer,getDocsFromServer,limit,query} from "htt
 import {auth,db,firebaseReady} from "../../firebase-client.js";
 import {createProfileResearchComposition} from "./profile-research-composition.js";
 import {assertProfileReadPath} from "./profile-research-reader.js";
+import {createWorkspaceRemoteSession} from "./workspace-remote-session.js";
+import {WORKSPACE_SERVICE_ENDPOINT} from "../navigation/profile-entry.js";
 
 export function createFirebaseProfileWorkspace({ownerUid,signal,openLegacy}){
  const user=auth?.currentUser;
  const isCurrent=()=>firebaseReady()&&auth.currentUser===user&&user?.uid===ownerUid&&user.emailVerified===true&&!signal.aborted;
  if(!isCurrent())throw Error("Private consultation unavailable");
  return createProfileResearchComposition({ownerUid,signal,isCurrent,openLegacy,
+  openPages:WORKSPACE_SERVICE_ENDPOINT?({scope,signal:viewSignal})=>createWorkspaceRemoteSession({endpoint:WORKSPACE_SERVICE_ENDPOINT,scope,signal:viewSignal,isCurrent,tokenProvider:()=>user.getIdToken()}):null,
   async readCollection(path,count){
    if(!isCurrent())throw Error("Private consultation unavailable");
    assertProfileReadPath(ownerUid,path,"collection",count);

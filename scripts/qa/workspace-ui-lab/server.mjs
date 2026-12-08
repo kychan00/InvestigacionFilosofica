@@ -10,7 +10,7 @@ const routes = new Map([
   ["/lab.css", lab + "lab.css"],
   ["/shell-client.js", lab + "shell-client.mjs"],
   ["/profile-client.js", lab + "profile-client.mjs"],
-  ...["features/profile-shell","application/profile-research-composition","application/profile-research-reader","application/profile-workspace-lifetime"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
+  ...["features/profile-shell","application/profile-research-composition","application/profile-research-reader","application/profile-workspace-lifetime","features/persistent-pages","application/block-save-controller","application/workspace-repository-contract"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
   ["/js/research-notes-model.js","js/research-notes-model.js"],
   ["/shell-fixture.js", lab + "shell-fixture.mjs"],
   ["/js/workspace/features/shell.js","js/workspace/features/shell.js"],

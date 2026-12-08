@@ -4,8 +4,9 @@ import {createElement as el} from "../../shared/dom/elements.js";
 import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";
 import {createButton} from "../../shared/ui/button.js";
 import {createStateView} from "../../shared/ui/state-view.js";
+import {createPersistentPagesView} from "../features/persistent-pages.js";
 
-export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null},doc=globalThis.document){
+export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null,openPages=null},doc=globalThis.document){
  const reader=createProfileResearchReader({ownerUid,signal,isCurrent,readCollection,readDocument});
  const projects=await reader.listProjects(signal);
  if(signal.aborted||!isCurrent())throw Error("Private consultation unavailable");
@@ -44,6 +45,7 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
    p.description&&E("p",{text:p.description}),p.question&&E("p",{text:p.question}),
    button("Consultar obras del proyecto",()=>ctx.navigate("document",p.id)),
    button("Consultar notas del proyecto",()=>ctx.navigate("notebook",p.id)),
+   typeof openPages==="function"?button("Escribir páginas",()=>ctx.navigate("pages",p.id)):null,
    legacy(button,"works",p.id,"Abrir y organizar investigación"),
    legacy(button,"notes",p.id,"Escribir en el cuaderno"),
    legacy(button,"atlas",p.id,"Abrir Atlas"),
@@ -52,6 +54,7 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
    const data=await reader.list("library",null,ctx.signal);
    return typeof openLegacy==="function"?{...data,items:[{manage:true},...data.items]}:data;
   },(w,button)=>w.manage?article("Biblioteca original",[legacy(button,"library",null,"Organizar biblioteca")]):work(w)),
+  ...(typeof openPages==="function"?{pages:ctx=>createPersistentPagesView({context:ctx,openSession:openPages,contextLabel:projectLabel(ctx.projectId),ownerSignal:signal},doc)}:{}),
   ...(projects.items.length?{
    document:ctx=>view(ctx,()=>reader.list("works",ctx.projectId,ctx.signal),work,projectLabel(ctx.projectId)),
    notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note,projectLabel(ctx.projectId))

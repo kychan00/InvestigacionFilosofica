@@ -2983,6 +2983,7 @@ function setActivePanel(id, {
 } = {}) {
   const workspaceAvailable = workspaceProfileAvailable();
   const target = resolveWorkspaceProfilePanel(id, profilePanels.map(panel => panel.id), workspaceAvailable);
+  if (workspaceAvailable && workspaceProfilePanel && !workspaceProfilePanel.hidden && target!==WORKSPACE_PROFILE_ROUTE && workspaceProfileLifetime.current?.canSuspend()!==true) return false;
   if (workspaceProfileLink) workspaceProfileLink.hidden = !workspaceAvailable;
 
   profilePanels.forEach(panel => {
@@ -3740,6 +3741,7 @@ profileSettingsForm.addEventListener("input", event => {
 });
 
 async function leavePrivateWorkspace() {
+  if (workspaceProfileLifetime.current?.canSuspend()===false && !confirm("Hay cambios sin confirmar. Si cierra sesión ahora, se retirará el borrador de esta pestaña. ¿Continuar?")) return;
   workspaceProfileLifetime.retire();
   try {
     await signOut(auth);
@@ -3793,6 +3795,9 @@ if (!firebaseReady()) {
   if (workspaceProfileLifetime.configured) {
     onIdTokenChanged(auth, user => { void workspaceProfileLifetime.sync(user); },
       () => workspaceProfileLifetime.retire());
+    window.addEventListener("beforeunload", event => {
+      if (workspaceProfileLifetime.current?.canSuspend()===false) { event.preventDefault(); event.returnValue=""; }
+    });
     window.addEventListener("pagehide", () => workspaceProfileLifetime.retire());
     window.addEventListener("pageshow", event => {
       if (event.persisted) void workspaceProfileLifetime.sync(auth.currentUser);

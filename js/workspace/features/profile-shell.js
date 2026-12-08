@@ -78,12 +78,14 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   heading.textContent=labels[navigation.state.route];
   back.element.hidden=!navigation.canGoBack;
   for(const [key,b] of buttons){if(key===navigation.state.route)b.element.setAttribute("aria-current","page");else b.element.removeAttribute("aria-current");}
-  notice.textContent="Consulta de solo lectura.";setMenu(false);
+  notice.textContent=active.canSuspend?"":"Consulta de solo lectura.";setMenu(false);
   if(focus)heading.focus({preventScroll:true});
   return true;
  }
+ function canSuspend(){try{return !active?.canSuspend||active.canSuspend()===true;}catch{return false;}}
  function change(state,commit){
   if(!live()||transitioning||!state||!Object.hasOwn(labels,state.route)||state.route!=="home"&&!Object.hasOwn(factories,state.route))return false;
+  if(!canSuspend()){notice.textContent="Guarde o resuelva los cambios antes de continuar.";return false;}
   transitioning=true;
   try{
    const next=prepare(state);
@@ -115,5 +117,5 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   }catch{destroy();return false;}
  }
  if(signal.aborted)destroy();else signal.addEventListener("abort",destroy,{once:true});
- return Object.freeze({element,ownerUid,mount,navigate,back:goBack,destroy,setAppearance,get mounted(){return live()&&element.isConnected;},get state(){return live()?navigation.state:null;}});
+ return Object.freeze({element,ownerUid,mount,navigate,back:goBack,destroy,setAppearance,canSuspend,get mounted(){return live()&&element.isConnected;},get state(){return live()?navigation.state:null;}});
 }
