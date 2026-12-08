@@ -1,5 +1,6 @@
 import {
   onAuthStateChanged,
+  onIdTokenChanged,
   signOut,
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
@@ -53,6 +54,7 @@ import {
 
 import "./account-menu.js?v=20261122-author-project-picker-v1";
 import { WORKSPACE_PROFILE_ENABLED, WORKSPACE_PROFILE_ROUTE, canExposeWorkspaceProfile, resolveWorkspaceProfilePanel } from "./workspace/navigation/profile-entry.js";
+import { createProfileWorkspaceLifetime } from "./workspace/application/profile-workspace-lifetime.js";
 
 const loading = document.querySelector("#profile-loading");
 const gate = document.querySelector("#profile-gate");
@@ -82,14 +84,29 @@ const profilePanels = [...document.querySelectorAll("[data-profile-panel]")];
 const profileNavLinks = [...document.querySelectorAll("[data-profile-nav]")];
 const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
 const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
-// No authorized composition exists in the profile yet. Never substitute the
-// laboratory fixture for a user's private investigation.
-const workspaceProfileComposition = null;
+// The authorized view provider is still pending. Never substitute the lab
+// fixture or mount an empty shell merely because a presentation flag changes.
+const workspaceProfileFactory = null;
+const workspaceProfileLifetime = createProfileWorkspaceLifetime({
+  enabled: WORKSPACE_PROFILE_ENABLED,
+  getCurrentUser: () => auth?.currentUser,
+  verify: user => user.getIdTokenResult(),
+  createComposition: workspaceProfileFactory,
+  target: document.querySelector("#profile-research-workspace-mount"),
+  onChange: () => {
+    const available = workspaceProfileAvailable();
+    if (workspaceProfileLink) workspaceProfileLink.hidden = !available;
+    if (!available && workspaceProfilePanel && !workspaceProfilePanel.hidden) {
+      if (!workspace.hidden) setActivePanel("resumen", {scroll:false});
+      else workspaceProfilePanel.hidden = true;
+    }
+  }
+});
 function workspaceProfileAvailable() {
   return canExposeWorkspaceProfile({
     enabled: WORKSPACE_PROFILE_ENABLED,
     user: auth?.currentUser,
-    composition: workspaceProfileComposition
+    composition: workspaceProfileLifetime.current
   });
 }
 
@@ -730,6 +747,7 @@ function showGate(message, {
   loading.hidden = true;
   gate.hidden = false;
   workspace.hidden = true;
+  workspaceProfileLifetime.retire();
   if (workspaceProfileLink) workspaceProfileLink.hidden = true;
   if (workspaceProfilePanel) workspaceProfilePanel.hidden = true;
   signoutButton.hidden = true;
@@ -3692,6 +3710,7 @@ profileSettingsForm.addEventListener("input", event => {
 });
 
 async function leavePrivateWorkspace() {
+  workspaceProfileLifetime.retire();
   try {
     await signOut(auth);
     clearVerifiedAuthHint();
@@ -3737,6 +3756,17 @@ if (!firebaseReady()) {
       "La sesión tardó demasiado en responder. Puede volver a entrar sin perder sus datos privados."
     );
   }, PROFILE_BOOT_WATCHDOG_MS);
+
+  // Token changes include refresh/revocation observed by Firebase Auth.
+  // The controller is dormant until an authorized provider is available.
+  if (workspaceProfileLifetime.configured) {
+    onIdTokenChanged(auth, user => { void workspaceProfileLifetime.sync(user); },
+      () => workspaceProfileLifetime.retire());
+    window.addEventListener("pagehide", () => workspaceProfileLifetime.retire());
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) void workspaceProfileLifetime.sync(auth.currentUser);
+    });
+  }
 
   onAuthStateChanged(auth, async user => {
     window.clearTimeout(bootWatchdog);
