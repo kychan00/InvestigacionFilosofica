@@ -40,7 +40,7 @@ function archiveActivity(){
 }
 function sdkFields(fields){
  const out={...fields},stamp=t=>new Timestamp(t.seconds,t.nanoseconds);
- for(const k of ["createdAt","updatedAt"])if(Object.hasOwn(out,k))out[k]=stamp(out[k]);
+ for(const k of ["createdAt","updatedAt","workspaceActivatedAt"])if(Object.hasOwn(out,k))out[k]=stamp(out[k]);
  if(out.wsReading)out.wsReading={...out.wsReading,updatedAt:stamp(out.wsReading.updatedAt)};
  return out;
 }

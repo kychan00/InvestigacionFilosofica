@@ -6,7 +6,7 @@ import {readAccountFence} from "./workspace-account-fence.js";
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v))&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const plain=v=>v&&typeof v==="object"&&!Array.isArray(v)&&[Object.prototype,null].includes(Object.getPrototypeOf(v));
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
-const markerFields=["workspaceVersion","treeRevision","lastTreeOperationId","lastTreePageId","workspaceActivationId","workspaceActivatedAt"];
+const markerFields=["workspaceVersion","treeRevision","lastTreeOperationId","lastTreePageId","workspaceActivationId","workspaceActivatedAt","workspaceRestoreDigest","workspaceRestoreOperationId"];
 const legacyCollections=new Set(["subprojects","works","authors","notes","noteBoards","noteLinks"]);
 const timestamp=v=>exact(v,["seconds","nanoseconds"])&&Number.isSafeInteger(v.seconds)&&v.seconds>=0&&v.seconds<=253402300799&&Number.isSafeInteger(v.nanoseconds)&&v.nanoseconds>=0&&v.nanoseconds<1000000000;
 function available(d){

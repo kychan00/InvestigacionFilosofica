@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
-import {doc,setDoc,Timestamp,getDocFromServer} from "firebase/firestore";
+import {initializeTestEnvironment,assertFails,assertSucceeds} from "@firebase/rules-unit-testing";
+import {doc,setDoc,Timestamp,getDocFromServer,updateDoc,deleteField} from "firebase/firestore";
 import {createHash} from "node:crypto";
 import {createProjectArchiveEmulator} from "./workspace-project-archive-emulator.mjs";
 import {createDurableProjectWritingSession,createDurableRestoreRecovery} from "../../../js/workspace/application/durable-project-writing-session.js";
@@ -184,5 +184,23 @@ test("archive operation activity counts capture, atomic restore, replay and mark
  for(const metric of [m,w,r.activity.readback,again.activity.transaction,check.activity]){
   assert.ok(Object.values(metric).every(v=>typeof v==="number"||typeof v==="boolean"));
  }
+});
+test("restore markers are service-owned while legacy project metadata remains editable",async()=>{
+ await seed();const a=await port.capture(request,token),cmd=restoration(a.text);
+ const result=await port.restore(cmd,token),before=await inspect(target);
+ assert.ok(before.workspaceActivatedAt instanceof Timestamp);
+ const targetRef=doc(owner,...target),sourceRef=doc(owner,...p);
+ for(const key of ["workspaceRestoreDigest","workspaceRestoreOperationId"]){
+  await assertFails(updateDoc(targetRef,{[key]:"forged"}));
+  await assertFails(updateDoc(targetRef,{[key]:deleteField()}));
+  await assertFails(updateDoc(sourceRef,{[key]:"forged"}));
+  await assertFails(setDoc(doc(owner,...u,"projects","forged"),{title:"Legacy",status:"active",[key]:"forged"}));
+ }
+ await assertSucceeds(updateDoc(targetRef,{description:"Legacy edit"}));
+ const after=await inspect(target);
+ assert.equal(after.workspaceRestoreDigest,before.workspaceRestoreDigest);
+ assert.equal(after.workspaceRestoreOperationId,before.workspaceRestoreOperationId);
+ assert.equal((await port.inspectRestore({scope:cmd.scope,operationId:cmd.operationId},token)).status,"commitObserved");
+ assert.equal(after.workspaceActivationId,result.activationId);
 });
 test.after(async()=>{await port.close();await env.cleanup();});

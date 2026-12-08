@@ -307,3 +307,7 @@ Botones nativos agrupados, sección vigente mediante aria-pressed, estado de tra
 ## 13B.3 — séptimo corte: rollback no destructivo
 
 Runbook candidato en WORKSPACE_FINAL_AUDIT_V1.md: contención, retirada de sesiones, barrera de escritores, conciliación, rollback compatible, recuperación aislada y reapertura aprobada. No confundir flags, estado académico, tombstones de purga ni respaldo V2 con rollback físico. Una regresión unitaria de shell deshabilitado (sin acceso a fixture/editor, mount false y destroy idempotente), diferida. No existe kill switch productivo ni barrera distribuida validada. Pendientes revisión estática de cierre y única ronda acumulada autorizada; G7/G-S2/G-S3 no aprobados. Sin CI, merge ni despliegue.
+
+## 13B.3 — revisión de cierre
+
+Protegidos marcadores de restore en reglas candidatas y activador; raíz restaurada incluye timestamp de activación compatible. Dos nuevas regresiones (unidad/emulador), diferidas. Ver WORKSPACE_FINAL_AUDIT_V1.md. Candidato listo para solicitar única validación acumulada autorizada; no equivale a aprobación productiva. Sin CI, merge ni despliegue.

@@ -6,6 +6,7 @@ import {decodeProjectArchive} from "../js/workspace/application/project-archive.
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
 import {prepareDurableProjectRestore} from "../js/workspace/application/durable-project-restore.js";
 import {createDurableProjectWritingSession,createDurableRestoreRecovery} from "../js/workspace/application/durable-project-writing-session.js";
+import {planWorkspaceActivation} from "../js/workspace/application/workspace-activation-plan.js";
 import {planDurableProjectMaterialization,RESTORE_MAX_WRITES} from "../js/workspace/application/durable-project-materialization.js";
 import {planPersistedProtocolRevision} from "../js/workspace/application/protocol-persistence.js";
 import {planPersistedAcademicRevision} from "../js/workspace/application/academic-persistence.js";
@@ -102,7 +103,7 @@ test("physical restore plan round trips all durable readers, creates only a paus
  const a=capture(fixture()),p=materialize(a.text),d=decodeProjectArchive(p.targetArchive).data;
  assert.equal(p.authorized,false);assert.ok(p.writes.length<RESTORE_MAX_WRITES);
  assert.ok(p.writes.every(w=>w.method==="create"));
- const root=p.writes.at(-1);assert.deepEqual(root.path,["users","alice","projects","restored-project"]);assert.equal(root.fields.status,"paused");
+ const root=p.writes.at(-1);assert.deepEqual(root.path,["users","alice","projects","restored-project"]);assert.equal(root.fields.status,"paused");assert.deepEqual(root.fields.workspaceActivatedAt,t);
  assert.equal(p.writes.find(w=>w.path.at(-2)==="wsConcepts"&&w.fields.recordType==="revision").fields.operationId,null);
  assert.equal(p.writes.find(w=>w.path.at(-2)==="wsProtocol"&&w.path.at(-1)==="r1").fields.operationId,null);
  assert.equal(p.writes.find(w=>w.path.at(-2)==="works").fields.wsReading.revision,2);
@@ -286,4 +287,12 @@ test("reviewed archive surfaces have no direct telemetry, browser storage or gen
   const source=await readFile(new URL("../"+path,import.meta.url),"utf8");
   assert.ok(!sink.test(source),"Review new direct private-data sink in "+path);
  }
+});
+
+test("restored paused root retains activation identity and is never activated a second time",()=>{
+ const p=materialize(capture(fixture()).text),root=p.writes.at(-1).fields;
+ const plan=planWorkspaceActivation({actor,request:{scope:{scopeKind:"project",projectId:"restored-project"},operationId:"another-activation"},observation:{account:{},root,inventory:null,lifecycle:null}});
+ assert.equal(plan.status,"alreadyActive");assert.deepEqual(plan.writes,[]);
+ const partial={workspaceRestoreOperationId:"orphan-marker",status:"active"};
+ assert.throws(()=>planWorkspaceActivation({actor,request:{scope,operationId:"activate-new"},observation:{account:{},root:partial,inventory:{complete:true,nonemptyCollections:[],hasNestedDescendants:false},lifecycle:null}}),{code:"READ_ONLY"});
 });

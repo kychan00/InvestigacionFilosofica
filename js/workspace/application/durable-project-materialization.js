@@ -36,7 +36,7 @@ export function planDurableProjectMaterialization({text,actor,targetScope,alloca
  const prepared=prepareDurableProjectRestore({text,actor,targetScope,allocateId}),{data:d}=decodeProjectArchive(prepared.targetArchive),scope=d.scope,uid=actor.uid;
  if(prepared.physicalBlockers.length)fail("UNSUPPORTED","Archivo no materializable.");
  const root=workspaceDocumentPath(uid,scope,"wsPages",activationId).slice(0,-2),request={scope,expectedActivationId:activationId};
- const rootData={title,description:"",researchQuestion:d.project.researchQuestion,area:"",keywords:[],color:"#0f62fe",accentColor:"#8a3ffc",status:"paused",workspaceVersion:1,workspaceActivationId:activationId,treeRevision:d.workspace.confirmed.treeRevision,createdAt:importedAt,updatedAt:importedAt};
+ const rootData={title,description:"",researchQuestion:d.project.researchQuestion,area:"",keywords:[],color:"#0f62fe",accentColor:"#8a3ffc",status:"paused",workspaceVersion:1,workspaceActivationId:activationId,workspaceActivatedAt:importedAt,treeRevision:d.workspace.confirmed.treeRevision,createdAt:importedAt,updatedAt:importedAt};
  const writes=[],seen=new Set();let totalBytes=0;
  function create(path,fields){
   const k=JSON.stringify(path);if(seen.has(k))fail("INVALID","Identidad física duplicada.");seen.add(k);
