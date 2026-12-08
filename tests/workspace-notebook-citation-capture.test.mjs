@@ -10,7 +10,7 @@ import {clipboardReferenceText} from "../js/workspace/application/clipboard-poli
 import {createRichProjection} from "../js/workspace/application/rich-editor-projection.js";
 import {validateStructuralOperation,planStructuralOperation} from "../js/workspace/application/structural-operation.js";
 import {planCheckpointRestore} from "../js/workspace/application/block-checkpoint.js";
-import {decodeBlockRecord,encodeBlockRecord,decodeCheckpointRecord,encodeCheckpointRecord,encodePageRecord} from "../js/workspace/application/firestore-record-codec.js";
+import {decodeBlockRecord,encodeBlockRecord,decodeCheckpointRecord,encodeCheckpointRecord,encodePageRecord,encodeImportedBlockRecord,encodeImportedCheckpointRecord} from "../js/workspace/application/firestore-record-codec.js";
 import {planFirestoreBasicStructure,planFirestoreComplexStructure} from "../js/workspace/application/firestore-complex-structure-plan.js";
 import {planFirestoreBlockMovement} from "../js/workspace/application/firestore-movement-plan.js";
 import {createMemoryWorkspaceRepository} from "../js/workspace/application/memory-workspace-repository.js";
@@ -236,4 +236,15 @@ test("local structural commands cannot split or join historical evidence; move p
  ctl.command({kind:"move",id:"new1",beforeId:"p1"});
  assert.equal(model.active()[0].id,"new1");assert.equal(model.get("new1").payload,evidence);
  assert.equal(model.get("new1").typeVersion,2);
+});
+
+test("archive-only V2 citation physical round trip retains full evidence without enabling ordinary writes",()=>{
+ const c=record(),t={seconds:1,nanoseconds:0},physical=encodeImportedBlockRecord(c,{createdAt:t,updatedAt:t},scope);
+ const d=decodeBlockRecord(c.id,physical,scope);assert.deepEqual(d.record,c);assert.equal(d.readOnly,true);
+ assert.throws(()=>encodeBlockRecord(d.record,d.metadata,scope),{code:"READ_ONLY"});
+ const h={id:"imported-h",blockId:c.id,pageId:c.pageId,baseRevision:1,targetRevision:1,reason:"named",label:"Cita",snapshot:c,createdAt:1000};
+ const hd=decodeCheckpointRecord(h.id,encodeImportedCheckpointRecord(h,scope),scope);
+ assert.deepEqual(hd.record,h);assert.equal(hd.readOnly,true);assert.equal(hd.metadata.operationId,null);
+ assert.throws(()=>encodeCheckpointRecord(h,{schemaVersion:1,operationId:"new-op",createdAt:t},scope),{code:"READ_ONLY"});
+ assert.throws(()=>encodeImportedBlockRecord({...c,payload:{...c.payload,literal:""}},{createdAt:t,updatedAt:t},scope));
 });

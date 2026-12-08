@@ -2,7 +2,7 @@ import {captureProjectArchive,decodeProjectArchive} from "./project-archive.js";
 import {prepareSyntheticProjectRestore} from "./project-restore.js";
 import {encodeWorkspaceBackup} from "./workspace-backup.js";
 import {planImportedOrganizationBaseline} from "./organization-persistence.js";
-import {isKnownBlock} from "../domain/block-schema.js";
+import {encodeImportedBlockRecord,encodeImportedCheckpointRecord} from "./firestore-record-codec.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
@@ -36,17 +36,17 @@ export function prepareDurableProjectRestore({text,actor,targetScope,allocateId}
   const {data:destination}=decodeProjectArchive(target.text);
   if(!equal(inventory(source),inventory(destination)))fail("INVALID","La preparación alteró el inventario académico.");
   const w=destination.workspace.confirmed,blockers=[];
-  // The portable checkpoint omits the physical sourceCheckpointId for a
-  // restoreCheckpoint. Do not guess it from dates, revision or block ID.
-  if(w.checkpoints.some(h=>h.reason==="restoreCheckpoint"))blockers.push("CHECKPOINT_SOURCE_PROVENANCE");
-  // The physical encoder currently rejects versions outside isKnownBlock,
-  // even when the archive preview can display them.
-  if([...w.documents.flatMap(d=>d.blocks),...w.checkpoints.map(h=>h.snapshot)].some(b=>!isKnownBlock(b)))blockers.push("PHYSICAL_BLOCK_VERSION");
+  // Prove import-only physical compatibility without enabling ordinary
+  // writes to V2 citations or inventing historical operational authority.
+  const previewTime={seconds:0,nanoseconds:0};
+  for(const d of w.documents)for(const b of d.blocks)encodeImportedBlockRecord(b,{createdAt:previewTime,updatedAt:previewTime},scope);
+  for(const h of w.checkpoints)encodeImportedCheckpointRecord(h,scope);
+  const provenanceUnavailable=w.checkpoints.filter(h=>h.reason==="restoreCheckpoint").map(h=>h.id);
   // Validate physical baseline capacity now; activation and actual writes
   // belong exclusively to the later trusted destination transaction.
   planImportedOrganizationBaseline({actor,request:{scope,expectedActivationId:"restore-preview"},state:destination.organization});
   return freeze({protocol:"durable-project-restore-preparation-v1",authorized:false,sourceScope:source.scope,targetScope:scope,
    targetArchive:target.text,idMap:preview.idMap,unavailableReferences:preview.report.unavailableReferences,
-   organizationBaseline:destination.organization,physicalBlockers:blockers,requiresReview:true});
+   organizationBaseline:destination.organization,physicalBlockers:blockers,checkpointProvenanceUnavailable:provenanceUnavailable,requiresReview:true});
  }finally{if(restored)restored.close();else preview.cancel();}
 }

@@ -1,4 +1,4 @@
-import {validBlockId,validateScope,isKnownBlock} from "../domain/block-schema.js";
+import {validBlockId,validateScope,isKnownBlock,isNotebookCitationBlock} from "../domain/block-schema.js";
 import {createPageTree} from "../domain/page-tree.js";
 import {createBlockDocument} from "../domain/block-document.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
@@ -104,10 +104,16 @@ export function encodeBlockRecord(record,metadata,scope){
 const reasons=new Set(["archive","restore","split","join","convertSlash","restoreCheckpoint","named"]);
 function checkpoint(documentId,data,scope){
   id(documentId);if(!plain(data))fail("INVALID","Revisión física inválida.");version(data.schemaVersion);
-  const extra=data.reason==="named"?["label"]:data.reason==="restoreCheckpoint"?["sourceCheckpointId"]:[];
+  const imported=Object.hasOwn(data,"importedArchive");
+  const extra=[...(data.reason==="named"?["label"]:data.reason==="restoreCheckpoint"?["sourceCheckpointId"]:[]),...(imported?["importedArchive"]:[])];
   exact(data,[...historyFields,...extra]);
-  if(data.reason==="restoreCheckpoint"&&id(data.sourceCheckpointId)===documentId)fail("INVALID","Una restauración no puede referirse a sí misma.");
-  id(data.targetId);id(data.pageId);id(data.operationId);
+  if(imported){
+    if(scope.scopeKind!=="project"||data.importedArchive!==true||data.operationId!==null||data.reason==="restoreCheckpoint"&&data.sourceCheckpointId!==null)fail("INVALID","Procedencia importada incompatible.");
+  }else{
+    if(data.reason==="restoreCheckpoint"&&id(data.sourceCheckpointId)===documentId)fail("INVALID","Una restauración no puede referirse a sí misma.");
+    id(data.operationId);
+  }
+  id(data.targetId);id(data.pageId);
   if(data.targetType!=="block"||!reasons.has(data.reason)||!revision(data.baseRevision)||!revision(data.targetRevision))fail("INVALID","Checkpoint incompatible.");
   if(data.reason==="named"){
     if(data.targetRevision!==data.baseRevision||typeof data.label!=="string"||!data.label.trim()||data.label!==data.label.trim()||data.label.length>120||/[\u0000-\u001f\u007f]/u.test(data.label))fail("INVALID","Versión nombrada inválida.");
@@ -121,7 +127,7 @@ export function decodeCheckpointRecord(documentId,data,scope){
   const h=checkpoint(documentId,data,scope);
   const record=Object.freeze({id:documentId,blockId:h.targetId,pageId:h.pageId,baseRevision:h.baseRevision,targetRevision:h.targetRevision,reason:h.reason,
     ...(h.reason==="named"?{label:h.label}:{}),snapshot:h.snapshot,createdAt:h.createdAt.seconds*1000+Math.floor(h.createdAt.nanoseconds/1000000)});
-  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,operationId:h.operationId,createdAt:h.createdAt,...(h.reason==="restoreCheckpoint"?{sourceCheckpointId:h.sourceCheckpointId}:{})}),readOnly:!isKnownBlock(h.snapshot)});
+  return Object.freeze({record,metadata:Object.freeze({schemaVersion:1,operationId:h.operationId,createdAt:h.createdAt,...(h.reason==="restoreCheckpoint"?{sourceCheckpointId:h.sourceCheckpointId}:{}),...(h.importedArchive?{importedArchive:true}:{})}),readOnly:!isKnownBlock(h.snapshot)});
 }
 export function encodeCheckpointRecord(record,metadata,scope){
   exact(record,["id","blockId","pageId","baseRevision","targetRevision","reason","snapshot","createdAt",...(record.reason==="named"?["label"]:[])]);
@@ -132,4 +138,31 @@ export function encodeCheckpointRecord(record,metadata,scope){
   const checked=checkpoint(record.id,data,scope);
   if(!isKnownBlock(checked.snapshot))fail("READ_ONLY","Checkpoint de versión desconocida.");
   return checked;
+}
+
+// Archive-only codecs for create-only trusted import into a fresh project.
+// Ordinary mutation encoders above still reject V2 and missing provenance.
+function importableBlock(record,scope){
+  if(scope.scopeKind!=="project")fail("INVALID","Importación física de proyecto requerida.");
+  const b=canonicalBlock(record,scope);
+  if(!isKnownBlock(b)&&!isNotebookCitationBlock(b))fail("READ_ONLY","Versión de archivo no compatible.");
+  if(!equal(b,record))fail("INVALID","Bloque importado no canónico.");
+  return b;
+}
+export function encodeImportedBlockRecord(record,metadata,scope){
+  const b=importableBlock(record,scope);
+  exact(metadata,["createdAt","updatedAt"]);
+  return Object.freeze({...pick(b,blockFields),lastOperationId:null,lastOperationKind:null,...times(metadata)});
+}
+export function encodeImportedCheckpointRecord(record,scope){
+  exact(record,["id","blockId","pageId","baseRevision","targetRevision","reason","snapshot","createdAt",...(record.reason==="named"?["label"]:[])]);
+  importableBlock(record.snapshot,scope);
+  if(!Number.isSafeInteger(record.createdAt)||record.createdAt<0)fail("INVALID","Fecha de archivo incompatible.");
+  const createdAt=timestamp({seconds:Math.floor(record.createdAt/1000),nanoseconds:(record.createdAt%1000)*1000000});
+  // Null explicitly means the V2 portable format does not carry operational
+  // provenance. No invented source checkpoint or replayable operation ID.
+  return checkpoint(record.id,{schemaVersion:1,targetType:"block",targetId:record.blockId,pageId:record.pageId,
+    baseRevision:record.baseRevision,targetRevision:record.targetRevision,reason:record.reason,snapshot:record.snapshot,
+    createdAt,operationId:null,importedArchive:true,...(record.reason==="named"?{label:record.label}:{}),
+    ...(record.reason==="restoreCheckpoint"?{sourceCheckpointId:null}:{})},scope);
 }

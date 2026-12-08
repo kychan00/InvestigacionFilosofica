@@ -86,7 +86,7 @@ test("historical checkpoint restore provenance is not fabricated from a portable
  w.checkpoints.push({id:"old-checkpoint",blockId:b.id,pageId:b.pageId,baseRevision:1,targetRevision:2,reason:"restoreCheckpoint",snapshot:structuredClone(b),createdAt:1000});
  b.revision=2;
  const p=durablePreparation(JSON.stringify(d)),target=decodeProjectArchive(p.targetArchive).data;
- assert.ok(p.physicalBlockers.includes("CHECKPOINT_SOURCE_PROVENANCE"));
+ assert.deepEqual(p.physicalBlockers,[]);assert.deepEqual(p.checkpointProvenanceUnavailable,[target.workspace.confirmed.checkpoints[0].id]);
  assert.equal(target.workspace.confirmed.checkpoints[0].reason,"restoreCheckpoint");
  assert.equal(target.workspace.confirmed.checkpoints[0].baseRevision,1);
  assert.equal(p.authorized,false);

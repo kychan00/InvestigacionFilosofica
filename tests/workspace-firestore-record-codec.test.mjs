@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createPageTree} from "../js/workspace/domain/page-tree.js";
 import {createBlockDocument} from "../js/workspace/domain/block-document.js";
-import {workspaceDocumentPath,decodeWorkspaceRoot,decodePageRecord,encodePageRecord,validateCompletePageTree,decodeBlockRecord,encodeBlockRecord,decodeCheckpointRecord,encodeCheckpointRecord} from "../js/workspace/application/firestore-record-codec.js";
+import {workspaceDocumentPath,decodeWorkspaceRoot,decodePageRecord,encodePageRecord,validateCompletePageTree,decodeBlockRecord,encodeBlockRecord,decodeCheckpointRecord,encodeCheckpointRecord,encodeImportedBlockRecord,encodeImportedCheckpointRecord} from "../js/workspace/application/firestore-record-codec.js";
 const scope={scopeKind:"project",projectId:"p"},personal={scopeKind:"personal"};
 const t={seconds:10,nanoseconds:123456789},u={seconds:11,nanoseconds:0};
 const pages=createPageTree([{id:"a",title:"A",parentPageId:null,rank:1024,status:"active",revision:1},{id:"b",title:"B",parentPageId:"a",rank:1024,status:"active",revision:2}]);
@@ -36,3 +36,26 @@ test("restore checkpoint rejects missing and self-referential source",()=>{const
 
 test("root creation markers retained without modifying legacy root",()=>{const p={workspaceVersion:1,status:"active",treeRevision:2,lastTreeOperationId:"create-1",lastTreePageId:"new-page",title:"Legacy"};assert.deepEqual(decodeWorkspaceRoot(scope,p),{treeRevision:2,status:"active",writable:true,lastTreeOperationId:"create-1",lastTreePageId:"new-page"});assert.equal(p.title,"Legacy");});
 test("root markers must be a complete safe pair",()=>{const p={workspaceVersion:1,status:"active",treeRevision:2};err(()=>decodeWorkspaceRoot(scope,{...p,lastTreeOperationId:"op"}),"INVALID");err(()=>decodeWorkspaceRoot(scope,{...p,lastTreeOperationId:"op",lastTreePageId:"../bad"}),"INVALID");});
+
+test("archive-only checkpoint preserves historical content with explicit absent operational provenance",()=>{
+ const {label,...h}=history,r={...h,reason:"restoreCheckpoint",targetRevision:3};
+ const physical=encodeImportedCheckpointRecord(r,scope),decoded=decodeCheckpointRecord(r.id,physical,scope);
+ assert.deepEqual(decoded.record,r);assert.deepEqual(decoded.metadata,{schemaVersion:1,operationId:null,createdAt:{seconds:10,nanoseconds:123000000},sourceCheckpointId:null,importedArchive:true});
+ err(()=>encodeCheckpointRecord(r,decoded.metadata,scope),"INVALID");
+ for(const change of [{importedArchive:false},{operationId:"fabricated"},{sourceCheckpointId:"fabricated"}])err(()=>decodeCheckpointRecord(r.id,{...physical,...change},scope),"INVALID");
+ err(()=>decodeCheckpointRecord(r.id,physical,personal),"INVALID");
+});
+test("archive-only block encoder resets replay metadata and rejects unknown versions and nonproject destination",()=>{
+ const times={createdAt:t,updatedAt:u},physical=encodeImportedBlockRecord(block,times,scope);
+ assert.deepEqual(decodeBlockRecord(block.id,physical,scope).record,block);
+ assert.equal(physical.lastOperationId,null);assert.equal(physical.lastOperationKind,null);
+ err(()=>encodeImportedBlockRecord({...block,typeVersion:99,payload:{future:"value"}},times,scope),"READ_ONLY");
+ err(()=>encodeImportedBlockRecord(block,{...times,lastOperationId:"old"},scope),"INVALID");
+ err(()=>encodeImportedBlockRecord(block,times,personal),"INVALID");
+});
+test("imported named checkpoint keeps label but no historical operation ID",()=>{
+ const physical=encodeImportedCheckpointRecord(history,scope),d=decodeCheckpointRecord(history.id,physical,scope);
+ assert.deepEqual(d.record,history);assert.equal(d.metadata.operationId,null);assert.equal(d.metadata.importedArchive,true);
+ assert.equal(Object.hasOwn(d.metadata,"sourceCheckpointId"),false);
+ const {importedArchive,...unmarked}=physical;err(()=>decodeCheckpointRecord(history.id,unmarked,scope),"INVALID");
+});
