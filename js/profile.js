@@ -52,6 +52,7 @@ import {
 } from "./auth-session-hint.js";
 
 import "./account-menu.js?v=20261122-author-project-picker-v1";
+import { WORKSPACE_PROFILE_ENABLED, WORKSPACE_PROFILE_ROUTE, canExposeWorkspaceProfile, resolveWorkspaceProfilePanel } from "./workspace/navigation/profile-entry.js";
 
 const loading = document.querySelector("#profile-loading");
 const gate = document.querySelector("#profile-gate");
@@ -79,6 +80,18 @@ const profileSaveStatus = document.querySelector("#profile-save-status");
 
 const profilePanels = [...document.querySelectorAll("[data-profile-panel]")];
 const profileNavLinks = [...document.querySelectorAll("[data-profile-nav]")];
+const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
+const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
+// No authorized composition exists in the profile yet. Never substitute the
+// laboratory fixture for a user's private investigation.
+const workspaceProfileComposition = null;
+function workspaceProfileAvailable() {
+  return canExposeWorkspaceProfile({
+    enabled: WORKSPACE_PROFILE_ENABLED,
+    user: auth?.currentUser,
+    composition: workspaceProfileComposition
+  });
+}
 
 const metricProjects = document.querySelector("#metric-projects");
 const metricWorks = document.querySelector("#metric-works");
@@ -717,6 +730,8 @@ function showGate(message, {
   loading.hidden = true;
   gate.hidden = false;
   workspace.hidden = true;
+  if (workspaceProfileLink) workspaceProfileLink.hidden = true;
+  if (workspaceProfilePanel) workspaceProfilePanel.hidden = true;
   signoutButton.hidden = true;
   gateCopy.textContent = message;
   gateLogin.hidden = !button;
@@ -2918,9 +2933,9 @@ function setActivePanel(id, {
   updateHash = true,
   scroll = true
 } = {}) {
-  const target = profilePanels.some(panel => panel.id === id)
-    ? id
-    : "resumen";
+  const workspaceAvailable = workspaceProfileAvailable();
+  const target = resolveWorkspaceProfilePanel(id, profilePanels.map(panel => panel.id), workspaceAvailable);
+  if (workspaceProfileLink) workspaceProfileLink.hidden = !workspaceAvailable;
 
   profilePanels.forEach(panel => {
     const active = panel.id === target;
@@ -2934,7 +2949,7 @@ function setActivePanel(id, {
     link.setAttribute("aria-current", active ? "page" : "false");
   });
 
-  if (updateHash) {
+  if (updateHash || (id === WORKSPACE_PROFILE_ROUTE && !workspaceAvailable && location.hash === "#"+WORKSPACE_PROFILE_ROUTE)) {
     history.replaceState(null, "", `#${target}`);
   }
 

@@ -311,3 +311,7 @@ Runbook candidato en WORKSPACE_FINAL_AUDIT_V1.md: contención, retirada de sesio
 ## 13B.3 — revisión de cierre
 
 Protegidos marcadores de restore en reglas candidatas y activador; raíz restaurada incluye timestamp de activación compatible. Dos nuevas regresiones (unidad/emulador), diferidas. Ver WORKSPACE_FINAL_AUDIT_V1.md. Candidato listo para solicitar única validación acumulada autorizada; no equivale a aprobación productiva. Sin CI, merge ni despliegue.
+
+## Integración I.1 — entrada de perfil reservada y cerrada
+
+Base funcional validada 91a9d15: 1139/1139 Workspace, 2026/2026 regresión general (incluye unitarios Workspace), 12/12 jobs. 13B.3 cerrada en entorno aislado; revisión de lanzamiento no constituye aprobación productiva. Se reserva ruta privada mesa-de-trabajo en perfil, oculta por defecto y con destino vacío; flag de código false y composición autorizada ausente. Incluso un flag habilitado requiere una composición montada del mismo UID verificado; no se usa el shell sintético con datos privados. Hash reservado denegado vuelve a resumen. Tres unitarios escritos y diferidos. Sin carga del editor, nuevos estilos, datos, escritores o cambios de Firebase. Siguiente corte: diseñar/adaptar composición de perfil real, con sesión autorizada y solo lectura antes de escrituras. G1/G-S1/G7 pendientes; sin CI, merge ni despliegue.
