@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {capturePersistedProjectArchive} from "../js/workspace/application/durable-project-archive.js";
 import {decodeProjectArchive} from "../js/workspace/application/project-archive.js";
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
+import {prepareDurableProjectRestore} from "../js/workspace/application/durable-project-restore.js";
 import {planPersistedProtocolRevision} from "../js/workspace/application/protocol-persistence.js";
 import {planPersistedAcademicRevision} from "../js/workspace/application/academic-persistence.js";
 import {planPersistedOrganizationMutation} from "../js/workspace/application/organization-persistence.js";
@@ -52,4 +53,41 @@ test("incomplete capture, orphan block and missing bibliography coverage reject 
 test("fenced scope or incompatible persisted reading cannot silently export a blank replacement",()=>{
  for(const key of ["accountFence","scopeFence"]){const o=fixture();o[key]={};assert.throws(()=>capture(o),{code:"NOT_FOUND"});}
  const o=fixture();o.notebook.works[0].wsReading=null;assert.throws(()=>capture(o),{code:"READ_ONLY"});
+});
+
+function durablePreparation(text,targetScope={scopeKind:"project",projectId:"restored-project"}){
+ let i=0;return prepareDurableProjectRestore({text,actor,targetScope,allocateId:()=>"new-restore-"+(++i)});
+}
+test("durable preparation remaps full V2 destination and compiles only provable organization commands",()=>{
+ const source=capture(fixture()),before=source.text,p=durablePreparation(before),target=decodeProjectArchive(p.targetArchive).data;
+ assert.equal(p.authorized,false);assert.equal(p.requiresReview,true);assert.deepEqual(p.physicalBlockers,[]);
+ assert.equal(target.scope.projectId,"restored-project");assert.notEqual(target.workspace.confirmed.pages[0].id,"page");
+ assert.equal(target.academic.protocol.at(-1).state.fields.problem,"Problema QA");
+ assert.equal(target.notebook.readings[0].state.currentPage,12);assert.equal(target.graph.noteLinks.length,1);
+ assert.deepEqual(p.organizationCommands,[{kind:"addReflection",expectedRevision:0,body:"Reflexión QA",day:null}]);
+ assert.equal(source.text,before);assert.equal(decodeProjectArchive(before).data.scope.projectId,"p");
+});
+test("durable preparation rejects same destination and V1 rather than dropping state",()=>{
+ const a=capture(fixture());assert.throws(()=>durablePreparation(a.text,scope),{code:"INVALID"});
+ const d=JSON.parse(a.text);d.schemaVersion=1;delete d.organization;
+ assert.throws(()=>durablePreparation(JSON.stringify(d)),{code:"UNSUPPORTED"});
+});
+test("edited task archive needs an imported baseline rather than invented mutations",()=>{
+ const d=JSON.parse(capture(fixture()).text);
+ d.organization={schemaVersion:1,revision:2,tasks:[{id:"task-original",revision:2,data:{title:"Título actual",detail:null,dueOn:null,status:"open"}}],
+  journal:[{sequence:1,kind:"technical",event:"taskCreated",taskId:"task-original",from:null,to:"open",taskRevision:1}]};
+ const p=durablePreparation(JSON.stringify(d)),target=decodeProjectArchive(p.targetArchive).data;
+ assert.ok(p.physicalBlockers.includes("ORGANIZATION_IMPORTED_BASELINE"));assert.equal(p.organizationCommands,null);
+ assert.equal(target.organization.tasks[0].revision,2);assert.equal(target.organization.tasks[0].data.title,"Título actual");
+ assert.notEqual(target.organization.tasks[0].id,"task-original");
+});
+test("historical checkpoint restore provenance is not fabricated from a portable V2 snapshot",()=>{
+ const d=JSON.parse(capture(fixture()).text),w=d.workspace.confirmed,b=w.documents[0].blocks[0];
+ w.checkpoints.push({id:"old-checkpoint",blockId:b.id,pageId:b.pageId,baseRevision:1,targetRevision:2,reason:"restoreCheckpoint",snapshot:structuredClone(b),createdAt:1000});
+ b.revision=2;
+ const p=durablePreparation(JSON.stringify(d)),target=decodeProjectArchive(p.targetArchive).data;
+ assert.ok(p.physicalBlockers.includes("CHECKPOINT_SOURCE_PROVENANCE"));
+ assert.equal(target.workspace.confirmed.checkpoints[0].reason,"restoreCheckpoint");
+ assert.equal(target.workspace.confirmed.checkpoints[0].baseRevision,1);
+ assert.equal(p.authorized,false);
 });
