@@ -107,6 +107,6 @@ export function planDurableProjectMaterialization({text,actor,targetScope,alloca
  if(!equal(comparable(d),comparable(decodeProjectArchive(recaptured.text).data)))fail("INVALID","La materialización no conserva el archivo remapeado.");
  create(root,rootData);
  return freeze({protocol:"durable-project-materialization-v1",authorized:false,scope,activationId,targetArchive:prepared.targetArchive,
-  checkpointProvenanceUnavailable:prepared.checkpointProvenanceUnavailable,unavailableReferences:prepared.unavailableReferences,idMap:prepared.idMap,
+  checkpointProvenanceUnavailable:prepared.checkpointProvenanceUnavailable,unavailableReferences:prepared.unavailableReferences,unavailableNoteRevisions:prepared.unavailableNoteRevisions,idMap:prepared.idMap,
   writes,estimatedJsonBytes:totalBytes});
 }

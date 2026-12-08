@@ -42,11 +42,12 @@ export function prepareDurableProjectRestore({text,actor,targetScope,allocateId}
   for(const d of w.documents)for(const b of d.blocks)encodeImportedBlockRecord(b,{createdAt:previewTime,updatedAt:previewTime},scope);
   for(const h of w.checkpoints)encodeImportedCheckpointRecord(h,scope);
   const provenanceUnavailable=w.checkpoints.filter(h=>h.reason==="restoreCheckpoint").map(h=>h.id);
+  const unavailableNoteRevisions=(preview.report.workspace.unavailable??[]).filter(r=>r.unavailableNoteRevisions.length).map(r=>({from:r.from,to:r.to,revisions:r.unavailableNoteRevisions}));
   // Validate physical baseline capacity now; activation and actual writes
   // belong exclusively to the later trusted destination transaction.
   planImportedOrganizationBaseline({actor,request:{scope,expectedActivationId:"restore-preview"},state:destination.organization});
   return freeze({protocol:"durable-project-restore-preparation-v1",authorized:false,sourceScope:source.scope,targetScope:scope,
-   targetArchive:target.text,idMap:preview.idMap,unavailableReferences:preview.report.unavailableReferences,
+   targetArchive:target.text,idMap:preview.idMap,unavailableReferences:preview.report.unavailableReferences,unavailableNoteRevisions,
    organizationBaseline:destination.organization,physicalBlockers:blockers,checkpointProvenanceUnavailable:provenanceUnavailable,requiresReview:true});
  }finally{if(restored)restored.close();else preview.cancel();}
 }

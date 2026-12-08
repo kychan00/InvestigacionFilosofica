@@ -55,7 +55,7 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
  }
  function showExport(){
   retire();
-  body.append(E("p",{text:(durableSession?"El archivo contiene únicamente datos confirmados del emulador. ":"El archivo es una instantánea explícita del estado confirmado del modelo local. ")+"La vista Markdown no es restaurable; conserva la cita y sus datos de edición."}),button("Preparar copia del proyecto",prepare,stage,"primary").element);
+  body.append(E("p",{text:(durableSession?"El archivo contiene únicamente datos confirmados del emulador. No incluye borradores locales ni operaciones inciertas. ":"El archivo es una instantánea explícita del estado confirmado del modelo local. ")+"La vista Markdown no es restaurable; conserva la cita y sus datos de edición."}),button("Preparar copia del proyecto",prepare,stage,"primary").element);
   if(!saved)return;
   const checked=decodeProjectArchive(saved),summary=checked.summary;
   body.append(E("p",{text:summary.pages+" páginas · "+summary.blocks+" bloques · "+summary.notes+" notas · "+summary.concepts+" registros conceptuales · "+summary.arguments+" formulaciones"+(summary.tasks===undefined?"":" · "+summary.tasks+" tareas · "+summary.journalEntries+" entradas de bitácora")}),button("Descargar respaldo JSON",()=>download("investigacion-project.json",saved,"application/json")).element);
@@ -97,7 +97,8 @@ export function createProjectWritingView({capture,bibliography,documents,actor,a
   const r=durableSession.review;
   if(!r){showImport();return;}
   body.append(E("h4",{text:"Revisión de restauración persistente"}),E("p",{text:r.title+" · destino nuevo: "+r.scope.projectId}),
-   E("p",{text:r.summary.pages+" páginas · "+r.summary.blocks+" bloques · "+r.summary.notes+" notas · "+r.unavailableCount+" referencias ausentes · "+r.provenanceUnavailableCount+" checkpoints sin procedencia operativa"}));
+   E("p",{text:r.summary.pages+" páginas · "+r.summary.blocks+" bloques · "+r.summary.notes+" notas · "+r.unavailableCount+" referencias ausentes · "+r.unavailableNoteRevisionCount+" revisiones de notas no disponibles · "+r.provenanceUnavailableCount+" checkpoints sin procedencia operativa"}));
+  body.append(E("p",{text:"Estimación de laboratorio: "+r.estimatedWriteCount+" documentos nuevos. La comprobación definitiva se realiza al confirmar."}));
   const uncertain=durableSession.state==="uncertain";
   if(uncertain)body.append(E("p",{text:"Confirmación incierta. Concilie la misma solicitud; no cree otro destino."}));
   const confirm=button(uncertain?"Conciliar misma restauración":"Confirmar restauración persistente",async()=>{

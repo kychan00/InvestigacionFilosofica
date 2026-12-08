@@ -1,5 +1,5 @@
 import {decodeProjectArchive} from "./project-archive.js";
-import {prepareDurableProjectRestore} from "./durable-project-restore.js";
+import {planDurableProjectMaterialization} from "./durable-project-materialization.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
 // UI-owned lease over an injected isolated port. No SDK, HTTP, storage,
@@ -27,12 +27,16 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
   if(typeof title!=="string"||!title.trim()||title!==title.trim()||title.length>240)fail("INVALID","Título de destino requerido.");
   const scope={scopeKind:"project",projectId:allocateProjectId()},operationId=allocateOperationId();
   if(typeof operationId!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(operationId)||/^__.*__$/.test(operationId))fail("INVALID","Identidad de restauración inválida.");
-  const p=prepareDurableProjectRestore({text,actor:owner,targetScope:scope,allocateId}),{summary}=decodeProjectArchive(p.targetArchive);
-  if(p.physicalBlockers.length)fail("UNSUPPORTED","Archivo no materializable.");
+  // Compile the full candidate before presenting a confirmation. The
+  // preview is not the SDK's transaction or authorization; it cannot
+  // establish destination absence or account-library capacity.
+  const p=planDurableProjectMaterialization({text,actor:owner,targetScope:scope,allocateId,
+   activationId:"restore-preview-activation",title,importedAt:{seconds:0,nanoseconds:0}}),{summary}=decodeProjectArchive(p.targetArchive);
   // Preview identities are advisory, never forwarded as a privileged plan.
   request={scope,operationId,title,text,confirmed:true};
   review=Object.freeze({scope:Object.freeze({...scope}),title,summary,unavailableCount:p.unavailableReferences.length,
-   provenanceUnavailableCount:p.checkpointProvenanceUnavailable.length,requiresReview:true});
+   unavailableNoteRevisionCount:p.unavailableNoteRevisions.reduce((n,r)=>n+r.revisions.length,0),
+   provenanceUnavailableCount:p.checkpointProvenanceUnavailable.length,estimatedWriteCount:p.writes.length,requiresReview:true});
   state="review";return review;
  }
  async function confirm({confirmed}={}){

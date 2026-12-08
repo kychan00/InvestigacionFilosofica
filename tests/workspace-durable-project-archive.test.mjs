@@ -126,7 +126,7 @@ test("writing session captures only confirmed scoped V2 and requires explicit re
  const s=writingSession({capture:async()=>source,restore:async r=>{calls++;assert.equal(r.confirmed,true);return {environment:"emulator",status:"confirmed",scope:r.scope,activationId:"fresh"};}});
  assert.equal((await s.capture()).text,source.text);
  await assert.rejects(s.confirm({confirmed:true}),{code:"INVALID"});
- const p=s.prepare(source.text,"Copia");assert.equal(p.requiresReview,true);assert.equal(calls,0);
+ const p=s.prepare(source.text,"Copia");assert.equal(p.requiresReview,true);assert.ok(p.estimatedWriteCount>1);assert.equal(p.unavailableNoteRevisionCount,0);assert.equal(calls,0);
  await assert.rejects(s.confirm({confirmed:false}),{code:"INVALID"});
  assert.equal((await s.confirm({confirmed:true})).scope.projectId,"writing-project");assert.equal(calls,1);assert.equal(s.state,"idle");s.close();
 });
@@ -150,4 +150,12 @@ test("writing session rejects non-emulator port and nonconfirmed capture",async(
  assert.throws(()=>createDurableProjectWritingSession({port:{environment:"production"},actor,sourceRequest:request}),{code:"INVALID"});
  const s=writingSession({capture:async()=>({...capture(fixture()),confirmedOnly:false}),restore:async()=>{}});
  await assert.rejects(s.capture(),{code:"INVALID"});assert.equal(s.state,"idle");s.close();
+});
+
+test("writing review refuses restore exceeding atomic write limit before any port dispatch",()=>{
+ const d=JSON.parse(capture(fixture()).text),page=d.workspace.confirmed.documents[0],b=page.blocks[0];
+ for(let i=0;i<400;i++)page.blocks.push({...b,id:"oversized-"+i,rank:2048*(i+1)});
+ let calls=0;const s=writingSession({capture:async()=>{calls++;},restore:async()=>{calls++;}});
+ assert.throws(()=>s.prepare(JSON.stringify(d),"Copia grande"),{code:"LIMIT"});
+ assert.equal(calls,0);assert.equal(s.state,"idle");s.close();
 });
