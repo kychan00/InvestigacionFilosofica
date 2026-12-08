@@ -9,6 +9,9 @@ const routes = new Map([
   ["/lab-client.js", lab + "client.mjs"],
   ["/lab.css", lab + "lab.css"],
   ["/shell-client.js", lab + "shell-client.mjs"],
+  ["/profile-client.js", lab + "profile-client.mjs"],
+  ...["features/profile-shell","application/profile-research-composition","application/profile-research-reader","application/profile-workspace-lifetime"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
+  ["/js/research-notes-model.js","js/research-notes-model.js"],
   ["/shell-fixture.js", lab + "shell-fixture.mjs"],
   ["/js/workspace/features/shell.js","js/workspace/features/shell.js"],
   ["/js/workspace/features/pages.js","js/workspace/features/pages.js"],
@@ -27,6 +30,8 @@ const html = '<!doctype html><html lang="es" data-theme="light"><head><meta char
 
 const shellHtml = '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mesa de trabajo · vista previa local</title><link rel="stylesheet" href="/css/shared/tokens.css"><link rel="stylesheet" href="/css/shared/components.css"><link rel="stylesheet" href="/css/shared/surfaces.css"><link rel="stylesheet" href="/css/shared/presentation.css"><link rel="stylesheet" href="/css/workspace/shell.css"><link rel="stylesheet" href="/lab.css"></head><body><div id="shell-mount"></div><script type="module" src="/shell-client.js"></script></body></html>';
 
+const profileHtml = shellHtml.replace("Mesa de trabajo · vista previa local","Perfil candidato · laboratorio local").replace('<div id="shell-mount"></div>','<p>Consultas ficticias de prueba. Sin Firebase.</p><button id="switch-owner" type="button">Cambiar cuenta ficticia</button><button id="release-note" type="button">Liberar consulta pendiente</button><button id="retire-owner" type="button">Cerrar sesión ficticia</button><div id="shell-mount" style="max-width:800px;margin:auto;min-width:0"></div><p id="profile-status" role="status"></p>').replace("/shell-client.js","/profile-client.js");
+
 export function createLabServer() {
   const server = createServer(async (req,res) => {
     res.setHeader("Cache-Control","no-store");
@@ -39,6 +44,7 @@ export function createLabServer() {
     if (req.method !== "GET") return respond(405,"GET only");
     if (req.url === "/") return respond(200,html,"text/html; charset=utf-8");
     if (req.url === "/shell") return respond(200,shellHtml,"text/html; charset=utf-8");
+    if (req.url === "/profile") return respond(200,profileHtml,"text/html; charset=utf-8");
     const relative=routes.get(req.url);
     if (!relative) return respond(404,"Not in lab allowlist");
     try {

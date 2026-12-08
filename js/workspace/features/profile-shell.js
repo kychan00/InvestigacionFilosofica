@@ -58,8 +58,8 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
  }
  function live(){return mounted&&!closed&&!signal.aborted;}
  function cleanup(candidate,scope){
-  try{candidate?.destroy?.();}catch{/* Do not expose provider errors. */}
-  finally{try{scope?.dispose();}catch{/* Remaining cleanup already attempted. */}}
+  try{scope?.dispose();}catch{/* Remaining cleanup already attempted. */}
+  finally{try{candidate?.destroy?.();}catch{/* Do not expose provider errors. */}}
  }
  function prepare(state){
   const scope=createScopeLifecycle();let view;
@@ -70,9 +70,10 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   }catch{cleanup(view,scope);return null;}
  }
  function install(next,focus){
-  const old=active,oldLife=viewLife;active=next.view;viewLife=next.scope;
+  const old=active,oldLife=viewLife;active=null;viewLife=null;
   cleanup(old,oldLife);
-  if(!live()){cleanup(active,viewLife);active=null;viewLife=null;return false;}
+  if(!live()){cleanup(next.view,next.scope);return false;}
+  active=next.view;viewLife=next.scope;
   slot.replaceChildren(active.element);
   heading.textContent=labels[navigation.state.route];
   back.element.hidden=!navigation.canGoBack;

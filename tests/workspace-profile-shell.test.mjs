@@ -68,3 +68,11 @@ test("profile appearance follows all four themes without replacing the active vi
  controller.abort();assert.equal(retired,1);assert.equal(shell.setAppearance({profileShell:"territory",theme:"dark"}),false);
  assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light"});
 });
+
+test("retiring a view invalidates its navigation callback before provider destruction",()=>{
+ const {doc,target}=fixture(),controller=new AbortController();let attempted;
+ const shell=createProfileWorkspaceShell({ownerUid:"alice",signal:controller.signal,views:{library(ctx){return {element:doc.createElement("article"),destroy(){attempted=ctx.navigate("home");assert.equal(ctx.signal.aborted,true);}};}}},doc);
+ assert.equal(shell.mount(target),true);assert.equal(shell.navigate("library"),true);
+ assert.equal(shell.back(),true);assert.equal(attempted,undefined);assert.equal(shell.state.route,"home");
+ shell.destroy();
+});

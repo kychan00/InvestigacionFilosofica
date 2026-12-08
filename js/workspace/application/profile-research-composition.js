@@ -11,13 +11,15 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
  if(signal.aborted||!isCurrent())throw Error("Private consultation unavailable");
  const E=(tag,props)=>el(tag,props,doc);
  const limited=()=>E("p",{className:"if-ws-kicker",text:"Vista parcial: se muestran hasta 100 registros. Consulte el archivo original para ver el resto."});
- function view(ctx,load,render){
+ function view(ctx,load,render,contextLabel=""){
   const life=createScopeLifecycle(),token=life.capture(),element=E("section",{className:"if-ws-reading"});
+  if(contextLabel)element.appendChild(E("p",{className:"if-ws-kicker",text:contextLabel}));
   const state=createStateView({state:"loading"},doc);life.addCleanup(()=>state.destroy());element.appendChild(state.element);
   const items=E("div",{className:"if-ws-view"});element.appendChild(items);
   const live=()=>life.isCurrent(token)&&!ctx.signal.aborted&&!signal.aborted&&isCurrent();
   function destroy(){if(life.disposed)return;try{life.dispose();}finally{items.replaceChildren();element.replaceChildren();element.remove();}}
   life.listen(ctx.signal,"abort",destroy);
+  life.listen(signal,"abort",destroy);
   function button(label,fn){const b=createButton({label,onPress:()=>{if(live())fn();}},doc);life.addCleanup(()=>b.destroy());return b.element;}
   Promise.resolve().then(()=>{if(!live())return null;return load();}).then(data=>{
    if(!data||!live())return;
@@ -32,6 +34,7 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
  function note(n){return article(n.title,n.unavailable?[E("p",{text:"Conserve el registro original; esta vista no admite su formato."})]:[
   E("p",{text:n.source}),E("p",{text:n.locatorType+": "+n.locator}),n.edition&&E("p",{text:n.edition}),n.translator&&E("p",{text:"Traductor: "+n.translator}),
   E(n.type==="quote"?"blockquote":"p",{className:"if-ws-notebook-consultation-body",text:n.body})]);}
+ const projectLabel=id=>"Proyecto · "+(projects.items.find(p=>p.id===id)?.title??"No seleccionado");
  const views={
   projects:ctx=>view(ctx,()=>projects,(p,button)=>article(p.title,[
    p.description&&E("p",{text:p.description}),p.question&&E("p",{text:p.question}),
@@ -39,8 +42,8 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
    button("Consultar notas del proyecto",()=>ctx.navigate("notebook",p.id))])),
   library:ctx=>view(ctx,()=>reader.list("library",null,ctx.signal),work),
   ...(projects.items.length?{
-   document:ctx=>view(ctx,()=>reader.list("works",ctx.projectId,ctx.signal),work),
-   notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note)
+   document:ctx=>view(ctx,()=>reader.list("works",ctx.projectId,ctx.signal),work,projectLabel(ctx.projectId)),
+   notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note,projectLabel(ctx.projectId))
   }:{})
  };
  return createProfileWorkspaceShell({ownerUid,signal,views,projectIds:projects.items.map(p=>p.id),initialProject:projects.items[0]?.id??null},doc);
