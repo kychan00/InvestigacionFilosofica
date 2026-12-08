@@ -303,3 +303,7 @@ Instrumentación agregada por llamada del emulador, captura/restauración/relect
 ## 13B.3 — sexto corte: accesibilidad de escritura y respaldo
 
 Botones nativos agrupados, sección vigente mediante aria-pressed, estado de trabajo aria-busy y anuncio atómico, encabezados de etapa enfocados tras acciones explícitas, sin mover foco en el montaje inicial. Navegación bloqueada durante operaciones pendientes; editor existente intacto. Estilos de foco/ajuste de títulos en laboratorio. Smoke A12/A13 ampliado con teclado, foco, cancelación, restauración y ancho 320 px, además de matriz previa; diferido en ambos motores. Ruta durable no montada en navegador: el smoke local no acredita su accesibilidad. Falta validación física y lector de pantalla; próximo rollback y revisión de cierre. Sin CI, merge ni despliegue.
+
+## 13B.3 — séptimo corte: rollback no destructivo
+
+Runbook candidato en WORKSPACE_FINAL_AUDIT_V1.md: contención, retirada de sesiones, barrera de escritores, conciliación, rollback compatible, recuperación aislada y reapertura aprobada. No confundir flags, estado académico, tombstones de purga ni respaldo V2 con rollback físico. Una regresión unitaria de shell deshabilitado (sin acceso a fixture/editor, mount false y destroy idempotente), diferida. No existe kill switch productivo ni barrera distribuida validada. Pendientes revisión estática de cierre y única ronda acumulada autorizada; G7/G-S2/G-S3 no aprobados. Sin CI, merge ni despliegue.

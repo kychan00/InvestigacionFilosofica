@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createWorkspaceShell } from "../js/workspace/features/shell.js";
 import { createLabServer } from "../scripts/qa/workspace-ui-lab/server.mjs";
 import { once } from "node:events";
 import { request } from "node:http";
@@ -29,4 +30,23 @@ test("local lab serves generated document and only approved resources",async()=>
     });
     assert.equal(foreign,403);
   }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
+
+test("disabled workspace shell never touches fixture or editor and can be retired safely",()=>{
+  let removals=0;
+  const doc={createElement(tag){return {tagName:tag,className:"",textContent:"",children:[],ownerDocument:doc,
+    appendChild(node){this.children.push(node);return node;},remove(){removals++;}};}};
+  const forbidden=()=>{throw Error("Disabled shell accessed private fixture or editor");};
+  const fixture=new Proxy({}, {get:forbidden});
+  for(const options of [{fixture,richEditorFactory:forbidden},{enabled:false,fixture,richEditorFactory:forbidden}]){
+    const shell=createWorkspaceShell(options,doc);
+    assert.equal(shell.mount(),false);
+    assert.equal(shell.element.children.length,1);
+    assert.equal(shell.element.children[0].textContent,"La mesa de trabajo todavía no está habilitada.");
+    shell.destroy();shell.destroy();
+    assert.equal(shell.mount(),false);
+  }
+  // Native remove is harmless when detached. The disabled branch may call it
+  // more than once; it must never start a mount or touch private dependencies.
+  assert.equal(removals,4);
 });

@@ -112,3 +112,34 @@ Inventario y política candidata (requiere aprobación):
 - Evidencia CI: fixtures ficticios únicamente; artifacts del workflow acumulado con retention-days:14. No introducir archivos reales, secretos o contenido del usuario en logs/screenshots. No se verificó política de logs del proveedor ni retención de producción; acceso restringido y plazos concretos requieren aprobación.
 
 No se ejecutaron suites ni se habilitó transporte de navegador para restauración. Falta evidencia integrada de red/logs/retención, política y purga real, y revisar costes, accesibilidad y rollback. Sin merge, deploy ni reglas productivas.
+
+## 13B.3 — procedimiento candidato de rollback no destructivo
+
+Base adce168. Complementa WS-ADR-012 (propuesto), WORKSPACE_ACTIVATION_V1.md, WORKSPACE_LIFECYCLE_V1.md y la sección Restore y rollback de WORKSPACE_READING_TRANSITION_V1.md. No es autorización de despliegue, restauración, modificación IAM o incidente real. El shell actual requiere enabled explícito y fixture sintético; no existe aún interruptor remoto productivo de emergencia. Los fences actuales de eliminación son tombstones de ciclo de vida, no un interruptor reversible de mantenimiento. No reutilizarlos ni retirarlos como mecanismo de rollback.
+
+### Disparadores y responsabilidad
+
+Detener habilitación ante acceso cruzado, fuga, bypass de autorización, pérdida de datos/historia, ACK incoherente, corrupción, incompatibilidad de clientes, consumo fuera del presupuesto aprobado o fallo crítico de accesibilidad. Mantenedor autoriza las acciones operativas y el retorno; responsable de seguridad/datos y operador del servicio revisan evidencia antes de reabrir. Identidades, canales de incidente, SLA y umbrales productivos concretos deben asignarse antes de beta; este documento no inventa permisos ni operadores.
+
+### Secuencia de contención
+
+1. **Congelar admisión**: impedir nuevas activaciones y sesiones de Workspace y detener rollout. En entorno actual mantener el laboratorio opt-in; en futuro servicio exigir bloqueo de admisión del lado confiable, no solo ocultar el botón. Si hay exposición de datos, cerrar también lecturas afectadas. Mantener bloqueado si la contención no se verifica.
+2. **Retirar sesiones**: distinguir cierre ordenado (avisar y ofrecer exportación privada de borradores confirmados/no confirmados por separado, respetando veto de navegación) de revocación de seguridad (inmediata, sin flush ni nuevas escrituras). Invalidar generaciones/leases, retirar DOM, cancelar listeners y liberar URLs. Un cierre no cancela transacciones ya enviadas; registrar estado incierto sin texto y no repetir comandos. No limpiar masivamente IndexedDB ni destruir borradores de recuperación autorizados. En caso de revocación, la exportación no puede saltar autorización.
+3. **Aislar escritores**: antes de tocar datos, aplicar barrera efectiva fuera del conjunto que se restauraría, impedir clientes antiguos y Admin/servicios no coordinados, invalidar credenciales operativas cuando proceda, comprobar ausencia de escrituras en curso. Esta barrera distribuida y la comprobación real de IAM siguen pendientes; sin ellas no ejecutar recuperación física. Proteger marcadores, revisiones, receipts y fences. No habilitar la regla recursiva legacy para resolver una denegación.
+4. **Clasificar incidente y preservar evidencia**: registrar versión, hora, categoría, alcance mínimo y conteos sin textos, títulos, tokens, rutas privadas o archivos de investigación en tickets o logs. Verificar operación incierta por identidad: la consulta de marca solo prueba observación de commit; ausencia no autoriza replay. No prometer RPO/RTO sin medición. Conservar borradores y backups de forma autorizada, aislada y según política aprobada.
+5. **Rollback de interfaz/código**: elegir último artefacto compatible previamente verificado, no simplemente main anterior; comprobar que entiende o ignora sin sobrescribir los campos workspaceVersion, activación, treeRevision, wsReading y nuevas colecciones. Mantener reglas protectoras y gates de servicio; no volver a un cliente/worker que pueda borrar o modificar registros protegidos. Si no existe artefacto compatible, mantener servicio restringido y preparar forward fix. No borrar páginas, revisiones, historiales, fuentes o restauraciones pausadas. No archivar, pausar ni cambiar status de todos los proyectos: ese campo es estado académico/legacy, no flag de release.
+6. **Recuperación de datos (solo si hace falta y con autorización aparte)**: primero copia consistente y comprobada bajo barrera; probar en entorno aislado. JSON V2 es respaldo portable confirmado de un proyecto, no backup físico de cuenta/servicio ni journal de operaciones en curso. Importa a proyecto nuevo pausado; no sobrescribir el original. Una restauración física de base requiere reconciliar fences externos y rotar activaciones/epochs bajo protocolo aprobado, impedir replay de clientes viejos y comprobar inventario, referencias, CAS y evidencia. Si hay incompatibilidad o duda, no reabrir. Nunca usar purga para rollback.
+7. **Reapertura gradual**: evidencia de aislamiento de dos cuentas, cliente viejo/nuevo, escrituras bloqueadas en ámbito retirado, ausencia de pérdidas y nuevos destinos duplicados, conciliación de ACK, reglas/IAM aprobados, revisión de privacidad, accesibilidad, presupuesto y pruebas completas del SHA exacto. Reanudar solo bajo autorización del mantenedor y monitoreo aprobado; volver a contención ante regresión.
+
+### Ensayo y criterios de cierre
+
+| Ensayo | Evidencia requerida |
+|---|---|
+| Desactivación de shell local | mount=false, sin leer fixture ni crear editor, destroy idempotente; nueva regresión unitaria. |
+| Retirada de sesiones | Pruebas de scope lifecycle, cambio de cuenta, DOM privado, ACK tardío y recuperación ya escritas; ejecutar acumulado. |
+| No destrucción de datos | Comparar snapshots antes/después con misma activación, revisiones e historiales; excluir purga del ensayo reversible. |
+| Compatibilidad y barrera de escritores | Ensayo con clientes antiguo/nuevo y todos los servicios autorizados, incluido proceso independiente; pendiente entorno integrado. |
+| Recuperación y reactivación | Ensayo de backup físico separado de JSON V2, rotación de generaciones, fencing externo, restauración aislada y verificación de no replay; pendiente diseño/aprobación. |
+| RTO/RPO y responsables | Simulacro cronometrado y responsables reales; pendiente. |
+
+El procedimiento preserva el diseño sin crear nuevas colecciones, permisos, endpoints, estados de raíz o workflows. No hay simulacro productivo ni se han ejecutado las pruebas de este corte. G7/G-S2/G-S3 permanecen NOT_APPROVED; evidencia del emulador no los sustituye. Próxima operación: revisión estática final de 13B.3 y solicitud explícita de una ronda acumulada sobre el candidato exacto. Sin CI, merge, deploy ni reglas activas.
