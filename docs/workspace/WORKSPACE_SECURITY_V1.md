@@ -25,3 +25,7 @@ Papelera lógica primero; purga irreversible explícita, con opción de respaldo
 
 ## Gates
 G-S1 antes de cualquier escritura nueva: matriz completa y emulador con reglas exactas. G-S2 antes de beta: concurrencia, borrado, export/restauración, sesión, XSS y red. G-S3 antes de producción: confirmar configuración desplegada, revisión humana, plan rollback sin reabrir acceso amplio. No certifica seguridad absoluta.
+
+## II.1 — contrato de identidad de servicio (candidato)
+
+El futuro servicio debe recibir credencial Bearer acotada y verificarla mediante Firebase Admin del proyecto fijado, con revocación comprobada (verifyIdToken(token,true)); nunca confiar en UID/claims de un DTO del navegador. trusted-request-identity.js implementa la frontera pura, con verificador inyectado: no verifica firmas por sí mismo ni demuestra IAM, revocación real o autorización del ámbito. Valida identidad física, audiencia/emisor, correo verificado, tiempos, expiración después de la operación asíncrona y ausencia de tenant; devuelve solo UID, marcas de verificación, authTime/expiresAt en ms. La marca revocationChecked depende de que el futuro adaptador cumpla el contrato. No admite credenciales de terceros por diseño; no reutilizar actor de cliente. No registrar credenciales ni errores privados. El actor no concede escritura: cada comando debe comprobar ámbito, fences, CAS y permiso en servicio, con autenticación reciente adicional para purga. Sin endpoint, SDK Admin productivo ni cambio de reglas. Pendiente prueba de integración real y aprobación G-S1/G-S2/G-S3.
