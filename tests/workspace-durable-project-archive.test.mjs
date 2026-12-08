@@ -58,13 +58,13 @@ test("fenced scope or incompatible persisted reading cannot silently export a bl
 function durablePreparation(text,targetScope={scopeKind:"project",projectId:"restored-project"}){
  let i=0;return prepareDurableProjectRestore({text,actor,targetScope,allocateId:()=>"new-restore-"+(++i)});
 }
-test("durable preparation remaps full V2 destination and compiles only provable organization commands",()=>{
+test("durable preparation remaps full V2 destination and preserves organization baseline",()=>{
  const source=capture(fixture()),before=source.text,p=durablePreparation(before),target=decodeProjectArchive(p.targetArchive).data;
  assert.equal(p.authorized,false);assert.equal(p.requiresReview,true);assert.deepEqual(p.physicalBlockers,[]);
  assert.equal(target.scope.projectId,"restored-project");assert.notEqual(target.workspace.confirmed.pages[0].id,"page");
  assert.equal(target.academic.protocol.at(-1).state.fields.problem,"Problema QA");
  assert.equal(target.notebook.readings[0].state.currentPage,12);assert.equal(target.graph.noteLinks.length,1);
- assert.deepEqual(p.organizationCommands,[{kind:"addReflection",expectedRevision:0,body:"Reflexión QA",day:null}]);
+ assert.deepEqual(p.organizationBaseline,target.organization);assert.equal(p.organizationBaseline.journal[0].body,"Reflexión QA");
  assert.equal(source.text,before);assert.equal(decodeProjectArchive(before).data.scope.projectId,"p");
 });
 test("durable preparation rejects same destination and V1 rather than dropping state",()=>{
@@ -77,7 +77,7 @@ test("edited task archive needs an imported baseline rather than invented mutati
  d.organization={schemaVersion:1,revision:2,tasks:[{id:"task-original",revision:2,data:{title:"Título actual",detail:null,dueOn:null,status:"open"}}],
   journal:[{sequence:1,kind:"technical",event:"taskCreated",taskId:"task-original",from:null,to:"open",taskRevision:1}]};
  const p=durablePreparation(JSON.stringify(d)),target=decodeProjectArchive(p.targetArchive).data;
- assert.ok(p.physicalBlockers.includes("ORGANIZATION_IMPORTED_BASELINE"));assert.equal(p.organizationCommands,null);
+ assert.ok(!p.physicalBlockers.includes("ORGANIZATION_IMPORTED_BASELINE"));assert.deepEqual(p.organizationBaseline,target.organization);
  assert.equal(target.organization.tasks[0].revision,2);assert.equal(target.organization.tasks[0].data.title,"Título actual");
  assert.notEqual(target.organization.tasks[0].id,"task-original");
 });

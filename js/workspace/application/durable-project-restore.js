@@ -1,34 +1,12 @@
 import {captureProjectArchive,decodeProjectArchive} from "./project-archive.js";
 import {prepareSyntheticProjectRestore} from "./project-restore.js";
 import {encodeWorkspaceBackup} from "./workspace-backup.js";
-import {createSyntheticResearchOrganization} from "./research-organization.js";
+import {planImportedOrganizationBaseline} from "./organization-persistence.js";
 import {isKnownBlock} from "../domain/block-schema.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
 const freeze=v=>{if(v&&typeof v==="object"){Object.values(v).forEach(freeze);Object.freeze(v);}return v;};
 
-// V2 stores current tasks and their technical journal, not the complete
-// historical mutation payloads. Only unedited tasks can be reconstructed
-// without fabricating previous titles, dates, or command chronology.
-function organizationCommands({uid,scope,state}){
- if(state.tasks.some(t=>t.revision!==1))return null;
- const model=createSyntheticResearchOrganization({uid,scope}),commands=[];
- try{
-  const tasks=new Map(state.tasks.map(t=>[t.id,t]));
-  for(const entry of state.journal){
-   const expectedRevision=model.exportState().revision;
-   let command;
-   if(entry.kind==="reflection")command={kind:"addReflection",expectedRevision,body:entry.body,day:entry.day};
-   else{
-    if(entry.event!=="taskCreated")return null;
-    const {title,detail,dueOn}=tasks.get(entry.taskId).data;
-    command={kind:"createTask",expectedRevision,id:entry.taskId,title,detail,dueOn};
-   }
-   const {kind,...args}=command;model[kind](args);commands.push(command);
-  }
-  return equal(model.exportState(),state)?commands:null;
- }finally{model.close();}
-}
 function inventory(d){
  const w=d.workspace.confirmed,n=d.notebook,a=d.academic,g=d.graph,o=d.organization;
  return {pages:w.pages.length,blocks:w.documents.reduce((n,r)=>n+r.blocks.length,0),checkpoints:w.checkpoints.length,
@@ -64,10 +42,11 @@ export function prepareDurableProjectRestore({text,actor,targetScope,allocateId}
   // The physical encoder currently rejects versions outside isKnownBlock,
   // even when the archive preview can display them.
   if([...w.documents.flatMap(d=>d.blocks),...w.checkpoints.map(h=>h.snapshot)].some(b=>!isKnownBlock(b)))blockers.push("PHYSICAL_BLOCK_VERSION");
-  const commands=organizationCommands({uid:actor.uid,scope,state:destination.organization});
-  if(commands===null)blockers.push("ORGANIZATION_IMPORTED_BASELINE");
+  // Validate physical baseline capacity now; activation and actual writes
+  // belong exclusively to the later trusted destination transaction.
+  planImportedOrganizationBaseline({actor,request:{scope,expectedActivationId:"restore-preview"},state:destination.organization});
   return freeze({protocol:"durable-project-restore-preparation-v1",authorized:false,sourceScope:source.scope,targetScope:scope,
    targetArchive:target.text,idMap:preview.idMap,unavailableReferences:preview.report.unavailableReferences,
-   organizationCommands:commands,physicalBlockers:blockers,requiresReview:true});
+   organizationBaseline:destination.organization,physicalBlockers:blockers,requiresReview:true});
  }finally{if(restored)restored.close();else preview.cancel();}
 }

@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertFails} from "@firebase/rules-unit-testing";
-import {doc,setDoc,getDocFromServer} from "firebase/firestore";
+import {doc,setDoc,getDocFromServer,Timestamp} from "firebase/firestore";
+import {planImportedOrganizationBaseline} from "../../../js/workspace/application/organization-persistence.js";
 import {createOrganizationPersistenceEmulator} from "./workspace-organization-emulator.mjs";
 const projectId="demo-workspace-organization-fixture",token="verified-alice-fixture";
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
@@ -43,5 +44,22 @@ test("unknown materialized document fails closed; production target and wrong cr
  await assert.rejects(port.read(request,"wrong"),{code:"UNAUTHENTICATED"});
  await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),...p,"wsJournal","unknown"),{}));
  await assert.rejects(port.read(request,token),{code:"INVALID"});await assert.rejects(port.mutate(op(task),token),{code:"INVALID"});
+});
+test("imported baseline survives SDK reopen and genuine CAS mutation, without historical receipts",async()=>{
+ await seed();
+ const state={schemaVersion:1,revision:2,tasks:[{id:"imported",revision:2,data:{title:"Título final",detail:null,dueOn:null,status:"open"}}],
+  journal:[{sequence:1,kind:"technical",event:"taskCreated",taskId:"imported",from:null,to:"open",taskRevision:1}]};
+ const plan=planImportedOrganizationBaseline({actor:{uid:"alice",emailVerified:true},request,state});
+ await env.withSecurityRulesDisabled(async ctx=>{
+  for(const w of plan.writes)await setDoc(doc(ctx.firestore(),...w.path),{...w.fields,...Object.fromEntries(w.serverTimestampFields.map(k=>[k,Timestamp.fromMillis(1000)]))});
+ });
+ assert.deepEqual((await port.read(request,token)).state,state);
+ const command={kind:"reviseTask",expectedRevision:2,id:"imported",expectedTaskRevision:2,data:{...state.tasks[0].data,status:"done"}};
+ await port.mutate(op(command,"new-edit"),token);
+ const next=createOrganizationPersistenceEmulator(projectId);
+ try{const read=await next.read(request,token);assert.equal(read.state.revision,3);assert.equal(read.state.tasks[0].revision,3);assert.equal(read.state.journal[1].to,"done");
+  assert.equal((await next.mutate(op(command,"new-edit"),token)).replayed,true);
+ }finally{await next.close();}
+ for(const db of [owner,other])await assertFails(setDoc(doc(db,...p,"wsOrganization","base-task-imported"),{}));
 });
 test.after(async()=>{await port.close();await env.cleanup();});

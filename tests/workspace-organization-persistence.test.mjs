@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {readPersistedOrganization,planPersistedOrganizationMutation,organizationPath} from "../js/workspace/application/organization-persistence.js";
+import {readPersistedOrganization,planPersistedOrganizationMutation,organizationPath,planImportedOrganizationBaseline} from "../js/workspace/application/organization-persistence.js";
 import {isAccountPurgeDescendantPath} from "../js/workspace/application/workspace-account-purge-plan.js";
 import {planWorkspacePurgeStep} from "../js/workspace/application/workspace-lifecycle-plan.js";
 const actor={uid:"alice",emailVerified:true},scope={scopeKind:"project",projectId:"p"},request={scope,expectedActivationId:"activation"},t={seconds:1,nanoseconds:0};
@@ -42,4 +42,38 @@ test("all organization documents are in project/account purge inventory, not per
  const job={schemaVersion:1,state:"purging",operationId:"purge",activationId:"activation",deletedCount:0,createdAt:t,updatedAt:t};
  const plan=planWorkspacePurgeStep({actor,request:{scope,operationId:"purge",activationId:"activation"},observation:{root:{...setup().root,purging:true,purgeOperationId:"purge"},job,accountFence:null,inventory:{complete:true,paths,unknownDescendants:false,hasMore:false}}});
  assert.equal(plan.deletedCount,3);assert.equal(plan.writes.length,4);
+});
+
+const importedState={schemaVersion:1,revision:3,tasks:[{id:"imported-task",revision:2,data:{title:"Título revisado",detail:null,dueOn:null,status:"open"}}],
+ journal:[{sequence:1,kind:"technical",event:"taskCreated",taskId:"imported-task",from:null,to:"open",taskRevision:1},{sequence:2,kind:"reflection",body:"Reflexión original",day:null}]};
+const baselinePlan=(state=importedState)=>planImportedOrganizationBaseline({actor,request,state});
+function imported(){const o=setup();apply(o,baselinePlan());return o;}
+test("imported baseline preserves edited tasks and journal without creating prior receipts",()=>{
+ const plan=baselinePlan(),o=setup();assert.equal(plan.authorized,false);assert.equal(plan.writes.length,7);
+ assert.ok(plan.writes.every(w=>w.method==="create"&&!w.path.at(-1).startsWith("op-")));
+ apply(o,plan);assert.deepEqual(read(o).state,importedState);
+ assert.deepEqual(baselinePlan({schemaVersion:1,revision:0,tasks:[],journal:[]}).writes,[]);
+});
+test("genuine mutations continue from imported baseline and reconcile only new receipts",()=>{
+ const o=imported(),cmd=revise(read(o).state.tasks[0],3,{status:"done"});
+ const plan=edit(o,cmd,"new-operation");apply(o,plan);
+ const state=read(o).state;assert.equal(state.revision,4);assert.equal(state.tasks[0].revision,3);assert.equal(state.journal[2].taskRevision,3);
+ assert.equal(o.records.find(r=>r.id==="head").data.baselineRevision,3);
+ assert.equal(edit(o,cmd,"new-operation").replayed,true);
+ assert.throws(()=>edit(o,{...reflection,expectedRevision:1},"old-receipt"),{code:"CONFLICT"});
+});
+test("missing baseline, wrong activation and pre-baseline receipt fail closed",()=>{
+ for(const change of [o=>o.records.splice(o.records.findIndex(r=>r.id==="base-j2"),1),
+  o=>o.records.find(r=>r.id==="base-task-imported-task").data.activationId="wrong",
+  o=>{const old=populated().records.find(r=>r.id==="op-op0");o.records.push(old);},
+  o=>delete o.records.find(r=>r.id==="head").data.baselineRevision]){
+  const o=imported();change(o);assert.throws(()=>read(o),{code:"INVALID"});
+ }
+});
+test("import baseline respects existing document cap and revision validation",()=>{
+ assert.throws(()=>baselinePlan({...importedState,revision:4}),{code:"INVALID"});
+ const tasks=Array.from({length:400},(_,i)=>({id:"t"+i,revision:1,data:{title:"Tarea",detail:null,dueOn:null,status:"open"}}));
+ const journal=[...tasks.map((r,i)=>({sequence:i+1,kind:"technical",event:"taskCreated",taskId:r.id,from:null,to:"open",taskRevision:1})),
+ ...Array.from({length:600},(_,i)=>({sequence:401+i,kind:"reflection",body:"R",day:null}))];
+ assert.throws(()=>baselinePlan({schemaVersion:1,revision:1000,tasks,journal}),{code:"LIMIT"});
 });

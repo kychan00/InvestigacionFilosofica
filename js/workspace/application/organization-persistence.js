@@ -42,7 +42,7 @@ function context(actor,request,obs){
  if(obs.scopeFence!==null||!plain(obs.account)||obs.account.purging===true||obs.account.deleting===true||obs.account.status==="purging"||obs.root===null)fail("NOT_FOUND","Ámbito no disponible.");
  const root=decodeWorkspaceRoot(scope,obs.root);
  if(obs.root.workspaceActivationId!==request.expectedActivationId)fail("CONFLICT","Activación de organización cambió.");
- const tasks=[],journal=[],operations=new Map(),byRevision=new Map(),seen=new Set();
+ const tasks=[],journal=[],baselineTasks=[],baselineJournal=[],operations=new Map(),byRevision=new Map(),seen=new Set();
  let head=null,receiptBytes=0;
  for(const item of obs.records){
   if(!exact(item,["collection","id","data"])||!plain(item.data))fail("INVALID","Documento de organización incompatible.");
@@ -57,8 +57,15 @@ function context(actor,request,obs){
    if(!exact(d,[...common,"entry","createdAt"])||!counter(d.entry?.sequence,MAX_JOURNAL)||item.id!=="j"+d.entry.sequence||!stamp(d.createdAt))fail("INVALID","Entrada física incompatible.");
    journal.push(d.entry);
   }else if(item.id==="head"){
-   if(!exact(d,[...common,"revision","updatedAt"])||!counter(d.revision,MAX_OPERATIONS)||!stamp(d.updatedAt))fail("INVALID","Cabecera de organización incompatible.");
+   const imported=Object.hasOwn(d,"baselineRevision");
+   if(!exact(d,[...common,"revision","updatedAt",...(imported?["baselineRevision"]:[])])||!counter(d.revision,MAX_OPERATIONS)||!stamp(d.updatedAt)||imported&&(!counter(d.baselineRevision,MAX_OPERATIONS)||d.baselineRevision>d.revision))fail("INVALID","Cabecera de organización incompatible.");
    head=d;
+  }else if(item.id.startsWith("base-task-")){
+   if(!exact(d,[...common,"order","row","createdAt"])||!exact(d.row,["id","revision","data"])||item.id!=="base-task-"+d.row.id||!counter(d.order,MAX_TASKS)||!stamp(d.createdAt))fail("INVALID","Tarea de base importada incompatible.");
+   baselineTasks.push({order:d.order,row:d.row});
+  }else if(item.id.startsWith("base-j")){
+   if(!exact(d,[...common,"entry","createdAt"])||!counter(d.entry?.sequence,MAX_JOURNAL)||item.id!=="base-j"+d.entry.sequence||!stamp(d.createdAt))fail("INVALID","Bitácora de base importada incompatible.");
+   baselineJournal.push(d.entry);
   }else{
    if(!exact(d,[...common,"operationId","revision","command","createdAt"])||!counter(d.revision,MAX_OPERATIONS)||!stamp(d.createdAt)||item.id!=="op-"+d.operationId)fail("INVALID","Recibo de organización incompatible.");
    organizationPath(uid,scope,"wsOrganization",d.operationId);
@@ -68,21 +75,25 @@ function context(actor,request,obs){
    operations.set(d.operationId,d);byRevision.set(d.revision,d);
   }
  }
- if(obs.records.length&&!head||head&&operations.size!==head.revision)fail("INVALID","Historial de organización incompleto.");
+ const baselineRevision=head?.baselineRevision??0;
+ if(obs.records.length&&!head||head&&operations.size!==head.revision-baselineRevision||!baselineRevision&&(baselineTasks.length||baselineJournal.length))fail("INVALID","Historial de organización incompleto.");
+ baselineTasks.sort((a,b)=>a.order-b.order);baselineJournal.sort((a,b)=>a.sequence-b.sequence);
+ if(baselineTasks.some((t,i)=>t.order!==i+1))fail("INVALID","Orden de base importada incompatible.");
+ const baseline=baselineRevision?validateOrganizationArchive({schemaVersion:1,revision:baselineRevision,tasks:baselineTasks.map(t=>t.row),journal:baselineJournal}):empty();
  tasks.sort((a,b)=>a.order-b.order);journal.sort((a,b)=>a.sequence-b.sequence);
  if(tasks.some((t,i)=>t.order!==i+1))fail("INVALID","Orden de tareas incompatible.");
  const state=validateOrganizationArchive({schemaVersion:1,revision:head?.revision??0,tasks:tasks.map(t=>t.row),journal});
- // Replay bounded operations from the empty model. It proves the materialized
- // tasks and journal agree, without inventing events from metadata changes.
- const model=createSyntheticResearchOrganization({uid,scope});
+ // An imported baseline is academic state, not operational receipts.
+ // Replay only genuine post-import mutations from that immutable boundary.
+ const model=createSyntheticResearchOrganization({uid,scope,restoreState:baseline});
  try{
-  for(let i=1;i<=state.revision;i++){
+  for(let i=baselineRevision+1;i<=state.revision;i++){
    const op=byRevision.get(i);if(!op)fail("INVALID","Falta operación de organización.");
    mutate(model,op.command);
    if(model.exportState().revision!==i)fail("INVALID","Recibo sin cambio real.");
   }
   if(!equal(model.exportState(),state))fail("INVALID","Materialización de organización divergente.");
-  return {uid,scope,root,model,state,operations,receiptBytes,stored:head!==null};
+  return {uid,scope,root,model,state,operations,receiptBytes,baselineRevision,stored:head!==null};
  }catch(error){model.close();throw error;}
 }
 export function readPersistedOrganization({actor,request,observation}){
@@ -112,8 +123,36 @@ export function planPersistedOrganizationMutation({actor,request,observation}){
   }
   for(const entry of after.journal.slice(before.journal.length))writes.push({method:"create",path:path("wsJournal","j"+entry.sequence),fields:{...base,entry},serverTimestampFields:["createdAt"]});
   writes.push({method:"create",path:path("wsOrganization","op-"+request.operationId),fields:{...base,operationId:request.operationId,revision:after.revision,command:structuredClone(request.command)},serverTimestampFields:["createdAt"]},
-   {method:c.stored?"update":"create",path:path("wsOrganization","head"),fields:{...base,revision:after.revision},serverTimestampFields:["updatedAt"]});
+   {method:c.stored?"update":"create",path:path("wsOrganization","head"),fields:{...base,revision:after.revision,...(c.baselineRevision?{baselineRevision:c.baselineRevision}:{})},serverTimestampFields:["updatedAt"]});
   if(writes.length>4||observation.records.length+writes.filter(w=>w.method==="create").length>ORGANIZATION_MAX_DOCUMENTS)fail("LIMIT","Lote de organización fuera del presupuesto.");
   return result(after.revision,writes);
  }finally{c.model.close();}
+}
+
+// Pure create-only plan for a new destination, never an authorization.
+// The trusted restore transaction must establish target absence and fences.
+// Separate immutable baseline rows avoid placing a multi-MiB state in one
+// Firestore document. No synthetic receipt or source operation ID is imported.
+export function planImportedOrganizationBaseline({actor,request,state}){
+ if(!exact(request,["scope","expectedActivationId"]))fail("INVALID","Base de importación incompatible.");
+ const {uid,scope}=identity(actor,request),baseline=validateOrganizationArchive(state);
+ if(baseline.revision>MAX_OPERATIONS)fail("LIMIT","Revisión importada fuera del presupuesto.");
+ const base={schemaVersion:1,activationId:request.expectedActivationId};
+ const writes=[];
+ function create(collection,id,fields,time){
+  writes.push({method:"create",path:organizationPath(uid,scope,collection,id),fields:{...base,...fields},serverTimestampFields:[time]});
+ }
+ if(baseline.revision){
+  for(const [i,row] of baseline.tasks.entries()){
+   create("wsOrganization","base-task-"+row.id,{order:i+1,row},"createdAt");
+   create("wsTasks",row.id,{order:i+1,row},"updatedAt");
+  }
+  for(const entry of baseline.journal){
+   create("wsOrganization","base-j"+entry.sequence,{entry},"createdAt");
+   create("wsJournal","j"+entry.sequence,{entry},"createdAt");
+  }
+  create("wsOrganization","head",{revision:baseline.revision,baselineRevision:baseline.revision},"updatedAt");
+ }
+ if(writes.length>ORGANIZATION_MAX_DOCUMENTS)fail("LIMIT","Base importada fuera del presupuesto físico.");
+ return freeze({protocol:"organization-import-baseline-v1",authorized:false,revision:baseline.revision,writes});
 }
