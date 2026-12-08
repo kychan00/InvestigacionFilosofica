@@ -20,6 +20,24 @@ const digest=v=>createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const knownCollections=[...Object.keys(ARCHIVE_COLLECTION_LIMITS),"wsProtocol",...Object.values(ACADEMIC_COLLECTIONS),...ORGANIZATION_COLLECTIONS,"works","notes","noteLinks","noteBoards"];
 const activeRestores=new Set();
+// Per-call aggregate counters; no paths, identifiers, document contents or
+// persistent reporting. This is SDK activity, not a billable-read meter.
+function archiveActivity(){
+ const counts={transactionAttempts:0,pointReadRequests:0,queryRequests:0,queryDocuments:0,queryReadFloor:0,metadataRequests:0,stagedCreates:0};
+ return {
+  transaction(tx){
+   counts.transactionAttempts++;
+   return {
+    async point(ref){counts.pointReadRequests++;return tx.get(ref);},
+    async getAll(...refs){counts.pointReadRequests+=refs.length;return tx.getAll(...refs);},
+    async query(query){counts.queryRequests++;const q=await tx.get(query);counts.queryDocuments+=q.size;counts.queryReadFloor+=Math.max(1,q.size);return q;},
+    create(ref,fields){counts.stagedCreates++;return tx.create(ref,fields);}
+   };
+  },
+  async children(ref){counts.metadataRequests++;return ref.listCollections();},
+  snapshot(){return Object.freeze({...counts,estimatedDocumentReads:counts.pointReadRequests+counts.queryReadFloor,billingMeasured:false});}
+ };
+}
 function sdkFields(fields){
  const out={...fields},stamp=t=>new Timestamp(t.seconds,t.nanoseconds);
  for(const k of ["createdAt","updatedAt"])if(Object.hasOwn(out,k))out[k]=stamp(out[k]);
@@ -39,15 +57,16 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
   guard(token);
   if(!request||Object.keys(request).length!==2||!Object.hasOwn(request,"scope")||!Object.hasOwn(request,"expectedActivationId")||request.scope?.scopeKind!=="project")fail("INVALID","Solicitud de respaldo incompatible.");
   const cmd=structuredClone(request),root=workspaceDocumentPath(uid,cmd.scope,"wsPages",cmd.expectedActivationId).slice(0,-2);
-  const result=await db.runTransaction(async tx=>{
-   guard(token);
-   const accountFence=value(await tx.get(ref(accountFencePath(uid)))),scopeFence=value(await tx.get(ref(workspaceLifecyclePath(uid,cmd.scope))));
+  const activity=archiveActivity();
+  const result=await db.runTransaction(async raw=>{
+   const tx=activity.transaction(raw);guard(token);
+   const accountFence=value(await tx.point(ref(accountFencePath(uid)))),scopeFence=value(await tx.point(ref(workspaceLifecyclePath(uid,cmd.scope))));
    if(accountFence!==null||scopeFence!==null)fail("NOT_FOUND","Ámbito bloqueado.");
-   const account=value(await tx.get(ref(["users",uid]))),rootData=value(await tx.get(ref(root)));
+   const account=value(await tx.point(ref(["users",uid]))),rootData=value(await tx.point(ref(root)));
    if(account===null||rootData===null)fail("NOT_FOUND","Proyecto no disponible.");
    if(rootData.workspaceActivationId!==cmd.expectedActivationId)fail("CONFLICT","Activación cambió.");
    async function rows(path,limit,convert=d=>d){
-    const q=await tx.get(db.collection(path.join("/")).limit(limit+1));
+    const q=await tx.query(db.collection(path.join("/")).limit(limit+1));
     if(q.size>limit)fail("LIMIT","Captura fuera del presupuesto del laboratorio.");
     return q.docs.map(d=>({id:d.id,data:convert(d.data())}));
    }
@@ -71,13 +90,13 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
    const graph={complete:true,noteLinks:await rows([...root,"noteLinks"],3000),noteBoards:await rows([...root,"noteBoards"],200)};
    const bibliographies=[];
    for(const id of assignedBibliographyIds(notebook.works)){
-    const s=await tx.get(ref(["users",uid,"workBibliographies",id]));
+    const s=await tx.point(ref(["users",uid,"workBibliographies",id]));
     bibliographies.push({id,exists:s.exists,record:s.exists?{...s.data(),id}:null});
    }
    guard(token);
    return capturePersistedProjectArchive({actor,request:cmd,observation:{account,accountFence,scopeFence,root:rootData,complete:true,workspace,protocol,academic,organization,notebook,graph,bibliographies}});
   },{maxAttempts:3});
-  guard(token);return result;
+  guard(token);return Object.freeze({...result,activity:activity.snapshot()});
  }
  // Fresh IDs are deterministically bound to destination + exact operation.
  // A repeat after lost acknowledgement must never allocate a second copy.
@@ -97,9 +116,10 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
   const lock=projectId+":"+uid;
   if(activeRestores.has(lock))fail("CONFLICT","Otra restauración está en curso en el laboratorio.");
   activeRestores.add(lock);busy=true;let staged=false,committed=false;
+  const activity=archiveActivity();
   try{
-   const outcome=await db.runTransaction(async tx=>{
-    guard(token);
+   const outcome=await db.runTransaction(async raw=>{
+    const tx=activity.transaction(raw);guard(token);
     const [af,sf,account,dest]=await tx.getAll(ref(accountFencePath(uid)),ref(workspaceLifecyclePath(uid,scope)),ref(["users",uid]),ref(root));
     if(af.exists||sf.exists||!account.exists||account.data().deleting===true||account.data().purging===true||account.data().status==="purging")fail("NOT_FOUND","Ámbito bloqueado.");
     if(dest.exists){
@@ -110,9 +130,9 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
     // Reject orphan descendants, including unknown collections and missing
     // intermediate parents. listCollections is nontransactional; use
     // transactional queries for every known collection as an additional guard.
-    if((await ref(root).listCollections()).length)fail("CONFLICT","El destino contiene descendientes previos.");
+    if((await activity.children(ref(root))).length)fail("CONFLICT","El destino contiene descendientes previos.");
     for(const name of knownCollections){
-     if(!(await tx.get(db.collection([...root,name].join("/")).limit(1))).empty)fail("CONFLICT","El destino contiene documentos previos.");
+     if(!(await tx.query(db.collection([...root,name].join("/")).limit(1))).empty)fail("CONFLICT","El destino contiene documentos previos.");
     }
     const keys=new Map(),reserve=p=>keys.set(p.join("/"),p);
     for(const w of plan.writes){
@@ -135,12 +155,12 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
      if((await tx.getAll(...refs)).some(s=>s.exists))fail("CONFLICT","Identidad de destino ya ocupada.");
     }
     for(const p of paths.filter(p=>p.length===4)){
-     if((await ref(p).listCollections()).length)fail("CONFLICT","Identidad de cuenta con descendientes previos.");
+     if((await activity.children(ref(p))).length)fail("CONFLICT","Identidad de cuenta con descendientes previos.");
     }
     const addedLibrary=plan.writes.filter(w=>w.path.length===4&&w.path[2]==="library").length;
-    const library=await tx.get(db.collection(["users",uid,"library"].join("/")).limit(201));
+    const library=await tx.query(db.collection(["users",uid,"library"].join("/")).limit(201));
     if(library.size+addedLibrary>200)fail("LIMIT","Biblioteca fuera del límite de relectura.");
-    if((await ref(root).listCollections()).length)fail("CONFLICT","El destino cambió durante la inspección.");
+    if((await activity.children(ref(root))).length)fail("CONFLICT","El destino cambió durante la inspección.");
     guard(token);
     for(const w of plan.writes){
      const fields=sdkFields(w.fields);
@@ -155,7 +175,8 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
    const restored=await capture({scope,expectedActivationId:activationId},token);
    if(!equalRestoredArchives(plan.targetArchive,restored.text))fail("CONFLICT","Contenido de destino divergente tras restauración.");
    return Object.freeze({environment:"emulator",status:"confirmed",scope,activationId,...outcome,
-    checkpointProvenanceUnavailable:plan.checkpointProvenanceUnavailable,unavailableReferences:plan.unavailableReferences});
+    checkpointProvenanceUnavailable:plan.checkpointProvenanceUnavailable,unavailableReferences:plan.unavailableReferences,
+    activity:Object.freeze({transaction:activity.snapshot(),readback:restored.activity})});
   }catch(error){
    if(staged||committed)fail("ACK_UNKNOWN","Restauración posiblemente confirmada; concilie exactamente la misma solicitud.");
    throw error;
@@ -169,15 +190,16 @@ export function createProjectArchiveEmulator(projectId,{afterRestoreCommit=null,
   const {scope,operationId}=structuredClone(request);
   const root=workspaceDocumentPath(uid,scope,"wsPages",operationId).slice(0,-2);
   const activationId="restore-"+digest([uid,scope.projectId,operationId]);
-  const status=await db.runTransaction(async tx=>{
-   guard(token);
+  const activity=archiveActivity();
+  const status=await db.runTransaction(async raw=>{
+   const tx=activity.transaction(raw);guard(token);
    const [af,sf,account,dest]=await tx.getAll(ref(accountFencePath(uid)),ref(workspaceLifecyclePath(uid,scope)),ref(["users",uid]),ref(root));
    if(af.exists||sf.exists||!account.exists||account.data().deleting===true||account.data().purging===true||account.data().status==="purging")fail("NOT_FOUND","Ámbito bloqueado.");
    const d=dest.exists?dest.data():null;
    return d?.workspaceVersion===1&&d.workspaceActivationId===activationId&&d.workspaceRestoreOperationId===operationId&&
     typeof d.workspaceRestoreDigest==="string"&&/^[a-f0-9]{64}$/.test(d.workspaceRestoreDigest)?"commitObserved":"unknown";
   },{maxAttempts:1});
-  guard(token);return Object.freeze({environment:"emulator",scope,operationId,status});
+  guard(token);return Object.freeze({environment:"emulator",scope,operationId,status,activity:activity.snapshot()});
  }
  // Construct the UI capability only after validating the fixture credential.
  function bindWritingPort(token){

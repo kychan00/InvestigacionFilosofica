@@ -295,3 +295,7 @@ Registro en memoria explícitamente inyectado por dueño, una sola identidad pen
 ## 13B.3 — cuarto corte: privacidad de errores y retención
 
 Revisión dirigida de nueve fuentes, excepciones de respaldo sanitizadas por código acotado/mensaje fijo, incertidumbre conservada ante códigos desconocidos de restore; tripwire de sinks directos y dos regresiones de errores. Tres unitarios diferidos. Inventario de retención y analítica legacy en WORKSPACE_FINAL_AUDIT_V1.md; no se modifica telemetría existente ni se declara evidencia de red productiva. Pendientes pruebas integradas, política aprobada y purga externa. Siguiente auditoría de costos y límites, sin CI, merge ni despliegue.
+
+## 13B.3 — quinto corte: presupuesto de operaciones de respaldo
+
+Instrumentación agregada por llamada del emulador, captura/restauración/relectura/replay/consulta de marca; sin contenido ni persistencia de métricas, sin cambiar las comprobaciones de atomicidad. Cotas y límites en WORKSPACE_SAVE_AND_BUDGET_V1.md, no son factura real. Una regresión emulador nueva diferida. Próximo accesibilidad y dispositivos, luego rollback y validación acumulada. Sin CI, merge ni despliegue.

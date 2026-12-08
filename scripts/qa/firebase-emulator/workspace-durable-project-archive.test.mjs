@@ -160,4 +160,29 @@ test("retired restore reconciles root marker in a fresh session without archive 
   }finally{fresh.close();}
  }finally{s.close();await lost.close();await bob.close();}
 });
+test("archive operation activity counts capture, atomic restore, replay and marker lookup without private payloads",async()=>{
+ await seed();
+ const a=await port.capture(request,token),m=a.activity;
+ assert.equal(m.transactionAttempts,1);
+ assert.equal(m.pointReadRequests,5);assert.equal(m.queryRequests,16);
+ assert.equal(m.queryDocuments,11);assert.equal(m.queryReadFloor,18);
+ assert.equal(m.estimatedDocumentReads,23);assert.equal(m.metadataRequests,0);assert.equal(m.stagedCreates,0);
+ assert.equal(m.billingMeasured,false);
+ const cmd=restoration(a.text),r=await port.restore(cmd,token),w=r.activity.transaction;
+ assert.equal(w.transactionAttempts,1);assert.equal(w.queryRequests,16);
+ assert.equal(w.stagedCreates,r.writeCount);assert.ok(w.metadataRequests>=2);
+ assert.ok(w.pointReadRequests>=4+r.writeCount-1);
+ assert.equal(w.billingMeasured,false);
+ assert.equal(r.activity.readback.stagedCreates,0);assert.equal(r.activity.readback.queryRequests,16);
+ const again=await port.restore(cmd,token);
+ assert.equal(again.replayed,true);assert.equal(again.writeCount,0);
+ assert.equal(again.activity.transaction.pointReadRequests,4);
+ assert.equal(again.activity.transaction.queryRequests,0);assert.equal(again.activity.transaction.metadataRequests,0);
+ assert.equal(again.activity.transaction.stagedCreates,0);assert.equal(again.activity.readback.queryRequests,16);
+ const check=await port.inspectRestore({scope:cmd.scope,operationId:cmd.operationId},token);
+ assert.equal(check.status,"commitObserved");assert.deepEqual(check.activity,{transactionAttempts:1,pointReadRequests:4,queryRequests:0,queryDocuments:0,queryReadFloor:0,metadataRequests:0,stagedCreates:0,estimatedDocumentReads:4,billingMeasured:false});
+ for(const metric of [m,w,r.activity.readback,again.activity.transaction,check.activity]){
+  assert.ok(Object.values(metric).every(v=>typeof v==="number"||typeof v==="boolean"));
+ }
+});
 test.after(async()=>{await port.close();await env.cleanup();});
