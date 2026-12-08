@@ -64,7 +64,7 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
  function prepare(state){
   const scope=createScopeLifecycle();let view;
   try{
-   view=state.route==="home"?home(scope):factories[state.route]?.(Object.freeze({ownerUid,route:state.route,projectId:state.projectId,signal:scope.capture().signal}));
+   view=state.route==="home"?home(scope):factories[state.route]?.(Object.freeze({ownerUid,route:state.route,projectId:state.projectId,signal:scope.capture().signal,navigate:scope.guard(navigate)}));
    if(!view||view.element?.ownerDocument!==doc||view.element.isConnected||typeof view.destroy!=="function")throw Error("Invalid view");
    return {view,scope};
   }catch{cleanup(view,scope);return null;}

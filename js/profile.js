@@ -84,9 +84,11 @@ const profilePanels = [...document.querySelectorAll("[data-profile-panel]")];
 const profileNavLinks = [...document.querySelectorAll("[data-profile-nav]")];
 const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
 const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
-// The authorized view provider is still pending. Never substitute the lab
-// fixture or mount an empty shell merely because a presentation flag changes.
-const workspaceProfileFactory = null;
+// Lazy candidate reader: disabled flag prevents imports and reads.
+const workspaceProfileFactory = async context => {
+  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
+  return createFirebaseProfileWorkspace(context);
+};
 const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   enabled: WORKSPACE_PROFILE_ENABLED,
   getCurrentUser: () => auth?.currentUser,
