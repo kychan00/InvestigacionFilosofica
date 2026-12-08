@@ -41,6 +41,11 @@ const user = {
   photoURL: "",
   providerData: [{ providerId: "google.com" }],
   emailVerified: true,
+  getIdTokenResult() {
+    globalThis.__profileTokenReadCalls =
+      (globalThis.__profileTokenReadCalls || 0) + 1;
+    return Promise.reject(new Error("Disabled Workspace must not request a token"));
+  },
   reload() {
     globalThis.__profileReloadCalls =
       (globalThis.__profileReloadCalls || 0) + 1;
@@ -65,6 +70,16 @@ export async function setPersistence() {
 export function onAuthStateChanged(auth, callback) {
   queueMicrotask(() => callback(auth.currentUser));
   return () => {};
+}
+
+export function onIdTokenChanged(auth, callback) {
+  globalThis.__profileTokenObserverCalls =
+    (globalThis.__profileTokenObserverCalls || 0) + 1;
+  let active = true;
+  queueMicrotask(() => {
+    if (active) callback(auth.currentUser);
+  });
+  return () => { active = false; };
 }
 
 export async function signOut(auth) {
@@ -204,7 +219,9 @@ try {
       loading &&
       loading.hidden === true
     );
-  }, null, { timeout: 3000 });
+  }, null, { timeout: 3000 }).catch(error => {
+    throw new Error("Profile bootstrap failed; browser errors: " + JSON.stringify(pageErrors), { cause: error });
+  });
 
   await page.locator('[data-profile-nav="proyectos"]').click();
   await page.locator('[data-project-open="theme-project"]').click();
@@ -414,6 +431,8 @@ try {
   assert.deepEqual(await position(),confirmed,"reloaded board restores last saved coordinates");
   await page.locator('[data-notes-layout="archive"]').click();
   await page.locator('[data-notes-archive-list] .notes-card').waitFor();
+  assert.equal(await page.evaluate(()=>globalThis.__profileTokenObserverCalls||0),0);
+  assert.equal(await page.evaluate(()=>globalThis.__profileTokenReadCalls||0),0);
   assert.deepEqual(pageErrors,[]);
   process.stdout.write("Research notebook gestures, keyboard focus, rollback, downloads and reload OK\\n");
   process.stdout.write("Research notebook theme matrix: 4 shells x 2 modes x 4 widths OK\n");
