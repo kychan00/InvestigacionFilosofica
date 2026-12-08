@@ -239,6 +239,11 @@ jobs:
       - name: Build and audit Qwen3 browser assets
         run: npm run build:qwen3-browser
 
+      - name: Build Workspace V1 editor distribution
+        run: |
+          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          node scripts/qa/workspace-editor-spike/build-release.mjs
+
       - name: Prepare site
         run: |
           mkdir -p _site
@@ -249,7 +254,13 @@ jobs:
             --exclude 'node_modules/' \
             --exclude '.venv-hf/' \
             --exclude 'artifacts/' \
+            --exclude '/server/workspace/' \
+            --exclude '/vendor/workspace/editor-v1.meta.json' \
             --exclude '_site/'
+
+          test -s _site/vendor/workspace/editor-v1.js
+          test -s _site/css/workspace/editor.css
+          test ! -e _site/server/workspace
 
       - name: Attach remote author indexes when available
         env:
