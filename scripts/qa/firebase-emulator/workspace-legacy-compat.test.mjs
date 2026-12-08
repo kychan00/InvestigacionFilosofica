@@ -302,4 +302,85 @@ test("reading reservation: protected project cannot start legacy sweep of enroll
  assert.equal((await getDoc(project(p))).data().workspaceVersion,1);
 });
 
+// Real APIs, not direct writes alone. Seed an active-looking root with a
+// separate tombstone to ensure the denial comes from the scope/account fence.
+async function writerFixture(){
+ const p=await fresh(),saved=await data.saveLibraryWork(uid,work),w=await data.attachWorkToProject(uid,p,saved);
+ const aid=await data.saveAuthor(uid,author),assigned=await data.attachAuthorToProject(uid,p,await data.getSavedAuthor(uid,aid));
+ const sub=await data.createSubproject(uid,p,{title:"Lecturas"});
+ const a=await notes.createResearchNote(uid,p,w.id,input),b=await notes.createResearchNote(uid,p,w.id,{...input,type:"idea"});
+ await notes.saveResearchBoardPosition(uid,p,a,{x:10,y:20});
+ await notes.saveResearchLink(uid,p,{fromId:a,toId:b,type:"affinity"});
+ await data.saveWorkBibliography(uid,saved.id,{edition:{label:"Edición",year:2024},bibliography:{kind:"book",title:work.title}});
+ await data.saveAuthorIdentityDecision(uid,{leftName:"Autor A",rightName:"Autor B",same:true,canonicalName:"Autor A"});
+ return {p,saved,w,aid,assigned,sub,a,b};
+}
+async function scopedSnapshot(p){
+ const out={root:(await getDoc(project(p))).data()};
+ for(const kind of ["subprojects","works","authors","notes","noteBoards","noteLinks"]){
+  out[kind]=(await getDocs(children(p,kind))).docs.map(d=>[d.id,d.data()]).sort((a,b)=>a[0].localeCompare(b[0]));
+ }
+ return out;
+}
+async function accountSnapshot(){
+ const out={root:(await getDoc(user())).data()};
+ for(const kind of ["library","workBibliographies","savedAuthors","authorIdentityDecisions","projects"]){
+  out[kind]=(await getDocs(collection(owner,"users",uid,kind))).docs.map(d=>[d.id,d.data()]).sort((a,b)=>a[0].localeCompare(b[0]));
+ }
+ return out;
+}
+async function scopedWriters({p,w,assigned,sub,a,b}){
+ const calls=[
+  ()=>data.updateProject(uid,p,{title:"No",status:"active"}),
+  ()=>data.deleteProject(uid,p),
+  ()=>data.createSubproject(uid,p,{title:"No"}),
+  ()=>data.updateSubproject(uid,p,sub,{title:"No"}),
+  ()=>data.deleteSubproject(uid,p,sub),
+  ()=>data.attachWorkToProject(uid,p,{...work,id:"new-work"}),
+  ()=>data.updateProjectWorkPresentation(uid,p,w.id,{cardStyle:"protrepsis"}),
+  ()=>data.detachWorkFromProject(uid,p,w.id),
+  ()=>data.attachAuthorToProject(uid,p,{name:"Otro autor",sourceId:"new-author"}),
+  ()=>data.detachAuthorFromProject(uid,p,assigned.id),
+  ()=>notes.createResearchNote(uid,p,w.id,input),
+  ()=>notes.updateResearchNote(uid,p,a,{...input,title:"No"}),
+  ()=>notes.deleteResearchNote(uid,p,a),
+  ()=>notes.saveResearchBoardPosition(uid,p,a,{x:30,y:40}),
+  ()=>notes.saveResearchLink(uid,p,{fromId:a,toId:b,type:"contradiction"}),
+  ()=>notes.deleteResearchLink(uid,p,a,b)
+ ];
+ for(const call of calls)await assert.rejects(call,e=>e.code==="permission-denied");
+}
+test("all real scoped legacy writers reject an active-looking project with a permanent scope fence",async()=>{
+ const f=await writerFixture(),other=await data.createProject(uid,{title:"Other",status:"active"});
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"users",uid,"workspaceLifecycle","project-"+f.p),{state:"completed"}));
+ const before=await scopedSnapshot(f.p);
+ await scopedWriters(f);
+ assert.deepEqual(await scopedSnapshot(f.p),before);
+ await data.updateProject(uid,other,{title:"Other remains available",status:"active"});
+ await data.saveLibraryWork(uid,{...work,id:"independent"});
+ assert.equal((await getDoc(project(other))).data().title,"Other remains available");
+});
+test("all real account and scoped legacy writers reject a global fence without partial changes",async()=>{
+ const f=await writerFixture();
+ await env.withSecurityRulesDisabled(ctx=>setDoc(doc(ctx.firestore(),"workspaceAccountLifecycle",uid),{}));
+ const before=await accountSnapshot(),scopeBefore=await scopedSnapshot(f.p);
+ const calls=[
+  ()=>data.ensureUserProfile({uid,displayName:"No",email:"no@example.invalid",providerData:[]}),
+  ()=>data.updateUserProfileDocument(uid,{displayName:"No"}),
+  ()=>data.updateUserProfileShell(uid,"territory"),
+  ()=>data.createProject(uid,{title:"No",status:"active"}),
+  ()=>data.saveLibraryWork(uid,{...work,id:"new-work"}),
+  ()=>data.deleteLibraryWork(uid,f.saved.id),
+  ()=>data.saveWorkBibliography(uid,f.saved.id,{edition:{label:"No",year:2020},bibliography:{kind:"book",title:"No"}}),
+  ()=>data.saveAuthor(uid,{name:"No",sourceId:"new-author"}),
+  ()=>data.deleteSavedAuthor(uid,f.aid),
+  ()=>data.saveAuthorIdentityDecision(uid,{leftName:"Otro A",rightName:"Otro B",same:true,canonicalName:"Otro A"}),
+  ()=>data.saveAuthorIdentityDecisions(uid,[{leftName:"Otro C",rightName:"Otro D",same:true,canonicalName:"Otro C"}])
+ ];
+ for(const call of calls)await assert.rejects(call,e=>e.code==="permission-denied");
+ await scopedWriters(f);
+ assert.deepEqual(await accountSnapshot(),before);
+ assert.deepEqual(await scopedSnapshot(f.p),scopeBefore);
+ await assertSucceeds(setDoc(doc(outsider,"users","bob","library","independent"),{title:"Other owner"}));
+});
 test.after(async()=>{delete globalThis.__workspaceLegacyEmulatorClient;await env.cleanup();});

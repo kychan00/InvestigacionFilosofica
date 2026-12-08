@@ -232,4 +232,15 @@ test("lost update ACK requires fresh inspection, never automatic replay",async()
   assert.equal(calls,1);assert.equal((await read()).record.revision,prior.revision+1);
  }finally{await p.close();}
 });
+test("every privileged reading mutation and inspection stops at scope or account tombstone",async()=>{
+ for(const fencePath of [["workspaceAccountLifecycle","alice"],["users","alice","workspaceLifecycle","project-p"]]){
+  await seed();await trusted.enroll(request,token);
+  const r=(await read()).record,op=detachRequest(r);
+  const before=await get(assignment),rootBefore=await get(root);
+  await privileged(db=>setDoc(doc(db,...fencePath),{}));
+  for(const call of [()=>trusted.inspect(request,token),()=>trusted.enroll(request,token),()=>trusted.update({...op,state:{role:"primary",status:"reading",currentPage:1,totalPages:20}},token),()=>trusted.detach(op,token)])await assert.rejects(call,e=>e.code==="NOT_FOUND");
+  assert.deepEqual(await get(assignment),before);assert.deepEqual(await get(root),rootBefore);
+  assert.deepEqual(await get(notePath),note);assert.deepEqual(await get(bibPath),bib);
+ }
+});
 test.after(async()=>{try{await trusted.close();}finally{await env.cleanup();}});

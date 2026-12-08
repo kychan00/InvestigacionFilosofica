@@ -271,3 +271,5 @@ Ronda 13 run 47943717587: 4/7 jobs. Fallos unitarios, editor Chromium/WebKit e i
 Ronda 13 47945466565: 1022/1022 casos unitarios/emulador, 5/7 jobs. Core health fallo de EOF; editor ambos motores ancho compacto. Reparación responsive y nueva regresión de reflexión pendiente; evidencia restante pendiente. Sin relanzamiento.
 
 Ronda 13 47950972523: 1022/1022 unitarios/emulador, 5/7 jobs; ambas matrices responsive y restauración A14 alcanzadas. Fallo final común de selector de cierre en modo full; corregido smoke y añadidas aserciones de retirada/continuidad, sin cambios funcionales ni reintento. Core health aprobado. Ver auditoría.
+
+13B.1: scope/account fences, descendant scan and dedicated purge executor implemented in isolated emulator; writer coverage regressions and first-party SDK inventory tripwire prepared. Next one authorized accumulated validation, then 13B.2. Production gates remain blocked.

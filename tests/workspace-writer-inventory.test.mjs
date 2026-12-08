@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {execFileSync} from "node:child_process";
+import {readFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
+
+// Source-level tripwire, not a proof of absence of arbitrary writers.
+// Check tracked first-party runtime and non-QA scripts, including direct
+// Firebase REST references. No SDK, credentials, network or file mutations.
+const root=fileURLToPath(new URL("../",import.meta.url));
+const tracked=()=>execFileSync("git",["ls-files","-z"],{cwd:root,maxBuffer:16*1024*1024}).toString("utf8").split("\0").filter(Boolean);
+const included=p=>/\.(?:m?js|cjs|ts|tsx|py|sh|html|yml|yaml)$/.test(p)&&
+ !/^(?:tests|vendor|assets|data|benchmark|scripts\/qa)\//.test(p);
+const directSdk=/(?:["'](?:firebase\/firestore(?:\/[^"']*)?|firebase-admin(?:\/[^"']*)?|@google-cloud\/firestore(?:\/[^"']*)?)["']|https:\/\/www\.gstatic\.com\/firebasejs\/[^\s"']+\/firebase-firestore\.js|\b(?:import|from)\s+(?:firebase_admin|google\.cloud\.firestore)\b|firestore\.googleapis\.com\/v1(?:beta1)?\/)/;
+const reviewed=new Set(["js/firebase-client.js","js/user-data.js","js/research-notes-store.js"]);
+test("direct first-party Firestore SDK or REST access stays in reviewed runtime adapters",()=>{
+ const found=tracked().filter(included).filter(p=>directSdk.test(readFileSync(root+p,"utf8")));
+ assert.deepEqual(found.filter(p=>!reviewed.has(p)),[],"New direct Firestore access requires writer and lifecycle review");
+ for(const p of reviewed)assert.ok(found.includes(p),"Reviewed adapter disappeared or changed: "+p);
+});
