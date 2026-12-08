@@ -87,7 +87,7 @@ const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE
 // Lazy candidate reader: disabled flag prevents imports and reads.
 const workspaceProfileFactory = async context => {
   const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
-  return createFirebaseProfileWorkspace(context);
+  return createFirebaseProfileWorkspace({...context,openLegacy:request=>openWorkspaceLegacy(context,request)});
 };
 const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   enabled: WORKSPACE_PROFILE_ENABLED,
@@ -105,6 +105,26 @@ const workspaceProfileLifetime = createProfileWorkspaceLifetime({
     }
   }
 });
+// Reuse the one existing private profile, notebook, Atlas and board.
+function openWorkspaceLegacy(context,{area,projectId}={}) {
+  const user=auth?.currentUser;
+  if (context.signal.aborted || !workspaceProfileAvailable() ||
+      user?.uid!==context.ownerUid || currentUser!==user ||
+      activeWorkspaceUid!==context.ownerUid || workspace.hidden) return false;
+  if (area==="library" && projectId===null) {
+    setActivePanel("biblioteca");
+    return true;
+  }
+  if (!["works","notes","atlas","board"].includes(area)) return false;
+  const project=projectById(projectId);
+  if (!project || project.deleting===true || project.purging===true ||
+      ["deleting","purging"].includes(project.status)) return false;
+  selectProject(projectId);
+  if (selectedProjectId!==projectId) return false;
+  setProjectView(area==="board"?"notes":area);
+  if (area==="notes" || area==="board") researchNotebook.setLayout(area==="board"?"board":"archive");
+  return true;
+}
 function syncWorkspaceProfileAppearance() {
   workspaceProfileLifetime.current?.setAppearance?.({
     profileShell: document.body.dataset.profileShell,

@@ -349,5 +349,5 @@ export function createResearchNotebook({dialog, workList, archivePanel, atlasPan
   closeButton.addEventListener("click",close);
   dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
   form.querySelector("[data-notes-reset]").addEventListener("click",()=>{if(allowDiscard()){resetForm();message("");}});
-  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive,setAtlasActive,refreshBibliography};
+  return {selectProject,clear,open,refreshCounts,setArchiveContext,setViewActive,setAtlasActive,refreshBibliography,setLayout};
 }

@@ -20,7 +20,15 @@ const publicBlock=d=>Object.freeze({...d.record,lastOperationId:d.metadata.lastO
 // Trusted local service bridge, not a browser SDK or authorization endpoint.
 // Port identity must be bound by its trusted factory, never by a caller's UID.
 export function createFirestoreWorkspaceSession({emulatorOnly,actor,scope,readTransaction,execute}={}){
- if(emulatorOnly!==true||actor?.emailVerified!==true||typeof readTransaction!=="function"||typeof execute!=="function")fail("INVALID","Sesión de emulador requerida.");
+ if(emulatorOnly!==true)fail("INVALID","Sesión de emulador requerida.");
+ return buildSession({emulatorOnly:true,actor,scope,readTransaction,execute});
+}
+export function createServiceFirestoreWorkspaceSession({serverOnly,actor,scope,readTransaction,execute}={}){
+ if(serverOnly!==true||actor?.revocationChecked!==true)fail("INVALID","Sesión de servicio requerida.");
+ return buildSession({emulatorOnly:false,actor,scope,readTransaction,execute});
+}
+function buildSession({emulatorOnly,actor,scope,readTransaction,execute}){
+ if(actor?.emailVerified!==true||typeof readTransaction!=="function"||typeof execute!=="function")fail("INVALID","Sesión transaccional requerida.");
  const owner=freeze({...validateScope(scope)}),uid=actor.uid,path=(c,id)=>workspaceDocumentPath(uid,owner,c,id),rootPath=path("wsPages","session").slice(0,-2);
  let closed=false;
  const current=()=>{if(closed)fail("SESSION_ENDED","Sesión finalizada.");};
@@ -37,16 +45,16 @@ export function createFirestoreWorkspaceSession({emulatorOnly,actor,scope,readTr
     return fn(tx,root,tree,decoded);
    });
    current();return result;
-  }catch(e){if(e instanceof WorkspaceRepositoryError)throw e;fail("OFFLINE","Lectura del emulador no confirmada.");}
+  }catch(e){if(e instanceof WorkspaceRepositoryError)throw e;fail("OFFLINE","Lectura no confirmada.");}
  }
  async function pageFrom(tx,root,tree,decoded,pageId){
   path("wsPages",pageId);const page=tree.get(pageId);if(!page)fail("NOT_FOUND","Página no disponible.");
   const blocks=(await list(tx,[...rootPath,"wsBlocks"],{pageId})).map(b=>decodeBlockRecord(b.id,b.data,owner));
   if(blocks.some(b=>b.record.pageId!==pageId)||new Set(blocks.map(b=>b.record.id)).size!==blocks.length)fail("INVALID","Inventario de bloques inválido.");
   return freeze({page,structureRevision:decoded.find(d=>d.record.id===pageId).metadata.structureRevision,visible:tree.visible(pageId),
-   writable:root.writable&&tree.visible(pageId)&&!blocks.some(b=>b.readOnly),blocks:blocks.map(publicBlock).sort(order),synthetic:false,emulatorOnly:true});
+   writable:root.writable&&tree.visible(pageId)&&!blocks.some(b=>b.readOnly),blocks:blocks.map(publicBlock).sort(order),synthetic:false,emulatorOnly});
  }
- const readTree=()=>read((tx,root,tree)=>freeze({treeRevision:root.treeRevision,pages:tree.snapshot(),writable:root.writable,synthetic:false,emulatorOnly:true}));
+ const readTree=()=>read((tx,root,tree)=>freeze({treeRevision:root.treeRevision,pages:tree.snapshot(),writable:root.writable,synthetic:false,emulatorOnly}));
  const readPage=pageId=>read((tx,root,tree,decoded)=>pageFrom(tx,root,tree,decoded,pageId));
  const listCheckpoints=pageId=>read(async(tx,root,tree)=>{
   path("wsPages",pageId);if(!tree.get(pageId))fail("NOT_FOUND","Página no disponible.");

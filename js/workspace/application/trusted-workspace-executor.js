@@ -118,7 +118,21 @@ async function observations(tx,actor,request,rootPath,reserve){
 // exact callback value only after confirmation. It is a trusted dependency,
 // not a client-supplied object or a security boundary by itself.
 export function createSyntheticTrustedWorkspaceExecutor({synthetic,authorize,runTransaction,allocateCheckpointId,receiptDigest=null}={}){
-  if(synthetic!==true||typeof authorize!=="function"||typeof runTransaction!=="function"||typeof allocateCheckpointId!=="function")fail("INVALID","Puerto sintético explícito requerido.");
+  if(synthetic!==true)fail("INVALID","Puerto sintético explícito requerido.");
+  return buildExecutor({authorize,runTransaction,allocateCheckpointId,receiptDigest});
+}
+// Server composition only: no browser-supplied transaction or actor. A
+// trusted identity verifier and durable receipts are mandatory.
+export function createServiceTrustedWorkspaceExecutor({serverOnly,authorize,runTransaction,allocateCheckpointId,receiptDigest}={}){
+  if(serverOnly!==true||typeof receiptDigest!=="function"||typeof authorize!=="function")fail("INVALID","Puerto de servicio confiable requerido.");
+  return buildExecutor({authorize:async(credential,scope)=>{
+    const actor=await authorize(credential,scope);
+    if(actor?.revocationChecked!==true)fail("UNAUTHENTICATED","Identidad de servicio no verificada.");
+    return actor;
+  },runTransaction,allocateCheckpointId,receiptDigest});
+}
+function buildExecutor({authorize,runTransaction,allocateCheckpointId,receiptDigest}){
+  if(typeof authorize!=="function"||typeof runTransaction!=="function"||typeof allocateCheckpointId!=="function")fail("INVALID","Puerto transaccional requerido.");
   if(receiptDigest!==null&&typeof receiptDigest!=="function")fail("INVALID","Huella confiable inválida.");
   async function context(request,credential){
     const cmd=canonicalRequest(request);

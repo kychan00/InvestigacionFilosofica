@@ -5,7 +5,7 @@ import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";
 import {createButton} from "../../shared/ui/button.js";
 import {createStateView} from "../../shared/ui/state-view.js";
 
-export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument},doc=globalThis.document){
+export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null},doc=globalThis.document){
  const reader=createProfileResearchReader({ownerUid,signal,isCurrent,readCollection,readDocument});
  const projects=await reader.listProjects(signal);
  if(signal.aborted||!isCurrent())throw Error("Private consultation unavailable");
@@ -35,12 +35,23 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
   E("p",{text:n.source}),E("p",{text:n.locatorType+": "+n.locator}),n.edition&&E("p",{text:n.edition}),n.translator&&E("p",{text:"Traductor: "+n.translator}),
   E(n.type==="quote"?"blockquote":"p",{className:"if-ws-notebook-consultation-body",text:n.body})]);}
  const projectLabel=id=>"Proyecto · "+(projects.items.find(p=>p.id===id)?.title??"No seleccionado");
+ function legacy(button,area,projectId,label){
+  if(typeof openLegacy!=="function")return null;
+  return button(label,()=>{if(!signal.aborted&&isCurrent())openLegacy({area,projectId});});
+ }
  const views={
   projects:ctx=>view(ctx,()=>projects,(p,button)=>article(p.title,[
    p.description&&E("p",{text:p.description}),p.question&&E("p",{text:p.question}),
    button("Consultar obras del proyecto",()=>ctx.navigate("document",p.id)),
-   button("Consultar notas del proyecto",()=>ctx.navigate("notebook",p.id))])),
-  library:ctx=>view(ctx,()=>reader.list("library",null,ctx.signal),work),
+   button("Consultar notas del proyecto",()=>ctx.navigate("notebook",p.id)),
+   legacy(button,"works",p.id,"Abrir y organizar investigación"),
+   legacy(button,"notes",p.id,"Escribir en el cuaderno"),
+   legacy(button,"atlas",p.id,"Abrir Atlas"),
+   legacy(button,"board",p.id,"Abrir Tabloide")])),
+  library:ctx=>view(ctx,async()=>{
+   const data=await reader.list("library",null,ctx.signal);
+   return typeof openLegacy==="function"?{...data,items:[{manage:true},...data.items]}:data;
+  },(w,button)=>w.manage?article("Biblioteca original",[legacy(button,"library",null,"Organizar biblioteca")]):work(w)),
   ...(projects.items.length?{
    document:ctx=>view(ctx,()=>reader.list("works",ctx.projectId,ctx.signal),work,projectLabel(ctx.projectId)),
    notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note,projectLabel(ctx.projectId))

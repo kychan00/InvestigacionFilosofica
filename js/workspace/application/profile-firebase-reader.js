@@ -3,11 +3,11 @@ import {auth,db,firebaseReady} from "../../firebase-client.js";
 import {createProfileResearchComposition} from "./profile-research-composition.js";
 import {assertProfileReadPath} from "./profile-research-reader.js";
 
-export function createFirebaseProfileWorkspace({ownerUid,signal}){
+export function createFirebaseProfileWorkspace({ownerUid,signal,openLegacy}){
  const user=auth?.currentUser;
  const isCurrent=()=>firebaseReady()&&auth.currentUser===user&&user?.uid===ownerUid&&user.emailVerified===true&&!signal.aborted;
  if(!isCurrent())throw Error("Private consultation unavailable");
- return createProfileResearchComposition({ownerUid,signal,isCurrent,
+ return createProfileResearchComposition({ownerUid,signal,isCurrent,openLegacy,
   async readCollection(path,count){
    if(!isCurrent())throw Error("Private consultation unavailable");
    assertProfileReadPath(ownerUid,path,"collection",count);

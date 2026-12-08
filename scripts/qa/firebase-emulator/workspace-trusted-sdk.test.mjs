@@ -4,6 +4,8 @@ import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertFails} from "@firebase/rules-unit-testing";
 import {doc,setDoc,getDoc,Timestamp} from "firebase/firestore";
 import {createTrustedEmulator} from "./workspace-trusted-emulator.mjs";
+import {Firestore,FieldValue,Timestamp as AdminTimestamp} from "firebase-admin/firestore";
+import {createWorkspaceAdminService} from "../../../server/workspace/workspace-admin-service.mjs";
 import {createWorkspaceMutationCoordinator} from "../../../js/workspace/application/workspace-mutation-coordinator.js";
 const projectId="demo-workspace-trusted-sdk",rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
 const trusted=createTrustedEmulator(projectId);
@@ -59,3 +61,35 @@ test("reappeared project cannot be read or mutated by trusted port while scope t
  function atForCheck(db){return doc(db,...path,"wsBlocks","x");}
 });
 test.after(async()=>{await trusted.close();await env.cleanup();});
+
+test("service composition uses verified owner, real transactions, receipts and external admission",async()=>{
+ await seed();
+ const host=process.env.FIRESTORE_EMULATOR_HOST||"";
+ assert.match(host,/^(127\.0\.0\.1|localhost):\d+$/);
+ const admin=new Firestore({projectId,host,ssl:false}),releaseId="qa-release",rulesDigest="a".repeat(64);
+ const control=admin.doc("workspaceServiceControl/release"),root=admin.doc(path.join("/"));
+ const clock=1700000000000,sec=clock/1000;
+ const claims=uid=>({uid,sub:uid,aud:projectId,iss:"https://securetoken.google.com/"+projectId,email_verified:true,auth_time:sec-30,iat:sec-10,exp:sec+300,firebase:{}});
+ const token="Bearer aaa.bbb.ccc",other="Bearer xxx.yyy.zzz";
+ let verifies=0;
+ const service=createWorkspaceAdminService({enabled:true,projectId,releaseId,rulesDigest,db:admin,FieldValue,Timestamp:AdminTimestamp,now:()=>clock,verifyIdToken:async(value,revoked)=>{assert.equal(revoked,true);verifies++;if(value==="aaa.bbb.ccc")return claims("alice");if(value==="xxx.yyy.zzz")return claims("bob");throw Error("Invalid");}});
+ const call=(method,args=[],credential=token,extra={})=>service.dispatch(credential,JSON.stringify({scope,method,args,...extra}));
+ try{
+  await admin.doc("users/alice").set({displayName:"Fixture"});
+  await root.update({workspaceActivationId:"activation"});
+  await assert.rejects(call("readTree"),e=>e.code==="READ_ONLY");
+  await control.set({enabled:true,releaseId,rulesDigest});
+  await assertFails(setDoc(doc(owner,"workspaceServiceControl","release"),{enabled:true,releaseId,rulesDigest}));
+  await assert.rejects(call("readTree",[],other),e=>e.code==="NOT_FOUND");
+  await assert.rejects(call("readTree",[],token,{uid:"bob"}),e=>e.code==="INVALID");
+  assert.equal((await call("readTree")).emulatorOnly,false);
+  const op={operationId:"service-save",blockId:"x",expectedRevision:1,payload:{content:[{text:"Reflexión persistente"}]}};
+  assert.equal((await call("saveBlock",[op])).status,"confirmed");
+  assert.equal((await call("saveBlock",[op])).replayed,true);
+  assert.equal((await call("readPage",["a"])).blocks[0].payload.content[0].text,"Reflexión persistente");
+  await control.update({enabled:false});
+  await assert.rejects(call("saveBlock",[{...op,operationId:"closed",expectedRevision:2}]),e=>e.code==="READ_ONLY");
+  assert.equal((await read("wsBlocks","x")).revision,2);
+  assert.ok(verifies>=6);
+ }finally{await admin.terminate();}
+});
