@@ -2,6 +2,16 @@ import {decodeProjectArchive} from "./project-archive.js";
 import {planDurableProjectMaterialization} from "./durable-project-materialization.js";
 import {repositoryFail as fail,equalRepositoryPayload as equal} from "./workspace-repository-contract.js";
 
+// Errors from codecs, allocators or the injected port may contain private
+// document contents or SDK paths. Expose only a bounded code and fixed text.
+const safeCodes=new Set(["INVALID","UNSUPPORTED","LIMIT","UNAUTHENTICATED","NOT_FOUND","CONFLICT","READ_ONLY","SESSION_ENDED","ACK_UNKNOWN","UNAVAILABLE"]);
+function publicCode(error,fallback){
+ try{return safeCodes.has(error?.code)?error.code:fallback;}catch{return fallback;}
+}
+function privateFailure(code){
+ fail(code,code==="ACK_UNKNOWN"?"Confirmación de restauración incierta.":code==="SESSION_ENDED"?"Consulta de escritura cerrada.":"Operación de respaldo no disponible; revise la solicitud.");
+}
+
 // One outstanding identity per trusted account owner. No archive, title,
 // credentials, browser storage or automatic replay. Retain only in memory.
 const validId=v=>typeof v==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(v)&&!/^__.*__$/.test(v);
@@ -51,11 +61,15 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
    const d=decodeProjectArchive(a.text).data;
    if(a.environment!=="emulator"||a.confirmedOnly!==true||d.schemaVersion!==2||!equal(d.scope,source.scope)||d.workspace.pending.length||d.workspace.uncertain!==null)fail("INVALID","Captura durable incompatible.");
    return {text:a.text};
-  }catch(error){guard();throw error;}
+  }catch(error){guard();privateFailure(publicCode(error,"UNAVAILABLE"));}
   finally{if(!closed)state="idle";}
  }
  function prepare(text,title){
   idle();
+  try{return prepareReview(text,title);}
+  catch(error){guard();privateFailure(publicCode(error,"INVALID"));}
+ }
+ function prepareReview(text,title){
   if(typeof title!=="string"||!title.trim()||title!==title.trim()||title.length>240)fail("INVALID","Título de destino requerido.");
   const scope={scopeKind:"project",projectId:allocateProjectId()},operationId=allocateOperationId();
   if(typeof operationId!=="string"||!/^[A-Za-z0-9_-]{1,128}$/.test(operationId)||/^__.*__$/.test(operationId))fail("INVALID","Identidad de restauración inválida.");
@@ -90,11 +104,11 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
    // A transport failure may happen after commit. Only an explicit
    // pre-commit rejection is safe to discard; never allocate another target
    // when confirmation is unknown.
-   state=["INVALID","UNSUPPORTED","LIMIT","UNAUTHENTICATED","NOT_FOUND","CONFLICT"].includes(error?.code)&&!wasUncertain? "review":"uncertain";
+   const code=publicCode(error,"ACK_UNKNOWN");
+   state=["INVALID","UNSUPPORTED","LIMIT","UNAUTHENTICATED","NOT_FOUND","CONFLICT"].includes(code)&&!wasUncertain?"review":"uncertain";
    // The port contract reports a definitive conflict only before staging.
-   if(error?.code==="ACK_UNKNOWN"||!error?.code)state="uncertain";
    if(state==="review"){recovery.settle(handle);handle=null;}
-   throw error;
+   privateFailure(state==="uncertain"&&code==="UNAVAILABLE"?"ACK_UNKNOWN":code);
   }
  }
  async function reconcile(){
@@ -111,7 +125,7 @@ export function createDurableProjectWritingSession({port,actor,sourceRequest,all
       !["commitObserved","unknown"].includes(result.status))fail("ACK_UNKNOWN","Consulta de restauración no verificable.");
    if(result.status==="commitObserved"){recovery.settle(pending);state="idle";}
    return Object.freeze({status:result.status,scope:pending.scope});
-  }catch(error){guard();throw error;}
+  }catch(error){guard();privateFailure(publicCode(error,"UNAVAILABLE"));}
   finally{if(!closed&&state==="reconciling")state="recovery";}
  }
  function cancel(){guard();if(state!=="review")return false;request=null;review=null;state=recovery.pending?"recovery":"idle";return true;}

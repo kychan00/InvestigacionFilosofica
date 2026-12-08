@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {capturePersistedProjectArchive} from "../js/workspace/application/durable-project-archive.js";
 import {decodeProjectArchive} from "../js/workspace/application/project-archive.js";
 import {prepareSyntheticProjectRestore} from "../js/workspace/application/project-restore.js";
@@ -239,4 +240,50 @@ test("revoked read-only reconciliation cannot clear or publish pending identity"
  const s=writingSession({capture:async()=>{},restore:async()=>{},inspectRestore:p=>new Promise(resolve=>{finish=()=>resolve({environment:"emulator",...p,status:"commitObserved"});})},{recovery,signal:life.signal});
  const pending=s.reconcile();life.abort();finish();
  await assert.rejects(pending,{code:"SESSION_ENDED"});assert.equal(recovery.pending,handle);
+});
+
+test("archive session never exposes raw private errors, details or unknown SDK codes",async()=>{
+ const marker="PRIVATE-MARKER-13B3",source=capture(fixture()),recovery=createDurableRestoreRecovery(uid);
+ const secret=code=>Object.assign(Error(marker,{cause:Error(marker)}),{code,details:{body:marker}});
+ const clean=(code)=>error=>{
+  assert.equal(error.code,code);
+  assert.equal(error.cause,undefined);assert.equal(error.details,undefined);
+  assert.ok(!String(error).includes(marker));assert.ok(!String(error.stack).includes(marker));assert.ok(!JSON.stringify(error).includes(marker));return true;
+ };
+ const s=writingSession({capture:async()=>{throw secret(marker);},restore:async()=>{throw secret(marker);}},{recovery});
+ await assert.rejects(s.capture(),clean("UNAVAILABLE"));
+ s.prepare(source.text,"Copia");await assert.rejects(s.confirm({confirmed:true}),clean("ACK_UNKNOWN"));
+ assert.equal(s.state,"uncertain");s.close();
+ const fresh=writingSession({capture:async()=>source,restore:async()=>{},inspectRestore:async()=>{throw secret("NOT_FOUND");}},{recovery});
+ await assert.rejects(fresh.reconcile(),clean("NOT_FOUND"));assert.ok(recovery.pending);fresh.close();
+ const malformed=writingSession({capture:async()=>source,restore:async()=>{}},{allocateId:()=>{throw secret(marker);}});
+ assert.throws(()=>malformed.prepare(source.text,"Copia"),clean("INVALID"));assert.equal(malformed.state,"idle");malformed.close();
+});
+
+test("definitive restore error retains bounded code without private diagnostic",async()=>{
+ const recovery=createDurableRestoreRecovery(uid),source=capture(fixture());
+ const s=writingSession({capture:async()=>source,restore:async()=>{throw Object.assign(Error("Private source text"),{code:"CONFLICT",metadata:{body:"Private source text"}});}},{recovery});
+ s.prepare(source.text,"Copia");
+ await assert.rejects(s.confirm({confirmed:true}),error=>error.code==="CONFLICT"&&!String(error).includes("Private source text")&&error.metadata===undefined);
+ assert.equal(recovery.pending,null);assert.equal(s.state,"review");s.close();
+});
+
+test("reviewed archive surfaces have no direct telemetry, browser storage or generic network sinks",async()=>{
+ const paths=[
+  "js/workspace/application/durable-project-archive.js",
+  "js/workspace/application/durable-project-materialization.js",
+  "js/workspace/application/durable-project-restore.js",
+  "js/workspace/application/project-archive.js",
+  "js/workspace/application/project-restore.js",
+  "js/workspace/application/workspace-backup.js",
+  "js/workspace/application/durable-project-writing-session.js",
+  "js/workspace/components/project-writing-view.js",
+  "scripts/qa/firebase-emulator/workspace-project-archive-emulator.mjs"
+ ];
+ // Directed source tripwire, not a proof of absence of indirect sinks.
+ const sink=/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|localStorage|sessionStorage|indexedDB|console|analytics|telemetry|postMessage|BroadcastChannel|caches)\b/i;
+ for(const path of paths){
+  const source=await readFile(new URL("../"+path,import.meta.url),"utf8");
+  assert.ok(!sink.test(source),"Review new direct private-data sink in "+path);
+ }
 });
