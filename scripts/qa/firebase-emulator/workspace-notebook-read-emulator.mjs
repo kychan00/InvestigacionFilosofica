@@ -38,4 +38,3 @@ export async function openNotebookEmulatorHarness(projectId){
  }
  return Object.freeze({env,connect,async close(){if(closed)return;closed=true;for(const driver of [...drivers])driver.revoke();await env.cleanup();}});
 }
-

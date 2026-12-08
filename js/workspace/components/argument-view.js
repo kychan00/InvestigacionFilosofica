@@ -20,13 +20,13 @@ export function createArgumentView({register,concepts,readProjection,allocateId,
   owner.listen(node,"compositionstart",()=>{composing.add(node);syncComposition();});
   owner.listen(node,"compositionend",()=>{composing.delete(node);syncComposition();});return node;
  };
- const type=select("Tipo argumental",[["position","Posiciones"],["argument","Argumentos, objeciones y respuestas"]]);
+ const type=select("Tipo argumental",[["position","Posiciones"],["argument","Argumentos"]]);
  const records=select("Registro argumental",[]),revision=select("Revisión argumental",[]);
  const content=E("div",{className:"if-ws-concept-content"}),feedback=E("p",{attrs:{role:"status","aria-live":"polite"}});
  const add=button({label:"Nueva posición",variant:"primary",onPress:()=>open(null)});
  const edit=button({label:"Editar formulación argumental",onPress:()=>{if(selected)open(register.get(kind,selected));}});
  const element=E("section",{className:"if-ws-protocol-view if-ws-concept-view",attrs:{"aria-label":"Posiciones y argumentos"},children:[
-  E("h2",{text:"Posiciones y argumentos"}),E("p",{className:"if-ws-kicker",text:"Datos ficticios · relaciones declaradas, no inferidas. Conclusión y premisas opcionales."}),
+  E("h2",{text:"Posiciones y argumentos"}),E("p",{className:"if-ws-kicker",text:"Datos ficticios · argumentos, objeciones y respuestas con relaciones declaradas, no inferidas. Conclusión y premisas opcionales."}),
   field("Tipo argumental",type),field("Registro argumental",records),field("Consultar revisión",revision),
   E("div",{className:"if-ws-reading-actions",children:[add.element,edit.element]}),feedback,content]});
  const nullable=v=>v.trim()?v:null;

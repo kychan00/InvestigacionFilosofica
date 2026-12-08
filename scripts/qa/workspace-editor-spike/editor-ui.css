@@ -243,3 +243,15 @@ html[data-protocol="true"] .if-ws-protocol-view .if-ws-protocol-details{width:10
  html[data-protocol="true"] .if-ws-protocol-view{width:100%;min-width:0;max-width:100%;contain:inline-size;}
  html[data-protocol="true"] .if-ws-protocol-view .if-ws-reading-actions{align-items:stretch;max-width:100%;}
 }
+
+/* Keep the academic form's actual column independent of option intrinsic
+   width. Native selects retain all options; the chosen record is also
+   rendered below. No page-level overflow suppression. */
+html[data-protocol="true"] .if-ws-protocol-view :is(select,input,textarea){
+  min-inline-size:0;max-inline-size:100%;inline-size:100%;
+}
+@media(max-width:600px){
+  html[data-protocol="true"] .if-ws-protocol-view select{contain:inline-size;}
+  html[data-protocol="true"] .if-ws-protocol-view .if-ws-concept-content{display:block;inline-size:100%;}
+  html[data-protocol="true"] .if-ws-protocol-view .if-ui-button-label{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+}

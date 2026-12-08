@@ -21,7 +21,21 @@ try{
   const btn=name=>page.getByRole("button",{name,exact:true});
   const editor=page.locator(".if-ws-rich-document .tiptap");
   const nav=page.getByRole("navigation",{name:"Mesa de trabajo"});
-  const overflow=async()=>{const metrics=await page.evaluate(()=>{const root=document.documentElement,width=root.clientWidth,scroll=root.scrollWidth;if(scroll<=width+1)return {width,scroll};const candidates=[...document.querySelectorAll("body *")].map(n=>({n,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&(r.right>width+1||r.left<-1)).slice(0,30).map(({n,r})=>({tag:n.tagName,cls:typeof n.className==="string"?n.className.slice(0,140):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scroll:n.scrollWidth,client:n.clientWidth}));return {width,scroll,theme:document.querySelector("#spike")?.dataset.profileShell,light:document.querySelector("#spike")?.dataset.theme,path:location.pathname+location.search,candidates};});assert.ok(metrics.scroll<=metrics.width+1,"Horizontal overflow: "+JSON.stringify(metrics));};
+  const overflow=async()=>{
+    // Wait for the intended ResizeObserver -> animation-frame commit and
+    // subsequent layout. This is not an overflow retry or relaxed assertion.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+    const metrics=await page.evaluate(()=>{
+      const root=document.documentElement,width=root.clientWidth,scroll=root.scrollWidth;
+      if(scroll<=width+1)return {width,scroll};
+      const candidates=[...document.querySelectorAll("body *")].map(n=>({n,r:n.getBoundingClientRect()}))
+        .filter(({n,r})=>r.width>0&&(r.right>width+1||r.left<-1||n.scrollWidth>n.clientWidth+1))
+        .slice(0,45).map(({n,r})=>({tag:n.tagName,cls:typeof n.className==="string"?n.className.slice(0,140):"",left:Math.round(r.left),right:Math.round(r.right),width:Math.round(r.width),scroll:n.scrollWidth,client:n.clientWidth,overflow:getComputedStyle(n).overflowX}));
+      const split=[...document.querySelectorAll(".if-ui-split")].map(n=>({cls:n.className,width:n.clientWidth,scroll:n.scrollWidth}));
+      return {width,scroll,theme:document.querySelector("#spike")?.dataset.profileShell,light:document.querySelector("#spike")?.dataset.theme,path:location.pathname+location.search,candidates,split};
+    });
+    assert.ok(metrics.scroll<=metrics.width+1,"Horizontal overflow: "+JSON.stringify(metrics));
+  };
   await page.goto(base+"/shell");
   await nav.getByRole("button",{name:"Páginas",exact:true}).click();
   await page.getByLabel("Ámbito de páginas",{exact:true}).selectOption("project:demo-art");
@@ -519,6 +533,13 @@ try{
   await org.getByLabel("Reflexión",{exact:true}).fill("Cambio de perspectiva QA");
   await btn("Cerrar consulta").click();await org.getByLabel("Reflexión",{exact:true}).waitFor();
   assert.equal(await org.getByLabel("Reflexión",{exact:true}).inputValue(),"Cambio de perspectiva QA");
+  // A pending reflection vetoes moving the live node, not responsive wrapping.
+  const pendingReflection=await org.getByLabel("Reflexión",{exact:true}).elementHandle();
+  await page.setViewportSize({width:320,height:900});await overflow();
+  assert.equal(await org.getByLabel("Reflexión",{exact:true}).evaluate((n,p)=>n===p,pendingReflection),true);
+  assert.equal(await org.getByLabel("Reflexión",{exact:true}).inputValue(),"Cambio de perspectiva QA");
+  await page.setViewportSize({width:1440,height:900});await overflow();
+  await pendingReflection.dispose();
   await org.getByRole("button",{name:"Guardar reflexión",exact:true}).click();
   await org.locator('[data-journal-kind="reflection"]').getByText("Cambio de perspectiva QA",{exact:true}).waitFor();
   await org.getByRole("button",{name:"Tareas",exact:true}).click();

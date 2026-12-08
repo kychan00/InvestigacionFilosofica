@@ -28,8 +28,18 @@
   display: grid; gap: var(--if-ui-split-gap,16px); grid-template-columns: minmax(0,1fr);
   align-items: start;
 }
+/* A resize can precede the observer's next frame. Keep both slots reachable
+   even while the old split class is still present or a dirty guard vetoes
+   reparenting. Basis preserves the negotiated minimum on wide layouts;
+   wrapping makes compact layouts independent of stale JS measurements. */
 .if-ui-root .if-ui-split--split {
-  grid-template-columns: minmax(var(--if-ui-split-main-min,480px),1fr) minmax(var(--if-ui-split-side-min,320px),.65fr);
+  display: flex; flex-wrap: wrap; align-items: flex-start;
+}
+.if-ui-root .if-ui-split--split > .if-ui-split-main {
+  flex: 1 1 min(100%, var(--if-ui-split-main-min,480px));
+}
+.if-ui-root .if-ui-split--split > .if-ui-split-side {
+  flex: .65 1 min(100%, var(--if-ui-split-side-min,320px));
 }
 .if-ui-root .if-ui-split--single { gap: 0; }
 @media (max-width: 600px) {

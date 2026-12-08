@@ -34,3 +34,12 @@ Diagnóstico y corrección estática:
 - WebKit: fallo de scrollWidth en matriz argumental (línea 442); log no identifica nodo ni ancho/tema. Reparación candidata: contener tamaños intrínsecos del contenido y controles nativos de vistas académicas mediante anchura acotada, flex vertical a 600px y contain:inline-size local, sin overflow:hidden ni relajar aserción. Smoke ahora informa dimensiones, ruta, tema, luminosidad y candidatos de desborde si vuelve a fallar. No se afirma causa DOM exacta ni solución verificada.
 
 Pendiente repetir bajo autorización explícita, sin merge/deploy. Los cambios no activan producción ni modifican reglas. El número de casos unitarios no aumenta.
+
+## Ronda 47945466565 — 0f23f9f (código de 3905a7a)
+
+Evidencia principal: 894/894 unitarios y 128/128 emulador, dependencias y dos jobs persistentes aprobados (5/7 jobs). UI Lab, Mobile UI y Private notebook incidentales aprobados; Core health pasó regresión determinista pero falló git diff --check por línea vacía al EOF de workspace-notebook-read-emulator.mjs:41. Ambos editores fallaron solo por ancho a 320px:
+- Chromium avanzó A13 y A14 (registro de reflexión, tarea y cambio de estado); línea 538, organización: scroll 832, columna principal 480px. CSS split anterior mantenía mínimos 480+320+gap mientras ResizeObserver todavía no había aplicado transición, o si se veta cambio con edición pendiente. Se cambia la variante split a flex-wrap con bases min(100%, mínimo), mantiene proporción 1/.65 y apila sin mover nodos. Sin ocultar contenido. Nuevo escenario comprueba desbordamiento y misma instancia de reflexión pendiente al reducir y ampliar.
+- WebKit: scroll 347/client 320, default/light, atlas=1, línea 442 en historial argumental; ningún rectángulo fuera del viewport. No se identifica nodo exacto. Se acota tamaño intrínseco de selects, acorta etiqueta de categoría sin retirar opciones ni información y habilita diagnóstico de scroll interno. La medición del smoke se realiza después de tres frames para observar el ciclo ResizeObserver/rAF, con la misma aserción única y tolerancia 1px; no reintento ni espera por éxito.
+- Se elimina únicamente línea vacía EOF del fixture emulador. No se modifica seguridad, datos, política de aceptación o CI.
+
+Reparaciones candidatas sin ejecución. Mantener gates G6/G7/G-S2/G-S3 pendientes. Próxima validación solo por autorización explícita.
