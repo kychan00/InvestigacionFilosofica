@@ -1,0 +1,93 @@
+rules_version = '2';
+// RELEASE CANDIDATE. Not referenced by active firebase.json.
+// All Workspace V1 page/block/history writes must use the trusted service.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.email_verified == true;
+    }
+    // External service-only fence survives deletion of users/{uid}.
+    // Reads retain their prior policy; all allowed client writes need this.
+    function ownerWrite(uid) {
+      return owner(uid) && !exists(/databases/$(database)/documents/workspaceAccountLifecycle/$(uid));
+    }
+    function safeId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{1,128}$')
+        && !id.matches('^__.*__$') && !(id in ['constructor', 'prototype']);
+    }
+    function counter(n) {
+      return n is int && n >= 1 && n <= 9007199254740991;
+    }
+    function marked(d) { return d.keys().hasAny(['workspaceVersion', 'treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','workspaceRestoreDigest','workspaceRestoreOperationId','purgeOperationId']); }
+    function notPurging(d) { return d.get('purging', false) == false && d.get('status', '') != 'purging'; }
+    function notDeleting(d) { return d.get('deleting', false) == false; }
+    function noProjectLifecycle(uid,pid) {
+      let key = 'project-' + pid;
+      return !exists(/databases/$(database)/documents/users/$(uid)/workspaceLifecycle/$(key));
+    }
+    function noPersonalLifecycle(uid) {
+      return !exists(/databases/$(database)/documents/users/$(uid)/workspaceLifecycle/personal);
+    }
+    function legacyProjectCreate(d) {
+      return !marked(d) && !d.keys().hasAny(['purging']) && notDeleting(d) && notPurging(d);
+    }
+    function projectUpdate(old, next) {
+      return notPurging(old) && notPurging(next)
+        && !next.diff(old).affectedKeys().hasAny(['workspaceVersion','treeRevision','lastTreeOperationId','lastTreePageId','workspaceActivationId','workspaceActivatedAt','workspaceRestoreDigest','workspaceRestoreOperationId','purgeOperationId','purging'])
+        && (marked(old) ? notDeleting(old) && notDeleting(next) :
+          (old.get('deleting', false) == true
+            ? next.get('deleting', false) == true && next.diff(old).affectedKeys().hasOnly(['deleting','updatedAt'])
+            : next.get('deleting', false) in [true,false]));
+    }
+    function legacyChild(kind) {
+      return kind in ['subprojects','authors','notes','noteBoards','noteLinks'];
+    }
+    function legacyWritable(uid,pid) {
+      let p = getAfter(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data;
+      // Legacy paused/archived editing is intentionally unchanged.
+      return notDeleting(p) && notPurging(p);
+    }
+    function legacyDeletable(uid,pid) {
+      let p = get(/databases/$(database)/documents/users/$(uid)/projects/$(pid)).data;
+      return notPurging(p) && (notDeleting(p) || !marked(p));
+    }
+    match /users/{uid} {
+      // Keep legacy profile merge behavior unless account fence exists.
+      allow get: if owner(uid);
+      allow create,update: if ownerWrite(uid);
+      allow delete: if false;
+      match /{kind}/{entryId} {
+        allow read: if owner(uid) && kind in ['library','workBibliographies','savedAuthors','authorIdentityDecisions'];
+        allow write: if ownerWrite(uid) && kind in ['library','workBibliographies','savedAuthors','authorIdentityDecisions'];
+      }
+      match /projects/{pid} {
+        allow read: if owner(uid);
+        allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyProjectCreate(request.resource.data);
+        allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && projectUpdate(resource.data,request.resource.data);
+        allow delete: if ownerWrite(uid) && noProjectLifecycle(uid,pid) && !marked(resource.data) && notPurging(resource.data)
+          && resource.data.get('deleting',false) == true;
+        match /{kind}/{entryId} {
+          allow read: if legacyChild(kind) && owner(uid);
+          allow create,update: if legacyChild(kind) && ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyWritable(uid,pid);
+          allow delete: if legacyChild(kind) && ownerWrite(uid) && noProjectLifecycle(uid,pid) && legacyDeletable(uid,pid);
+        }
+        // Disjoint from legacyChild: overlapping allow would bypass protection.
+        // No client enrollment or reading CAS yet.
+        match /works/{entryId} {
+          allow read: if owner(uid);
+          allow create: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyWritable(uid,pid) && !request.resource.data.keys().hasAny(['wsReading']);
+          allow update: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyWritable(uid,pid)
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['wsReading']);
+          allow delete: if ownerWrite(uid) && noProjectLifecycle(uid,pid)
+            && legacyDeletable(uid,pid);
+        }
+      }
+      // No direct SDK access to workspace roots, pages, blocks, receipts,
+      // lifecycle markers or future academic collections.
+    }
+    match /{document=**} { allow read,write: if false; }
+  }
+}

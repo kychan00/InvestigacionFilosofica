@@ -6,7 +6,7 @@ import {createButton} from "../../shared/ui/button.js";
 import {createStateView} from "../../shared/ui/state-view.js";
 import {createPersistentPagesView} from "../features/persistent-pages.js";
 
-export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null,openPages=null},doc=globalThis.document){
+export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null,openPages=null,richFactory=null},doc=globalThis.document){
  const reader=createProfileResearchReader({ownerUid,signal,isCurrent,readCollection,readDocument});
  const projects=await reader.listProjects(signal);
  if(signal.aborted||!isCurrent())throw Error("Private consultation unavailable");
@@ -54,7 +54,7 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
    const data=await reader.list("library",null,ctx.signal);
    return typeof openLegacy==="function"?{...data,items:[{manage:true},...data.items]}:data;
   },(w,button)=>w.manage?article("Biblioteca original",[legacy(button,"library",null,"Organizar biblioteca")]):work(w)),
-  ...(typeof openPages==="function"?{pages:ctx=>createPersistentPagesView({context:ctx,openSession:openPages,contextLabel:projectLabel(ctx.projectId),ownerSignal:signal},doc)}:{}),
+  ...(typeof openPages==="function"?{pages:ctx=>createPersistentPagesView({context:ctx,openSession:openPages,contextLabel:projectLabel(ctx.projectId),ownerSignal:signal,richFactory},doc)}:{}),
   ...(projects.items.length?{
    document:ctx=>view(ctx,()=>reader.list("works",ctx.projectId,ctx.signal),work,projectLabel(ctx.projectId)),
    notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note,projectLabel(ctx.projectId))

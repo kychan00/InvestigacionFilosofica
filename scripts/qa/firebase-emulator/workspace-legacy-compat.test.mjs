@@ -5,8 +5,9 @@ import {initializeTestEnvironment,assertSucceeds,assertFails} from "@firebase/ru
 import {doc,collection,getDoc,getDocs,setDoc,updateDoc,serverTimestamp,deleteDoc,deleteField,writeBatch,Timestamp} from "firebase/firestore";
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const root=new URL("../../../",import.meta.url);
-const rules=await readFile(new URL("./workspace-candidate.rules",import.meta.url),"utf8");
-const env=await initializeTestEnvironment({projectId:"demo-workspace-legacy-compat",firestore:{rules}});
+const release=process.env.WORKSPACE_RELEASE_LEGACY==="1";
+const rules=await readFile(new URL(release?"../../../server/workspace/firestore-release.rules":"./workspace-candidate.rules",import.meta.url),"utf8");
+const env=await initializeTestEnvironment({projectId:release?"demo-workspace-release-legacy":"demo-workspace-legacy-compat",firestore:{rules}});
 const owner=env.authenticatedContext("alice",{email_verified:true}).firestore();
 const outsider=env.authenticatedContext("bob",{email_verified:true}).firestore();
 const auth={currentUser:{uid:"alice",emailVerified:true}};
@@ -127,7 +128,10 @@ test("real legacy deleteProject stops before sweep when workspace marker exists"
  assert.equal((await getDoc(project(p))).data().workspaceVersion,1);
  assert.equal((await getDoc(project(p,"works",w.id))).exists(),true);
  assert.equal((await getDoc(project(p,"notes",n))).exists(),true);
- assert.equal((await getDoc(project(p,"wsPages","a"))).exists(),true);
+ if(release){
+  await assertFails(getDoc(project(p,"wsPages","a")));
+  await env.withSecurityRulesDisabled(async ctx=>assert.equal((await getDoc(doc(ctx.firestore(),"users",uid,"projects",p,"wsPages","a"))).exists(),true));
+ }else assert.equal((await getDoc(project(p,"wsPages","a"))).exists(),true);
 });
 test("real legacy deleteProject sweeps unmarked project but keeps library",async()=>{
  const p=await fresh(),saved=await data.saveLibraryWork(uid,work,{privateOnly:true}),w=await data.attachWorkToProject(uid,p,saved);

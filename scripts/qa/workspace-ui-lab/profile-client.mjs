@@ -1,6 +1,7 @@
 import {createProfileResearchComposition} from "/js/workspace/application/profile-research-composition.js";
 import {createProfileWorkspaceLifetime} from "/js/workspace/application/profile-workspace-lifetime.js";
 const target=document.getElementById("shell-mount"),status=document.getElementById("profile-status");
+const richFactory=location.pathname==="/profile-rich"?(await import("/vendor/workspace/editor-v1.js")).createTiptapEditorUI:null;
 const alice={uid:"alice",emailVerified:true},bob={uid:"bob",emailVerified:true};
 let user=alice,release=null;
 const stores=new Map();
@@ -15,6 +16,7 @@ function fixtureSession(uid,scope){
 const life=createProfileWorkspaceLifetime({enabled:true,getCurrentUser:()=>user,target,
  verify:async u=>({claims:{sub:u.uid,email_verified:true},expirationTime:new Date(Date.now()+600000).toISOString()}),
  createComposition:ctx=>createProfileResearchComposition({...ctx,isCurrent:()=>user?.uid===ctx.ownerUid&&!ctx.signal.aborted,
+  richFactory,
   openPages:({scope})=>fixtureSession(ctx.ownerUid,scope),
   readDocument:async path=>({id:path.at(-1),status:"active"}),
   readCollection:async path=>{

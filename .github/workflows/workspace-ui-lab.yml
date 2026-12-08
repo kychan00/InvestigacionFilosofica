@@ -36,6 +36,10 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/workspace-browser" --no-save --package-lock=false playwright@1.56.1
           "$RUNNER_TEMP/workspace-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - name: Build the reviewed editor distribution
+        run: |
+          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          node scripts/qa/workspace-editor-spike/build-release.mjs
       - name: Exercise real browser surfaces
         env:
           WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser

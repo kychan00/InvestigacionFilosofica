@@ -352,6 +352,31 @@ try {
     await page.getByText("Perfil retirado",{exact:true}).waitFor();
     assert.equal(await text.count(),0);
   });
+  await runCase("Release bundle mounts Tiptap in profile and saves canonical content",async()=>{
+    await page.setViewportSize({width:1440,height:900});
+    await page.goto(base+"/profile-rich");
+    await page.getByText("Perfil listo",{exact:true}).waitFor();
+    await btn("Ver proyectos").click();
+    const project=page.locator("article").filter({has:page.getByRole("heading",{name:"Proyecto Alfa",exact:true})});
+    await project.getByRole("button",{name:"Escribir páginas",exact:true}).click();
+    await page.getByText("Seleccione o cree una página.",{exact:true}).waitFor();
+    await page.getByLabel("Título de la nueva página").fill("Ensayo");
+    await btn("Nueva página").click();
+    await page.getByText("Página creada y confirmada.",{exact:true}).waitFor();
+    await btn("Insertar bloque").click();
+    await page.getByText("Estructura guardada.",{exact:true}).waitFor();
+    const editor=page.locator(".if-ws-rich-editor .tiptap");
+    await editor.waitFor();
+    await editor.click();await page.keyboard.insertText("La razón y la experiencia");
+    await btn("Guardar cambios").click();
+    await page.getByText("Cambios guardados y confirmados.",{exact:true}).waitFor();
+    await btn("Regresar").click();
+    await project.getByRole("button",{name:"Escribir páginas",exact:true}).click();
+    await btn("Ensayo").click();await editor.waitFor();
+    assert.equal((await editor.textContent()).trim(),"La razón y la experiencia");
+    await page.setViewportSize({width:320,height:800});await noOverflow();
+    await btn("Cerrar sesión ficticia").click();assert.equal(await editor.count(),0);
+  });
   await runCase("No runtime exceptions or external requests",async()=>{
     assert.deepEqual(errors,[]);
     assert.deepEqual(outbound,[]);

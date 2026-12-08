@@ -24,6 +24,7 @@ export function createWorkspaceAdminService({enabled=false,projectId,releaseId,r
  if(typeof releaseId!=="string"||!/^[a-zA-Z0-9_-]{1,128}$/.test(releaseId)||typeof rulesDigest!=="string"||!/^[a-f0-9]{64}$/.test(rulesDigest)||
     !db||typeof db.runTransaction!=="function"||typeof db.doc!=="function"||typeof db.collection!=="function"||typeof FieldValue?.serverTimestamp!=="function"||typeof Timestamp!=="function")throw TypeError("Explicit Admin service configuration required");
  const identity=createTrustedRequestIdentity({projectId,verifyIdToken,now});
+ if(db.projectId!==undefined&&db.projectId!==projectId)throw TypeError("Firestore project mismatch");
  const dto=v=>v instanceof Timestamp?{seconds:v.seconds,nanoseconds:v.nanoseconds}:Array.isArray(v)?v.map(dto):v&&typeof v==="object"?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,dto(x)])):v;
  function boundTransaction(actor,scope,{activation=false}={}){
   const root=workspaceDocumentPath(actor.uid,scope,"wsPages","service").slice(0,-2);

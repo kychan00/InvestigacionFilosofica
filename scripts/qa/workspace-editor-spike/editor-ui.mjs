@@ -9,9 +9,9 @@ import {richBlockContext} from "../../../js/workspace/application/rich-editor-ac
 import {mountEditable} from "./tiptap.mjs";
 const types=[["paragraph","Párrafo"],["heading","Encabezado"],["list","Lista"],["quoteText","Cita informal"],["todo","Tarea"],["divider","Separador"]];
 const marks=[["bold","Negrita","B"],["italic","Cursiva","I"],["underline","Subrayado","U"],["strike","Tachado","S"],["code","Código","<>"],["subscript","Subíndice","x₂"],["superscript","Superíndice","x²"]];
-export function createTiptapEditorUI({model,allocateId,references,onOpenReference,onConsultBlock=null,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null},doc=globalThis.document){
+export function createTiptapEditorUI({model,allocateId,references,onOpenReference,onConsultBlock=null,contentOnly=false,onStructure=null,notebookCitation=null,unifiedCatalog=null,onEditorStatus=()=>{},onCandidate=null,persistentProfile=false},doc=globalThis.document){
   const E=(tag,props)=>el(tag,props,doc),life=createScopeLifecycle();
-  const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":"Editor enriquecido experimental"}});
+  const element=E("section",{className:"if-ws-rich-editor",attrs:{"aria-label":persistentProfile?"Editor enriquecido":"Editor enriquecido experimental"}});
   const toolbar=E("div",{className:"if-ws-editor-tools if-ws-rich-toolbar",attrs:{"aria-label":"Formato y edición"}});
   const actions=E("div",{className:"if-ws-editor-tools",attrs:{hidden:true,"aria-label":"Acciones del bloque activo"}});
   const recovery=E("section",{className:"if-ws-editor-recovery",attrs:{hidden:true,"aria-label":"Recuperar borrador enriquecido"}});
@@ -199,7 +199,7 @@ export function createTiptapEditorUI({model,allocateId,references,onOpenReferenc
   const compositionSlot=E("div",{attrs:{hidden:true},children:[finishComposition.element]});
   recovery.append(E("p",{text:"Edición rechazada. Se conserva el primer candidato JSON; copie lo necesario antes de descartarlo."}),rejected,copyDraft.element,discard.element);
   const syncSlot=E("div",{attrs:{hidden:true},children:[resync.element]});
-  element.append(E("p",{className:"if-ws-kicker",text:contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,structureHint,...(picker?[picker.element]:[]),...(unifiedPicker?[unifiedPicker.element]:[]),...(citationPanel?[citationPanel]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
+  element.append(E("p",{className:"if-ws-kicker",text:persistentProfile?"Escriba y guarde sus cambios en la investigación.":contentOnly?"Laboratorio Tiptap · contenido ficticio · guardado en emulador":"Laboratorio Tiptap · datos ficticios · cambios solo en memoria"}),toolbar,linkPanel,insertion,structureHint,...(picker?[picker.element]:[]),...(unifiedPicker?[unifiedPicker.element]:[]),...(citationPanel?[citationPanel]:[]),actions,listTools,headingTools,archiveSlot,feedback,recovery,syncSlot,compositionSlot,host);
   function refresh(){
     if(!mounted)return;
     const blocked=mounted.blocked,structuralBlocked=blocked||structureBlocked,c=context(),s=mounted.editor.state.selection;

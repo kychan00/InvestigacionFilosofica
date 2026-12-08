@@ -10,6 +10,8 @@ const routes = new Map([
   ["/lab.css", lab + "lab.css"],
   ["/shell-client.js", lab + "shell-client.mjs"],
   ["/profile-client.js", lab + "profile-client.mjs"],
+  ["/vendor/workspace/editor-v1.js","vendor/workspace/editor-v1.js"],
+  ["/css/workspace/editor.css","css/workspace/editor.css"],
   ...["features/profile-shell","application/profile-research-composition","application/profile-research-reader","application/profile-workspace-lifetime","features/persistent-pages","application/block-save-controller","application/workspace-repository-contract"].map(n=>["/js/workspace/"+n+".js","js/workspace/"+n+".js"]),
   ["/js/research-notes-model.js","js/research-notes-model.js"],
   ["/shell-fixture.js", lab + "shell-fixture.mjs"],
@@ -45,6 +47,7 @@ export function createLabServer() {
     if (req.url === "/") return respond(200,html,"text/html; charset=utf-8");
     if (req.url === "/shell") return respond(200,shellHtml,"text/html; charset=utf-8");
     if (req.url === "/profile") return respond(200,profileHtml,"text/html; charset=utf-8");
+    if (req.url === "/profile-rich") return respond(200,profileHtml.replace("</head>",'<link rel="stylesheet" href="/css/workspace/editor.css"></head>'),"text/html; charset=utf-8");
     const relative=routes.get(req.url);
     if (!relative) return respond(404,"Not in lab allowlist");
     try {

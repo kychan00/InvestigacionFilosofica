@@ -14,7 +14,7 @@ import {equalRepositoryPayload as equal} from "../application/workspace-reposito
 
 // Compose the existing model, editor and save controller over the same
 // repository contract as the persistent emulator. No local data substitute.
-export function createPersistentPagesView({context,openSession,contextLabel,ownerSignal,allocateId=()=>crypto.randomUUID()},doc=globalThis.document){
+export function createPersistentPagesView({context,openSession,contextLabel,ownerSignal,richFactory=null,allocateId=()=>crypto.randomUUID()},doc=globalThis.document){
  const life=createScopeLifecycle(),renderLife=createScopeLifecycle(),editorLife=createScopeLifecycle();
  life.addCleanup(()=>renderLife.dispose());life.addCleanup(()=>editorLife.dispose());
  const E=(tag,props)=>el(tag,props,doc),scope=context.projectId?{scopeKind:"project",projectId:context.projectId}:{scopeKind:"personal"};
@@ -58,6 +58,7 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   activate.update({disabled:busy||!needsActivation});
   create.update({disabled:busy||uncertain||!writable||dirty});
   sub.update({disabled:busy||uncertain||!writable||dirty||!active});
+  active?.ui?.setStructureBlocked?.(dirty||busy||uncertain);
   editorSlot.inert=busy;title.update({disabled:busy||!writable});template.disabled=busy||!writable;
  }
  async function run(fn,{mutation=false}={}){
@@ -80,13 +81,24 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   if(!live())return;
   const model=modelFor(snapshot);
   clearEditor();
-  const state={snapshot,model,ui:null,controller:null};active=state;
+  const state={snapshot,model,ui:null,controller:null,candidate:null};active=state;
   editorSlot.append(E("h3",{text:snapshot.page.title}));
   if(snapshot.writable&&snapshot.visible&&!model.readOnly){
    state.controller=createBlockSaveController({session:{saveBlock:op=>session.saveBlock(op),close(){}},scope,pageId:snapshot.page.id,confirmed:snapshot.blocks,allocateOperationId:allocateId});
    state.controller.setAutoSaveEnabled(false);
-   state.ui=createNativeBlockEditor({model,allocateId,onStructure:intent=>void changeStructure(intent),onEditorStatus:()=>{if(active===state&&state.ui)refresh();}},doc);
-   editorLife.addCleanup(()=>state.ui.destroy());editorSlot.append(state.ui.element);
+   const options={model,allocateId,onStructure:intent=>void changeStructure(intent),onEditorStatus:()=>{if(active===state&&state.ui)refresh();}};
+   if(typeof richFactory==="function"){
+    try{
+     state.ui=richFactory({...options,contentOnly:true,persistentProfile:true,onCandidate:event=>{if(active===state&&live())state.candidate=event;}},doc);
+     editorSlot.append(state.ui.element);
+     if(state.ui.mount()!==true)throw Error("Editor no disponible");
+    }catch{
+     // Fallback only during initial mount, before any user interaction.
+     state.ui?.destroy();state.ui=null;
+    }
+   }
+   if(!state.ui){state.ui=createNativeBlockEditor(options,doc);editorSlot.append(state.ui.element);}
+   editorLife.addCleanup(()=>state.ui.destroy());
   }else editorSlot.append(E("p",{text:"Página de solo lectura."}),createBlockPreview(model,doc));
   refresh();
  }
@@ -120,13 +132,25 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
   const id=allocateId(),templateId=template.value,op={operationId:allocateId(),expectedTreeRevision:treeRevision,intent:{kind:"create",id,title:title.input.value.trim(),parentPageId,beforeId:null,templateId,icon:"page",blockIds:pageTemplate(templateId).sections.map(()=>allocateId())}};
   await run(async()=>{await session.mutateTree(op);uncertain=true;await loadTree();if(!live())return;const snapshot=await session.readPage(id);if(!live())return;install(snapshot);renderTree();uncertain=false;title.update({value:""});report("Página creada y confirmada.");},{mutation:true});
  }
+ function structuralIntent(i){
+  switch(i.kind){
+   case "insert":return {kind:"insert",newId:i.newId??allocateId(),type:i.type,beforeId:i.beforeId??null};
+   case "duplicate":return {kind:"duplicate",id:i.id,newId:i.newId??allocateId()};
+   case "split":return {kind:"split",id:i.id,newId:i.newId??allocateId(),offset:i.offset};
+   case "join":return {kind:"join",id:i.id,followingId:i.followingId};
+   case "move":return {kind:"move",id:i.id,beforeId:i.beforeId??null};
+   case "archive":case "restore":return {kind:i.kind,id:i.id};
+   case "convertSlash":return {kind:i.kind,id:i.id,type:i.type};
+   default:throw Error("Operación no disponible");
+  }
+ }
  async function changeStructure(intent){
   if(!active?.controller||!canSuspend())return;
-  const state=active,op={operationId:allocateId(),pageId:state.snapshot.page.id,expectedStructureRevision:state.snapshot.structureRevision,expectedRevisions:state.model.snapshot().map(b=>({id:b.id,revision:state.controller.comparison(b.id).confirmed.revision})),intent};
+  const state=active,op={operationId:allocateId(),pageId:state.snapshot.page.id,expectedStructureRevision:state.snapshot.structureRevision,expectedRevisions:state.model.snapshot().map(b=>({id:b.id,revision:state.controller.comparison(b.id).confirmed.revision})),intent:structuralIntent(intent)};
   await run(async()=>{await session.mutateStructure(op);uncertain=true;const snapshot=await session.readPage(op.pageId);if(!live())return;install(snapshot);uncertain=false;report("Estructura guardada.");},{mutation:true});
  }
  async function saveChanges(retrying){
-  if(!active?.controller||uncertain||!active.ui.canSuspend()||createNativeEditorSession(active.model).pending)return;
+  if(!active?.controller||uncertain||!active.ui.isReady())return;
   const state=active;
   await run(async()=>{
    for(const b of state.model.snapshot()){
@@ -141,7 +165,7 @@ export function createPersistentPagesView({context,openSession,contextLabel,owne
  function showDraft(){
   if(!active?.controller)return;
   const native=createNativeEditorSession(active.model);
-  recovery.value=JSON.stringify({scope,pageId:active.snapshot.page.id,blocks:active.model.snapshot(),unapplied:native.pendingIds().map(id=>({id,text:native.value(id)}))},null,2);
+  recovery.value=JSON.stringify({scope,pageId:active.snapshot.page.id,blocks:active.model.snapshot(),unapplied:native.pendingIds().map(id=>({id,text:native.value(id)})),...(active.candidate?{candidate:active.candidate}:{})},null,2);
   recovery.hidden=false;recovery.focus();recovery.select();
  }
  let reviewed=null;
