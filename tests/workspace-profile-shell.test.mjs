@@ -58,15 +58,15 @@ test("profile appearance follows all four themes without replacing the active vi
  const parent=content.parent;
  for(const profileShell of ["default","territory","marginalia","observatory"])for(const theme of ["light","dark"]){
   assert.equal(shell.setAppearance({profileShell,theme}),true);
-  assert.deepEqual(shell.element.dataset,{profileShell,theme});
+  assert.deepEqual(shell.element.dataset,{profileShell,theme,route:"library"});
   assert.equal(content.parent,parent);assert.equal(content.isConnected,true);
   assert.equal(shell.state.route,"library");
  }
  assert.equal(made,1);assert.equal(retired,0);
  assert.equal(shell.setAppearance({profileShell:"unknown",theme:"system"}),true);
- assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light"});
+ assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light",route:"library"});
  controller.abort();assert.equal(retired,1);assert.equal(shell.setAppearance({profileShell:"territory",theme:"dark"}),false);
- assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light"});
+ assert.deepEqual(shell.element.dataset,{profileShell:"default",theme:"light",route:"library"});
 });
 
 test("retiring a view invalidates its navigation callback before provider destruction",()=>{
@@ -75,4 +75,20 @@ test("retiring a view invalidates its navigation callback before provider destru
  assert.equal(shell.mount(target),true);assert.equal(shell.navigate("library"),true);
  assert.equal(shell.back(),true);assert.equal(attempted,undefined);assert.equal(shell.state.route,"home");
  shell.destroy();
+});
+
+test("profile exit returns to the original profile only when the current page can close",()=>{
+ const {doc,target}=fixture(),controller=new AbortController();let exits=0,dirty=true;
+ const shell=createProfileWorkspaceShell({ownerUid:"alice",signal:controller.signal,onExit:()=>{exits++;},views:{pages(){return {element:doc.createElement("article"),canSuspend:()=>!dirty,destroy(){}};}}},doc);
+ const find=(node,label)=>node.attrs?.get("aria-label")===label?node:node.children.map(child=>find(child,label)).find(Boolean);
+ assert.equal(shell.mount(target),true);
+ const exit=find(shell.element,"Volver al perfil");
+ assert.ok(exit);
+ exit.dispatchEvent(new Event("click"));assert.equal(exits,1);
+ assert.equal(shell.navigate("pages"),true);
+ exit.dispatchEvent(new Event("click"));assert.equal(exits,1);
+ dirty=false;
+ exit.dispatchEvent(new Event("click"));assert.equal(exits,2);
+ controller.abort();
+ exit.dispatchEvent(new Event("click"));assert.equal(exits,2);
 });

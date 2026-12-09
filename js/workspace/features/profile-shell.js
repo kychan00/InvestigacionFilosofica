@@ -6,16 +6,23 @@ import {createShellNavigation} from "../navigation/shell-navigation.js";
 
 const labels=Object.freeze({home:"Mi mesa",recent:"Recientes",projects:"Proyectos",library:"Biblioteca",notebook:"Cuaderno",pages:"Páginas",document:"Documento"});
 const appearances=new Set(["default","territory","marginalia","observatory"]);
-const primary=Object.freeze([["projects","Organizar","Ver proyectos"],["library","Consultar","Consultar biblioteca"],["pages","Escribir","Consultar páginas"]]);
+const primary=Object.freeze([
+ ["projects","Proyectos","Organice sus preguntas, materiales y líneas de investigación.","Ver proyectos"],
+ ["library","Biblioteca","Vuelva a las obras que acompañan su trabajo.","Consultar biblioteca"],
+ ["pages","Páginas","Escriba y continúe sus ideas en un mismo lugar.","Consultar páginas"]
+]);
+const descriptions=Object.freeze({home:"Elija por dónde continuar su investigación.",recent:"Retome sus materiales más recientes.",projects:"Consulte sus investigaciones y abra sus materiales.",library:"Explore las obras guardadas en su archivo.",notebook:"Lea sus notas y citas en contexto.",pages:"Organice sus páginas y continúe escribiendo.",document:"Consulte los materiales de este proyecto."});
 // UI composition only. Factories are trusted application code, not a remote
 // payload or authorization proof. No fixture, SDK, editor or writes here.
-export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds=[],initialProject=null,appearance={}}={},doc=globalThis.document){
+export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds=[],initialProject=null,appearance={},onExit=null}={},doc=globalThis.document){
  if(typeof ownerUid!=="string"||!ownerUid||!signal||typeof signal.addEventListener!=="function"||typeof signal.aborted!=="boolean")throw new TypeError("Owner lifetime required");
  if(!views||typeof views!=="object"||Object.keys(views).some(k=>!Object.hasOwn(labels,k)||k==="home"||typeof views[k]!=="function"))throw new TypeError("Invalid view factories");
+ if(onExit!==null&&typeof onExit!=="function")throw new TypeError("Invalid profile exit");
  const allowedProjects=new Set(projectIds),factories=Object.freeze({...views}),navigation=createShellNavigation({projectIds,initialProject}),life=createScopeLifecycle();
  const E=(tag,options)=>el(tag,options,doc);
  const element=E("section",{className:"if-ui-root if-ws-shell if-ws-profile-shell",attrs:{"aria-label":"Mesa de Trabajo"}});
  const heading=E("h2",{className:"if-ws-title",text:labels.home,attrs:{tabindex:-1}});
+ const intro=E("p",{className:"if-ws-intro",text:descriptions.home});
  const notice=E("p",{className:"if-ws-preview",attrs:{role:"status","aria-live":"polite"}});
  const nav=E("nav",{className:"if-ws-nav",attrs:{"aria-label":"Navegación de Mesa de Trabajo"}});
  const slot=E("div",{className:"if-ws-view"});
@@ -35,23 +42,27 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
  };
  const back=button("Regresar",()=>goBack());
  const toggle=button("Mostrar navegación",()=>{const open=toggle.element.getAttribute("aria-expanded")!=="true";setMenu(open);});
+ const exit=onExit?button("Volver al perfil",()=>{if(live()&&canSuspend())onExit();}):null;
+ nav.id="if-ws-profile-nav";
+ toggle.element.setAttribute("aria-controls",nav.id);
  function setMenu(open){
   element.classList.toggle("if-ws-menu-open",open);
   toggle.element.setAttribute("aria-expanded",String(open));
   toggle.update({label:open?"Ocultar navegación":"Mostrar navegación"});
  }
  toggle.element.setAttribute("aria-expanded","false");
- const main=E("div",{className:"if-ws-main",children:[heading,back.element,slot]});
- element.append(E("header",{className:"if-ws-header",children:[E("strong",{className:"if-ws-brand",text:"Investigación Filosófica"}),toggle.element]}),notice,E("div",{className:"if-ws-layout",children:[nav,main]}));
+ const hero=E("div",{className:"if-ws-main-heading",children:[E("div",{className:"if-ws-main-heading-copy",children:[E("p",{className:"if-ws-kicker",text:"GABINETE DE INVESTIGACIÓN"}),heading,intro]}),back.element]});
+ const main=E("div",{className:"if-ws-main",children:[hero,slot]});
+ element.append(E("header",{className:"if-ws-header",children:[E("div",{className:"if-ws-identity",children:[E("span",{className:"if-ws-emblem",text:"Φ",attrs:{"aria-hidden":"true"}}),E("div",{children:[E("span",{className:"if-ws-overline",text:"INVESTIGACIÓN FILOSÓFICA"}),E("strong",{className:"if-ws-brand",text:"Mesa de Trabajo"})]})]}),E("div",{className:"if-ws-header-actions",children:[toggle.element,...(exit?[exit.element]:[])]})]}),notice,E("div",{className:"if-ws-layout",children:[E("aside",{className:"if-ws-sidebar",children:[E("p",{className:"if-ws-side-label",text:"SU ESCRITORIO"}),nav,E("p",{className:"if-ws-side-foot",text:"Lea · relacione · escriba"})]}),main]}));
  for(const route of Object.keys(labels).filter(k=>k==="home"||k!=="document"&&Object.hasOwn(factories,k))){
   const b=button(labels[route],()=>navigate(route));buttons.set(route,b);nav.appendChild(b.element);
  }
  function home(scope){
   const grid=E("div",{className:"if-ws-intentions"});
-  for(const [route,title,action] of primary){
+  for(const [route,title,description,action] of primary){
    if(!Object.hasOwn(factories,route))continue;
    const b=button(action,()=>navigate(route),scope);
-   const card=createCard({title,actions:b.element},doc);scope.addCleanup(()=>card.destroy());grid.appendChild(card.element);
+   const card=createCard({title,subtitle:description,content:E("div",{className:"if-ws-card-action",children:[b.element]})},doc);scope.addCleanup(()=>card.destroy());grid.appendChild(card.element);
   }
   if(!grid.childElementCount)grid.appendChild(E("p",{text:"Aún no hay consultas disponibles en esta sesión."}));
   return {element:grid,destroy(){}};
@@ -76,9 +87,11 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   active=next.view;viewLife=next.scope;
   slot.replaceChildren(active.element);
   heading.textContent=labels[navigation.state.route];
+  element.dataset.route=navigation.state.route;
+  intro.textContent=descriptions[navigation.state.route];
   back.element.hidden=!navigation.canGoBack;
   for(const [key,b] of buttons){if(key===navigation.state.route)b.element.setAttribute("aria-current","page");else b.element.removeAttribute("aria-current");}
-  notice.textContent=active.canSuspend?"":"Consulta de solo lectura.";setMenu(false);
+  notice.textContent=navigation.state.route==="home"||active.canSuspend?"":"Consulta de solo lectura.";setMenu(false);
   if(focus)heading.focus({preventScroll:true});
   return true;
  }
@@ -104,7 +117,7 @@ export function createProfileWorkspaceShell({ownerUid,signal,views={},projectIds
   if(closed)return;closed=true;mounted=false;
   signal.removeEventListener("abort",destroy);
   try{cleanup(active,viewLife);active=null;viewLife=null;life.dispose();}
-  finally{slot.replaceChildren();heading.textContent="";notice.textContent="";element.replaceChildren();element.remove();container=null;}
+  finally{slot.replaceChildren();heading.textContent="";intro.textContent="";notice.textContent="";element.replaceChildren();element.remove();container=null;}
  }
  function mount(target){
   if(closed||signal.aborted||mounted||target?.ownerDocument!==doc||!target.isConnected)return false;

@@ -6,7 +6,7 @@ import {createButton} from "../../shared/ui/button.js";
 import {createStateView} from "../../shared/ui/state-view.js";
 import {createPersistentPagesView} from "../features/persistent-pages.js";
 
-export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null,openPages=null,richFactory=null},doc=globalThis.document){
+export async function createProfileResearchComposition({ownerUid,signal,isCurrent,readCollection,readDocument,openLegacy=null,openProfileHome=null,openPages=null,richFactory=null},doc=globalThis.document){
  const reader=createProfileResearchReader({ownerUid,signal,isCurrent,readCollection,readDocument});
  const projects=await reader.listProjects(signal);
  if(signal.aborted||!isCurrent())throw Error("Private consultation unavailable");
@@ -60,5 +60,5 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
    notebook:ctx=>view(ctx,()=>reader.list("notes",ctx.projectId,ctx.signal),note,projectLabel(ctx.projectId))
   }:{})
  };
- return createProfileWorkspaceShell({ownerUid,signal,views,projectIds:projects.items.map(p=>p.id),initialProject:projects.items[0]?.id??null},doc);
+ return createProfileWorkspaceShell({ownerUid,signal,views,projectIds:projects.items.map(p=>p.id),initialProject:projects.items[0]?.id??null,onExit:openProfileHome},doc);
 }

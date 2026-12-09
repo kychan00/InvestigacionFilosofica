@@ -120,3 +120,190 @@
   outline:2px solid var(--if-ui-focus);
   outline-offset:3px;
 }
+
+/* The profile's workspace is a full writing desk. Keep the isolated UI lab
+   and the rest of the public site on their original styles. */
+.if-ws-profile-shell {
+  --if-ws-paper:#f6f1e8;
+  --if-ws-rail:#1b2b39;
+  --if-ws-rail-ink:#f1e9d9;
+  --if-ws-gold:#b99a63;
+  --if-ws-line:color-mix(in srgb,var(--if-ui-border) 65%,transparent);
+  --if-ui-surface:#fffdfa;
+  --if-ui-surface-alt:#f5eee2;
+  --if-ui-text:#272c32;
+  --if-ui-muted:#625f59;
+  --if-ui-border:#d2c8b9;
+  --if-ui-accent:#773444;
+  --if-ui-on-accent:#fff;
+  --if-ui-focus:#8b4c3a;
+  --if-ui-radius:8px;
+  --if-ui-heading-font:var(--pg-serif,"Cormorant Garamond",Georgia,serif);
+  display:block;min-block-size:calc(100vh - 7rem);
+  padding:0;overflow:hidden;
+  border:1px solid var(--if-ws-line);border-radius:14px;
+  background:var(--if-ws-paper);color:var(--if-ui-text);
+  box-shadow:0 22px 65px color-mix(in srgb,var(--if-ui-text) 12%,transparent);
+}
+.if-ws-profile-shell[data-profile-shell="territory"] {--if-ws-paper:var(--territory-paper,#efe0bd);--if-ws-rail:#293d32;--if-ws-gold:#d2b57b;}
+.if-ws-profile-shell[data-profile-shell="marginalia"] {--if-ws-paper:var(--marginalia-paper-2,#f6efe4);--if-ws-rail:#302d29;--if-ws-gold:#c6a174;}
+.if-ws-profile-shell[data-profile-shell="observatory"] {--if-ws-paper:var(--obs-surface-alt,#f3f7fb);--if-ws-rail:#102941;--if-ws-gold:#d1b482;}
+.if-ws-profile-shell[data-theme="dark"] {
+  --if-ws-paper:#151e27;--if-ws-rail:#101a23;--if-ws-rail-ink:#f1e9d9;
+  --if-ui-surface:#212d38;--if-ui-surface-alt:#1a2530;
+  --if-ui-text:#f5efe5;--if-ui-muted:#c7bcae;
+  --if-ui-border:#485562;--if-ui-accent:#dfb987;
+  --if-ui-on-accent:#18212b;--if-ui-focus:#f0c692;
+}
+.if-ws-profile-shell[data-theme="dark"][data-profile-shell="territory"] {--if-ws-paper:#17241f;--if-ws-rail:#10221c;}
+.if-ws-profile-shell[data-theme="dark"][data-profile-shell="marginalia"] {--if-ws-paper:#20231e;--if-ws-rail:#171d1a;}
+.if-ws-profile-shell[data-theme="dark"][data-profile-shell="observatory"] {--if-ws-paper:#071321;--if-ws-rail:#071321;}
+.if-ws-profile-shell .if-ws-header {
+  display:flex;align-items:center;justify-content:space-between;gap:1rem;
+  min-block-size:5.25rem;padding:1rem clamp(1.15rem,3vw,2rem);
+  border-block-end:1px solid color-mix(in srgb,var(--if-ws-gold) 38%,transparent);
+  background:var(--if-ws-rail);color:var(--if-ws-rail-ink);
+}
+.if-ws-profile-shell .if-ws-identity {display:flex;align-items:center;gap:.9rem;min-inline-size:0;}
+.if-ws-profile-shell .if-ws-emblem {
+  display:grid;place-items:center;flex:none;inline-size:3rem;block-size:3rem;
+  border:1px solid var(--if-ws-gold);border-radius:50%;color:var(--if-ws-gold);
+  font:400 1.7rem/1 var(--if-ui-heading-font);
+}
+.if-ws-profile-shell .if-ws-overline,
+.if-ws-profile-shell .if-ws-side-label {
+  display:block;color:var(--if-ws-gold);
+  font:600 .75rem/1.5 var(--pg-mono,ui-monospace,monospace);
+  letter-spacing:.12em;
+}
+.if-ws-profile-shell .if-ws-brand {display:block;font-size:clamp(1.25rem,2.5vw,1.75rem);line-height:1.05;color:var(--if-ws-rail-ink);}
+.if-ws-profile-shell .if-ws-header-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:.5rem;}
+.if-ws-profile-shell .if-ws-header-actions .if-ui-button {
+  border-color:color-mix(in srgb,var(--if-ws-gold) 50%,transparent);
+  background:transparent;color:var(--if-ws-rail-ink);font-size:.9rem;
+}
+.if-ws-profile-shell .if-ws-header-actions .if-ui-button:hover,
+.if-ws-profile-shell .if-ws-header-actions .if-ui-button:focus-visible {background:color-mix(in srgb,var(--if-ws-gold) 14%,transparent);}
+.if-ws-profile-shell .if-ws-preview:empty {display:none;}
+.if-ws-profile-shell .if-ws-preview:not(:empty) {
+  margin:0;padding:.75rem clamp(1rem,3vw,2rem);
+  border-block-end:1px solid var(--if-ws-line);background:var(--if-ui-surface-alt);
+  color:var(--if-ui-muted);
+}
+.if-ws-profile-shell .if-ws-layout {display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-items:stretch;}
+.if-ws-profile-shell .if-ws-sidebar {display:none;min-inline-size:0;}
+.if-ws-profile-shell.if-ws-menu-open .if-ws-sidebar {display:block;}
+.if-ws-profile-shell .if-ws-sidebar {
+  position:relative;padding:clamp(1.25rem,3vw,2rem) 1rem;
+  background:linear-gradient(165deg,var(--if-ws-rail),color-mix(in srgb,var(--if-ws-rail) 80%,#000));
+  color:var(--if-ws-rail-ink);
+}
+.if-ws-profile-shell .if-ws-sidebar::after {
+  content:"Φ";position:absolute;inset:auto .2rem .1rem auto;
+  color:var(--if-ws-gold);opacity:.09;pointer-events:none;
+  font:400 10rem/1 var(--if-ui-heading-font);
+}
+.if-ws-profile-shell .if-ws-side-label {margin:0 0 1rem;padding-inline:.75rem;}
+.if-ws-profile-shell .if-ws-side-foot {
+  margin:2rem .75rem 0;padding-block-start:1rem;
+  border-block-start:1px solid color-mix(in srgb,var(--if-ws-gold) 32%,transparent);
+  color:var(--if-ws-rail-ink);opacity:.7;font:italic 1rem/1.4 var(--if-ui-heading-font);
+}
+.if-ws-profile-shell .if-ws-nav,
+.if-ws-profile-shell.if-ws-menu-open .if-ws-nav {
+  display:grid;gap:.3rem;padding:0;border:0;background:transparent;
+}
+.if-ws-profile-shell .if-ws-nav .if-ui-button {
+  justify-content:flex-start;inline-size:100%;text-align:start;
+  border:1px solid transparent;border-radius:6px;
+  background:transparent;color:var(--if-ws-rail-ink);
+}
+.if-ws-profile-shell .if-ws-nav .if-ui-button:hover {background:color-mix(in srgb,var(--if-ws-gold) 12%,transparent);text-decoration:none;}
+.if-ws-profile-shell .if-ws-nav [aria-current="page"] {
+  border-color:color-mix(in srgb,var(--if-ws-gold) 45%,transparent);
+  background:color-mix(in srgb,var(--if-ws-gold) 17%,transparent);
+  color:#fff8e9;box-shadow:inset 3px 0 var(--if-ws-gold);
+}
+.if-ws-profile-shell .if-ws-main {
+  display:grid;align-content:start;gap:clamp(1rem,2.4vw,1.8rem);
+  padding:clamp(1rem,3vw,2.25rem);
+  border:0;border-radius:0;background:var(--if-ws-paper);
+}
+.if-ws-profile-shell .if-ws-main-heading {
+  display:flex;align-items:end;justify-content:space-between;gap:1rem;
+  min-inline-size:0;min-block-size:11rem;
+  padding:clamp(1.2rem,3vw,2.25rem);
+  border:1px solid var(--if-ws-line);border-radius:var(--if-ui-radius);
+  background:var(--if-ui-surface);
+}
+.if-ws-profile-shell[data-route="home"] .if-ws-main-heading {
+  min-block-size:clamp(14rem,26vw,20rem);
+  border-color:color-mix(in srgb,var(--if-ws-gold) 50%,transparent);
+  background:
+    linear-gradient(90deg,rgba(17,29,40,.96),rgba(17,29,40,.83) 52%,rgba(17,29,40,.25)),
+    url("../../assets/hero-school-athens.jpg") center 44%/cover;
+  color:#fff8e9;
+}
+.if-ws-profile-shell .if-ws-main-heading-copy {min-inline-size:0;max-inline-size:47rem;}
+.if-ws-profile-shell .if-ws-main-heading .if-ws-kicker {
+  margin:0 0 .7rem;color:var(--if-ui-accent);
+  font:600 .75rem/1.5 var(--pg-mono,ui-monospace,monospace);
+  letter-spacing:.13em;
+}
+.if-ws-profile-shell[data-route="home"] .if-ws-main-heading .if-ws-kicker {color:#e4c996;}
+.if-ws-profile-shell .if-ws-title {
+  margin:0;color:inherit;font:500 clamp(2.7rem,6vw,5rem)/.95 var(--if-ui-heading-font);
+  letter-spacing:-.035em;
+}
+.if-ws-profile-shell .if-ws-intro {max-inline-size:34rem;margin:.9rem 0 0;color:var(--if-ui-muted);font-size:1rem;line-height:1.6;}
+.if-ws-profile-shell[data-route="home"] .if-ws-intro {color:#f0e8db;}
+.if-ws-profile-shell .if-ws-main-heading > .if-ui-button {flex:none;}
+.if-ws-profile-shell .if-ws-view {gap:clamp(.85rem,2vw,1.35rem);}
+.if-ws-profile-shell .if-ws-intentions {grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:clamp(.75rem,2vw,1.2rem);}
+.if-ws-profile-shell .if-ws-intentions > .if-ui-panel {
+  min-block-size:15rem;align-content:space-between;
+  padding:clamp(1.1rem,2.5vw,1.75rem);
+  border-color:var(--if-ws-line);border-block-start:3px solid var(--if-ws-gold);
+  background:var(--if-ui-surface);box-shadow:0 8px 22px color-mix(in srgb,var(--if-ui-text) 5%,transparent);
+}
+.if-ws-profile-shell .if-ws-intentions .if-ui-heading {font-size:clamp(1.75rem,3vw,2.25rem);font-weight:500;line-height:1.1;}
+.if-ws-profile-shell .if-ws-intentions .if-ui-subtitle {font-size:.95rem;line-height:1.6;}
+.if-ws-profile-shell .if-ws-card-action {padding-block-start:.7rem;border-block-start:1px solid var(--if-ws-line);}
+.if-ws-profile-shell .if-ws-card-action .if-ui-button {border:0;padding-inline:0;background:transparent;color:var(--if-ui-accent);font-weight:700;}
+.if-ws-profile-shell .if-ws-reading > .if-ws-view {grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));align-items:start;}
+.if-ws-profile-shell .if-ws-reading .if-ui-panel {gap:.8rem;border-color:var(--if-ws-line);box-shadow:none;}
+.if-ws-profile-shell .if-ws-reading .if-ui-panel h3 {margin:0;font:500 1.65rem/1.2 var(--if-ui-heading-font);}
+.if-ws-profile-shell .if-ws-reading .if-ui-panel p {margin:.15rem 0;line-height:1.6;}
+.if-ws-profile-shell .if-ws-reading .if-ui-panel > .if-ui-button {justify-content:flex-start;text-align:start;}
+.if-ws-profile-shell .if-ws-pages > .if-ws-kicker:first-child {margin:0 0 .35rem;color:var(--if-ui-accent);font-weight:700;}
+.if-ws-profile-shell .if-ws-pages > .if-ws-kicker[role="status"] {margin:0 0 1rem;line-height:1.5;}
+.if-ws-profile-shell .if-ws-pages .if-ws-page-body > .if-ws-view,
+.if-ws-profile-shell .if-ws-pages .if-ws-page-detail {
+  min-inline-size:0;padding:clamp(.85rem,2vw,1.35rem);
+  border:1px solid var(--if-ws-line);border-radius:var(--if-ui-radius);
+  background:var(--if-ui-surface);
+}
+.if-ws-profile-shell .if-ws-page-detail > h3 {margin:0;font:500 clamp(1.7rem,3vw,2.2rem)/1.1 var(--if-ui-heading-font);}
+.if-ws-profile-shell .if-ws-page-actions {margin-block-start:1rem;padding-block-start:1rem;border-block-start:1px solid var(--if-ws-line);}
+@container if-ws-profile (min-width:56rem) {
+  .if-ws-profile-shell .if-ws-layout {grid-template-columns:minmax(12rem,15rem) minmax(0,1fr);}
+  .if-ws-profile-shell .if-ws-sidebar {display:block;}
+  .if-ws-profile-shell .if-ws-header-actions > .if-ui-button:first-child {display:none;}
+}
+@media(max-width:600px) {
+  .if-ws-profile-shell {min-block-size:0;border-radius:var(--if-ui-radius);}
+  .if-ws-profile-shell .if-ws-header {align-items:flex-start;padding:1rem;}
+  .if-ws-profile-shell .if-ws-emblem {inline-size:2.6rem;block-size:2.6rem;font-size:1.35rem;}
+  .if-ws-profile-shell .if-ws-brand {font-size:1.25rem;}
+  .if-ws-profile-shell .if-ws-header-actions .if-ui-button {min-block-size:2.6rem;padding:.4rem .65rem;font-size:.8rem;}
+  .if-ws-profile-shell .if-ws-main {padding:1rem;}
+  .if-ws-profile-shell .if-ws-main-heading {align-items:start;flex-direction:column;min-block-size:0;}
+  .if-ws-profile-shell[data-route="home"] .if-ws-main-heading {min-block-size:14rem;}
+  .if-ws-profile-shell .if-ws-main-heading > .if-ui-button {min-block-size:2.5rem;padding-inline:0;border:0;background:transparent;}
+  .if-ws-profile-shell .if-ws-intentions > .if-ui-panel {min-block-size:0;}
+}
+
+/* The old profile cover contains its own navigation. Keep it on other profile
+   panels; the workspace has a dedicated return control and its own navigation. */
+body.profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-cover {display:none;}
+body.profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-content {padding:0;}

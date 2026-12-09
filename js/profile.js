@@ -87,7 +87,13 @@ const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE
 // Lazy candidate reader: disabled flag prevents imports and reads.
 const workspaceProfileFactory = async context => {
   const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
-  return createFirebaseProfileWorkspace({...context,openLegacy:request=>openWorkspaceLegacy(context,request)});
+  return createFirebaseProfileWorkspace({...context,
+    openLegacy:request=>openWorkspaceLegacy(context,request),
+    openProfileHome:()=>{
+      if (context.signal.aborted || !workspaceProfileAvailable()) return false;
+      return setActivePanel("resumen");
+    }
+  });
 };
 const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   enabled: WORKSPACE_PROFILE_ENABLED,
@@ -2985,6 +2991,7 @@ function setActivePanel(id, {
   const target = resolveWorkspaceProfilePanel(id, profilePanels.map(panel => panel.id), workspaceAvailable);
   if (workspaceAvailable && workspaceProfilePanel && !workspaceProfilePanel.hidden && target!==WORKSPACE_PROFILE_ROUTE && workspaceProfileLifetime.current?.canSuspend()!==true) return false;
   if (workspaceProfileLink) workspaceProfileLink.hidden = !workspaceAvailable;
+  workspace.dataset.activePanel = target;
 
   profilePanels.forEach(panel => {
     const active = panel.id === target;
