@@ -1,0 +1,3 @@
+# Dormant isolated containment validation harness
+
+Base: 51a5ba3670fd5da998c05d43cafd8550b8692ac2. Only the newly authored focused test and workflow definitions differ from the candidate. All 130 existing workflows are absent in this temporary tree. No branch/ref is created or updated during preparation. No installations, emulators, tests, merge or deployment. Five cases only; positive controls use the exact normal Spark rules and the same pre-state as the containment rules. The legacy case uses real profile/library/notes writers and targeted allowed-path checks. No broad suite is imported. Requires a separate authorization to create the temporary branch and then advance it exactly once to the execution commit.
