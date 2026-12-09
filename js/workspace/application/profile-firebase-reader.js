@@ -1,17 +1,17 @@
 import {collection,doc,getDocFromServer,getDocsFromServer,limit,query} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 import {auth,db,firebaseReady} from "../../firebase-client.js";
-import {createProfileResearchComposition} from "./profile-research-composition.js";
+import {createProfileResearchComposition} from "./profile-research-composition.js?v=20261209-gabinete-v1";
 import {assertProfileReadPath} from "./profile-research-reader.js";
 import {createSparkFirestoreSession} from "./spark-firestore-adapter.js";
 
-export async function createFirebaseProfileWorkspace({ownerUid,signal,openLegacy}){
+export async function createFirebaseProfileWorkspace({ownerUid,signal,openLegacy,openProfileHome}){
  const user=auth?.currentUser;
  const isCurrent=()=>firebaseReady()&&auth.currentUser===user&&user?.uid===ownerUid&&user.emailVerified===true&&!signal.aborted;
  if(!isCurrent())throw Error("Private consultation unavailable");
  let richFactory=null;
  try{const module=await import("../../../vendor/workspace/editor-v1.js");richFactory=module.createTiptapEditorUI;}catch{/* Existing native editor remains available. */}
  if(!isCurrent())throw Error("Private consultation unavailable");
- return createProfileResearchComposition({ownerUid,signal,isCurrent,openLegacy,richFactory,
+ return createProfileResearchComposition({ownerUid,signal,isCurrent,openLegacy,openProfileHome,richFactory,
   openPages:({scope,signal:viewSignal})=>createSparkFirestoreSession({db,user,scope,signal:viewSignal,isCurrent}),
   async readCollection(path,count){
    if(!isCurrent())throw Error("Private consultation unavailable");

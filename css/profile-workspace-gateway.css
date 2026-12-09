@@ -1,0 +1,130 @@
+/* Personal profile gateway and a single home for the existing research views. */
+.profile-page .profile-personal-home {
+  display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+  gap:clamp(.85rem,2vw,1.4rem);align-items:stretch;
+}
+.profile-page .profile-personal-entry {
+  display:flex;flex-direction:column;align-items:flex-start;min-inline-size:0;
+  padding:clamp(1.3rem,3vw,2.2rem);border:1px solid var(--theme-line);
+  border-radius:var(--profile-radius-lg);background:var(--theme-surface);
+  box-shadow:var(--profile-shadow);
+}
+.profile-page .profile-personal-entry-workspace {
+  border-block-start:3px solid var(--profile-accent);
+  background:linear-gradient(145deg,color-mix(in srgb,var(--profile-accent) 8%,var(--theme-surface)),var(--theme-surface) 66%);
+}
+.profile-page .profile-personal-entry h3 {
+  margin:1rem 0 .6rem;color:var(--theme-text);
+  font:500 clamp(2rem,4vw,3rem)/1.05 var(--pg-serif,Georgia,serif);
+}
+.profile-page .profile-personal-entry p {
+  max-inline-size:38rem;margin:0 0 2rem;color:var(--theme-text-soft);
+  font-size:1rem;line-height:1.6;
+}
+.profile-page .profile-personal-entry :is(a,button) {
+  display:inline-flex;align-items:center;justify-content:center;min-block-size:44px;
+  margin-block-start:auto;padding:.65rem 1.15rem;border:1px solid var(--profile-accent);
+  border-radius:var(--profile-radius-md);background:var(--profile-accent);
+  color:var(--profile-accent-contrast);text-decoration:none;
+  font:600 .95rem/1.3 var(--pg-sans,system-ui,sans-serif);cursor:pointer;
+}
+.profile-page .profile-personal-entry:not(.profile-personal-entry-workspace) button {
+  background:transparent;color:var(--profile-accent);
+}
+.profile-page.profile-in-research .profile-shell {width:100%;padding:0;}
+.profile-page.profile-in-research .profile-topbar-links {display:none;}
+.profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-cover,
+.profile-page #profile-workspace[data-active-panel="proyectos"] .profile-cover,
+.profile-page #profile-workspace[data-active-panel="biblioteca"] .profile-cover,
+.profile-page #profile-workspace[data-active-panel="autores"] .profile-cover {display:none;}
+.profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-content,
+.profile-page #profile-workspace[data-active-panel="proyectos"] .profile-content,
+.profile-page #profile-workspace[data-active-panel="biblioteca"] .profile-content,
+.profile-page #profile-workspace[data-active-panel="autores"] .profile-content {padding:0;}
+.profile-page .profile-research-layout {
+  display:grid;grid-template-columns:minmax(12rem,14rem) minmax(0,1fr);
+  min-inline-size:0;min-block-size:calc(100dvh - 66px);
+  overflow:clip;border:0;border-radius:0;
+  background:var(--theme-surface);box-shadow:var(--profile-shadow);
+}
+.profile-page .profile-research-sidebar {
+  display:flex;flex-direction:column;gap:.7rem;min-inline-size:0;
+  padding:clamp(1.2rem,2.5vw,1.8rem) .85rem;
+  background:linear-gradient(165deg,#1b2b39,#13202b);color:#f5eee1;
+}
+.profile-page[data-profile-shell="territory"] .profile-research-sidebar {background:linear-gradient(165deg,#293d32,#172a22);}
+.profile-page[data-profile-shell="marginalia"] .profile-research-sidebar {background:linear-gradient(165deg,#302d29,#1f211c);}
+.profile-page[data-profile-shell="observatory"] .profile-research-sidebar {background:linear-gradient(165deg,#102941,#071321);}
+.profile-page .profile-research-sidebar strong {
+  padding-inline:.65rem;font:500 1.35rem/1.1 var(--pg-serif,Georgia,serif);
+}
+.profile-page .profile-research-sidebar > span {
+  padding-inline:.65rem;color:#d9bd8a;
+  font:600 .75rem/1.4 var(--pg-mono,ui-monospace,monospace);letter-spacing:.1em;
+}
+.profile-page .profile-research-sidebar nav {display:grid;gap:.2rem;margin-block-start:1rem;}
+.profile-page .profile-research-sidebar :is(a,button) {
+  display:flex;align-items:center;justify-content:flex-start;min-block-size:44px;
+  padding:.65rem .8rem;border:1px solid transparent;border-radius:6px;
+  background:transparent;color:#f5eee1;text-align:start;text-decoration:none;
+  font:500 .95rem/1.3 var(--pg-sans,system-ui,sans-serif);cursor:pointer;
+}
+.profile-page .profile-research-sidebar :is(a,button):hover,
+.profile-page .profile-research-sidebar a.is-active {
+  border-color:rgba(217,189,138,.42);background:rgba(217,189,138,.16);
+}
+.profile-page .profile-research-sidebar > button {
+  margin-block-start:auto;border-block-start:1px solid rgba(217,189,138,.3);
+  border-radius:0;color:#e4cda5;
+}
+.profile-page .profile-research-stage {min-inline-size:0;padding:clamp(1rem,3vw,2rem);background:var(--theme-page);}
+.profile-page .profile-research-stage > .profile-section {min-inline-size:0;}
+.profile-page .profile-research-stage > :is(#proyectos,#biblioteca,#autores) {
+  max-inline-size:72rem;margin-inline:auto;
+}
+.profile-page .profile-research-stage .profile-section-head {
+  grid-template-columns:minmax(0,1fr);gap:.6rem;align-items:start;
+  padding:.5rem 0 1.4rem;border-block-end:1px solid var(--theme-line);
+}
+.profile-page .profile-research-stage .profile-section-head h2 {
+  font-size:clamp(2.2rem,3.4vw,3.8rem);line-height:1.08;
+}
+.profile-page .profile-research-stage .profile-section-head > p {max-inline-size:40rem;font-size:.95rem;}
+.profile-page .profile-research-stage :is(.project-grid,.library-list,.saved-author-list) {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));
+  gap:1rem;columns:auto;margin-block-start:1.4rem;
+}
+.profile-page .profile-research-stage :is(.project-card,.library-card,.author-card) {
+  display:block;min-inline-size:0;block-size:100%;margin:0;border-radius:8px;box-shadow:none;
+}
+.profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-research-stage {padding:0;}
+.profile-page .profile-research-stage .if-ws-profile-shell {
+  min-block-size:calc(100dvh - 66px);border:0;border-radius:0;box-shadow:none;
+}
+.profile-page .profile-research-stage .if-ws-profile-shell .if-ws-header,
+.profile-page .profile-research-stage .if-ws-profile-shell .if-ws-sidebar {display:none!important;}
+.profile-page .profile-research-stage .if-ws-profile-shell .if-ws-layout {grid-template-columns:minmax(0,1fr);}
+.profile-page .profile-research-stage .if-ws-profile-shell .if-ws-main {padding:clamp(1rem,3vw,2rem);}
+.profile-page .profile-workspace-metrics {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;
+  border-block-start:1px solid var(--theme-line);background:var(--theme-line);
+}
+.profile-page .profile-workspace-metrics span {
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;
+  min-inline-size:0;padding:.75rem 1rem;background:var(--theme-surface);
+  color:var(--theme-text-soft);font-size:.85rem;
+}
+.profile-page .profile-workspace-metrics strong {color:var(--profile-accent);font:500 1.4rem/1 var(--pg-serif,Georgia,serif);}
+@media(max-width:900px) {
+  .profile-page .profile-personal-home {grid-template-columns:minmax(0,1fr);}
+  .profile-page .profile-research-layout {grid-template-columns:minmax(0,1fr);}
+  .profile-page .profile-research-sidebar {gap:.4rem;padding:.8rem 1rem;}
+  .profile-page .profile-research-sidebar nav {display:flex;gap:.35rem;max-inline-size:100%;margin:0;overflow-x:auto;scrollbar-width:thin;}
+  .profile-page .profile-research-sidebar nav :is(a,button) {flex:none;white-space:nowrap;}
+  .profile-page .profile-research-sidebar > button {align-self:flex-start;margin:0;border:0;}
+  .profile-page .profile-workspace-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media(max-width:480px) {
+  .profile-page .profile-research-sidebar strong {font-size:1.1rem;}
+  .profile-page .profile-workspace-metrics span {padding:.6rem .75rem;font-size:.75rem;}
+}

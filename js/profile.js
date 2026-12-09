@@ -82,12 +82,20 @@ const profileSaveStatus = document.querySelector("#profile-save-status");
 
 const profilePanels = [...document.querySelectorAll("[data-profile-panel]")];
 const profileNavLinks = [...document.querySelectorAll("[data-profile-nav]")];
-const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
+const workspaceProfileLinks = profileNavLinks.filter(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
 const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
+const researchLayout = document.querySelector("#profile-research-layout");
+const researchPanels = new Set([WORKSPACE_PROFILE_ROUTE, "proyectos", "biblioteca", "autores"]);
 // Lazy candidate reader: disabled flag prevents imports and reads.
 const workspaceProfileFactory = async context => {
-  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
-  return createFirebaseProfileWorkspace({...context,openLegacy:request=>openWorkspaceLegacy(context,request)});
+  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js?v=20261209-gabinete-v1");
+  return createFirebaseProfileWorkspace({...context,
+    openLegacy:request=>openWorkspaceLegacy(context,request),
+    openProfileHome:()=>{
+      if (context.signal.aborted || !workspaceProfileAvailable()) return false;
+      return setActivePanel("resumen");
+    }
+  });
 };
 const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   enabled: WORKSPACE_PROFILE_ENABLED,
@@ -98,7 +106,7 @@ const workspaceProfileLifetime = createProfileWorkspaceLifetime({
   onChange: () => {
     syncWorkspaceProfileAppearance();
     const available = workspaceProfileAvailable();
-    if (workspaceProfileLink) workspaceProfileLink.hidden = !available;
+    workspaceProfileLinks.forEach(link => { link.hidden = !available; });
     if (!available && workspaceProfilePanel && !workspaceProfilePanel.hidden) {
       if (!workspace.hidden) setActivePanel("resumen", {scroll:false});
       else workspaceProfilePanel.hidden = true;
@@ -2984,7 +2992,10 @@ function setActivePanel(id, {
   const workspaceAvailable = workspaceProfileAvailable();
   const target = resolveWorkspaceProfilePanel(id, profilePanels.map(panel => panel.id), workspaceAvailable);
   if (workspaceAvailable && workspaceProfilePanel && !workspaceProfilePanel.hidden && target!==WORKSPACE_PROFILE_ROUTE && workspaceProfileLifetime.current?.canSuspend()!==true) return false;
-  if (workspaceProfileLink) workspaceProfileLink.hidden = !workspaceAvailable;
+  workspaceProfileLinks.forEach(link => { link.hidden = !workspaceAvailable; });
+  workspace.dataset.activePanel = target;
+  document.body.classList.toggle("profile-in-research", researchPanels.has(target));
+  researchLayout.hidden = !researchPanels.has(target);
 
   profilePanels.forEach(panel => {
     const active = panel.id === target;
@@ -3017,7 +3028,19 @@ function setActivePanel(id, {
 profileNavLinks.forEach(link => {
   link.addEventListener("click", event => {
     event.preventDefault();
+    if (link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE && workspaceProfileAvailable()) {
+      const composition = workspaceProfileLifetime.current;
+      if (composition?.state?.route !== "home" && !composition?.navigate("home")) return;
+    }
     setActivePanel(link.dataset.profileNav);
+  });
+});
+
+document.querySelectorAll("[data-workspace-route]").forEach(button => {
+  button.addEventListener("click", () => {
+    if (!workspaceProfileAvailable()) return;
+    if (setActivePanel(WORKSPACE_PROFILE_ROUTE) === false) return;
+    workspaceProfileLifetime.current?.navigate(button.dataset.workspaceRoute);
   });
 });
 

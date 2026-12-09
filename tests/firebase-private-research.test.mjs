@@ -390,19 +390,27 @@ test("artistic auth combines local School of Athens with the Socrates overlay", 
 });
 
 
-test("private profile is a panel-based philosophical pinboard", () => {
+test("personal profile links into a unified research desk", () => {
   const page = read("perfil.html");
   const css = read("css/profile.css");
+  const layout = read("css/profile-workspace-gateway.css");
   const profile = read("js/profile.js");
 
-  assert.match(page, /class="profile-pinboard"/);
+  const personal = page.split('<section id="resumen"')[1].split('<div id="profile-research-layout"')[0];
+  const research = page.split('<div id="profile-research-layout"')[1].split('<section id="mi-perfil"')[0];
+  assert.match(personal, /Entrar a la Mesa de Trabajo/);
+  assert.doesNotMatch(personal, /id="(?:biblioteca|autores|proyectos)"|id="metric-/);
+  for (const id of ["mesa-de-trabajo", "proyectos", "biblioteca", "autores"]) {
+    assert.match(research, new RegExp(`id="${id}"`));
+  }
+  assert.match(layout, /profile-in-research/);
   assert.match(page, /data-profile-panel/);
   assert.match(page, /id="profile-gate" class="profile-gate" hidden/);
   assert.match(page, /id="profile-loading"/);
   assert.match(css, /columns:\s*4 270px/);
-  assert.match(css, /\.profile-pin-quote/);
   assert.match(css, /\.profile-cover-art/);
   assert.match(profile, /function setActivePanel/);
+  assert.match(profile, /researchLayout\.hidden = !researchPanels\.has\(target\)/);
   assert.doesNotMatch(profile, /new IntersectionObserver/);
 });
 
@@ -507,7 +515,7 @@ test("profile settings has an explicit back action", () => {
   const page = read("perfil.html");
   const profile = read("js/profile.js");
 
-  assert.match(page, /← Volver a mi investigación/);
+  assert.match(page, /← Volver a mi perfil/);
   assert.match(profile, /settingsBackButton\.addEventListener\("click"/);
 });
 
