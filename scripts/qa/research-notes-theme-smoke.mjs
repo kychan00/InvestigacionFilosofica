@@ -203,7 +203,7 @@ await page.route("**/*", async route => {
 });
 
 try {
-  await page.goto(new URL("perfil.html", BASE).href, {
+  await page.goto(new URL("perfil.html#proyectos", BASE).href, {
     waitUntil: "domcontentloaded"
   });
 
@@ -223,7 +223,6 @@ try {
     throw new Error("Profile bootstrap failed; browser errors: " + JSON.stringify(pageErrors), { cause: error });
   });
 
-  await page.locator('[data-profile-nav="proyectos"]').click();
   await page.locator('[data-project-open="theme-project"]').click();
   await page.locator('[data-project-work-notes="work-theme"]').waitFor();
   const snapshots=[];
