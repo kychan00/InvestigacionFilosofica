@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {initializeTestEnvironment,assertFails,assertSucceeds} from "@firebase/rules-unit-testing";
 import {doc,setDoc,updateDoc,getDoc,deleteDoc,serverTimestamp,writeBatch,deleteField} from "firebase/firestore";
+import {validatePayload} from "../../../js/workspace/domain/block-schema.js";
 
 if(!/^(127\.0\.0\.1|localhost):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST||""))throw Error("Local emulator required");
 const rules=await readFile(new URL("../../../firestore.spark.rules",import.meta.url),"utf8");
@@ -40,9 +41,13 @@ test("Spark actual Web SDK activates project, creates page, saves rich content a
  assert.equal((await getDoc(at(owner))).data().title,"Proyecto existente");
  assert.equal((await s.mutateTree(create)).status,"confirmed");
  assert.equal((await s.mutateStructure(insert)).status,"confirmed");
- const first=await s.saveBlock(save);assert.equal(first.block.revision,2);assert.deepEqual(first.block.payload,save.payload);
+ // The repository codec intentionally returns canonical null-prototype maps.
+ // Compare with the same canonical representation, retaining strict content,
+ // mark, revision and reopen assertions.
+ const expected=validatePayload("paragraph",1,save.payload,scope);
+ const first=await s.saveBlock(save);assert.equal(first.block.revision,2);assert.deepEqual(first.block.payload,expected);
  s.close();const next=connect();
- assert.deepEqual((await next.readPage("page-p")).blocks[0].payload,save.payload);
+ assert.deepEqual((await next.readPage("page-p")).blocks[0].payload,expected);
  assert.equal((await next.saveBlock(save)).replayed,true);
  await assert.rejects(next.saveBlock({...save,operationId:"stale-p",payload:{content:[{text:"Obsoleto"}]}}),e=>e.code==="CONFLICT");
  assert.equal((await next.readPage("page-p")).blocks[0].revision,2);
