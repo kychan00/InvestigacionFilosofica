@@ -86,7 +86,7 @@ const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNa
 const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
 // Lazy candidate reader: disabled flag prevents imports and reads.
 const workspaceProfileFactory = async context => {
-  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
+  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js?v=20261209-gabinete-v1");
   return createFirebaseProfileWorkspace({...context,
     openLegacy:request=>openWorkspaceLegacy(context,request),
     openProfileHome:()=>{

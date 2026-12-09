@@ -1,4 +1,4 @@
-import {createProfileWorkspaceShell} from "../features/profile-shell.js";
+import {createProfileWorkspaceShell} from "../features/profile-shell.js?v=20261209-gabinete-v1";
 import {createProfileResearchReader} from "./profile-research-reader.js";
 import {createElement as el} from "../../shared/dom/elements.js";
 import {createScopeLifecycle} from "../../shared/lifecycle/scope.js";

@@ -1,6 +1,6 @@
 import {collection,doc,getDocFromServer,getDocsFromServer,limit,query} from "https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js";
 import {auth,db,firebaseReady} from "../../firebase-client.js";
-import {createProfileResearchComposition} from "./profile-research-composition.js";
+import {createProfileResearchComposition} from "./profile-research-composition.js?v=20261209-gabinete-v1";
 import {assertProfileReadPath} from "./profile-research-reader.js";
 import {createSparkFirestoreSession} from "./spark-firestore-adapter.js";
 
