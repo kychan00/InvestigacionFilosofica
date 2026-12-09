@@ -40,16 +40,31 @@ export async function createProfileResearchComposition({ownerUid,signal,isCurren
   if(typeof openLegacy!=="function")return null;
   return button(label,()=>{if(!signal.aborted&&isCurrent())openLegacy({area,projectId});});
  }
- const views={
-  projects:ctx=>view(ctx,()=>projects,(p,button)=>article(p.title,[
-   p.description&&E("p",{text:p.description}),p.question&&E("p",{text:p.question}),
-   button("Consultar obras del proyecto",()=>ctx.navigate("document",p.id)),
-   button("Consultar notas del proyecto",()=>ctx.navigate("notebook",p.id)),
-   typeof openPages==="function"?button("Escribir páginas",()=>ctx.navigate("pages",p.id)):null,
-   legacy(button,"works",p.id,"Abrir y organizar investigación"),
-   legacy(button,"notes",p.id,"Escribir en el cuaderno"),
+ function projectCard(p,button,ctx){
+  const extra=E("div",{className:"if-ws-project-tools",attrs:{hidden:true},children:[
+   button("Consultar obras",()=>ctx.navigate("document",p.id)),
+   button("Consultar notas",()=>ctx.navigate("notebook",p.id)),
+   legacy(button,"notes",p.id,"Abrir cuaderno"),
    legacy(button,"atlas",p.id,"Abrir Atlas"),
-   legacy(button,"board",p.id,"Abrir Tabloide")])),
+   legacy(button,"board",p.id,"Abrir Tabloide")].filter(Boolean)});
+  const reveal=button("Más herramientas",()=>{
+   extra.hidden=!extra.hidden;
+   reveal.setAttribute("aria-expanded",String(!extra.hidden));
+   reveal.textContent=extra.hidden?"Más herramientas":"Ocultar herramientas";
+  });
+  reveal.setAttribute("aria-expanded","false");
+  const main=legacy(button,"works",p.id,"Abrir proyecto")??button("Abrir proyecto",()=>ctx.navigate("document",p.id));
+  return E("article",{className:"if-ui-panel if-ws-project-card",children:[
+   E("span",{className:"if-ws-project-eyebrow",text:"PROYECTO DE INVESTIGACIÓN"}),
+   E("h3",{text:p.title}),
+   p.description&&E("p",{className:"if-ws-project-description",text:p.description}),
+   p.question&&E("p",{className:"if-ws-project-question",text:p.question}),
+   E("div",{className:"if-ws-project-primary",children:[main,
+    typeof openPages==="function"?button("Escribir páginas",()=>ctx.navigate("pages",p.id)):null].filter(Boolean)}),
+   reveal,extra].filter(Boolean)});
+ }
+ const views={
+  projects:ctx=>view(ctx,()=>projects,(p,button)=>projectCard(p,button,ctx)),
   library:ctx=>view(ctx,async()=>{
    const data=await reader.list("library",null,ctx.signal);
    return typeof openLegacy==="function"?{...data,items:[{manage:true},...data.items]}:data;

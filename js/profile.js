@@ -88,7 +88,7 @@ const researchLayout = document.querySelector("#profile-research-layout");
 const researchPanels = new Set([WORKSPACE_PROFILE_ROUTE, "proyectos", "biblioteca", "autores"]);
 // Lazy candidate reader: disabled flag prevents imports and reads.
 const workspaceProfileFactory = async context => {
-  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js?v=20261209-gabinete-v1");
+  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js?v=20261209-project-cards-v1");
   return createFirebaseProfileWorkspace({...context,
     openLegacy:request=>openWorkspaceLegacy(context,request),
     openProfileHome:()=>{

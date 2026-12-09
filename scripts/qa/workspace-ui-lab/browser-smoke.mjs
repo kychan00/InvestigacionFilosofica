@@ -298,11 +298,13 @@ try {
     await menu.waitFor({state:"visible"});
     await btn("Ver proyectos").click();
     const second=page.locator("article").filter({has:page.getByRole("heading",{name:"Segundo Alfa",exact:true})});
-    await second.getByRole("button",{name:"Consultar obras del proyecto"}).click();
+    await second.getByRole("button",{name:"Más herramientas"}).click();
+    await second.getByRole("button",{name:"Consultar obras",exact:true}).click();
     await page.getByText("Obra Alfa q",{exact:true}).waitFor();
     await page.getByText("Proyecto · Segundo Alfa",{exact:true}).waitFor();
     await btn("Regresar").click();
-    await second.getByRole("button",{name:"Consultar notas del proyecto"}).click();
+    await second.getByRole("button",{name:"Más herramientas"}).click();
+    await second.getByRole("button",{name:"Consultar notas",exact:true}).click();
     await page.getByText("Consulta pendiente",{exact:true}).waitFor();
     await btn("Cambiar cuenta ficticia").click();
     await page.getByText("Perfil listo",{exact:true}).waitFor();
@@ -311,7 +313,8 @@ try {
     await page.getByRole("heading",{name:"Proyecto Beta",exact:true}).waitFor();
     assert.equal(await root.getByText("Alfa",{exact:false}).count(),0);
     const beta=page.locator("article").filter({has:page.getByRole("heading",{name:"Proyecto Beta",exact:true})});
-    await beta.getByRole("button",{name:"Consultar notas del proyecto"}).click();
+    await beta.getByRole("button",{name:"Más herramientas"}).click();
+    await beta.getByRole("button",{name:"Consultar notas",exact:true}).click();
     await page.getByText("Literal Beta <b>texto</b>",{exact:true}).waitFor();
     assert.equal(await root.locator("blockquote b").count(),0);
     await page.setViewportSize({width:320,height:800});await noOverflow();
@@ -323,6 +326,21 @@ try {
     await page.getByText("Perfil retirado",{exact:true}).waitFor();
     assert.equal(await root.count(),0);
     assert.equal(await page.locator("#shell-mount").textContent(),"");
+  });
+  await runCase("Project cards keep mobile actions compact and discoverable",async()=>{
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(base+"/profile");
+    await page.getByText("Perfil listo",{exact:true}).waitFor();
+    await btn("Ver proyectos").click();
+    const project=page.locator(".if-ws-project-card").first();
+    assert.equal(await project.getByRole("button",{name:"Consultar obras",exact:true}).count(),0);
+    assert.equal(await project.getByRole("button",{name:"Escribir páginas",exact:true}).count(),1);
+    await noOverflow();
+    await mkdir(evidenceDir,{recursive:true});
+    await page.screenshot({path:path.join(evidenceDir,requested+"-project-mobile.png"),fullPage:true});
+    await project.getByRole("button",{name:"Más herramientas"}).click();
+    assert.equal(await project.getByRole("button",{name:"Consultar obras",exact:true}).count(),1);
+    await noOverflow();
   });
   await runCase("Profile pages use existing editor, confirmed save and navigation guard",async()=>{
     await page.setViewportSize({width:1440,height:900});
