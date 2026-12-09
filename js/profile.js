@@ -1,5 +1,6 @@
 import {
   onAuthStateChanged,
+  onIdTokenChanged,
   signOut,
   updateProfile as updateAuthProfile
 } from "https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js";
@@ -52,6 +53,8 @@ import {
 } from "./auth-session-hint.js";
 
 import "./account-menu.js?v=20261122-author-project-picker-v1";
+import { WORKSPACE_PROFILE_ENABLED, WORKSPACE_PROFILE_ROUTE, canExposeWorkspaceProfile, resolveWorkspaceProfilePanel } from "./workspace/navigation/profile-entry.js";
+import { createProfileWorkspaceLifetime } from "./workspace/application/profile-workspace-lifetime.js";
 
 const loading = document.querySelector("#profile-loading");
 const gate = document.querySelector("#profile-gate");
@@ -79,6 +82,62 @@ const profileSaveStatus = document.querySelector("#profile-save-status");
 
 const profilePanels = [...document.querySelectorAll("[data-profile-panel]")];
 const profileNavLinks = [...document.querySelectorAll("[data-profile-nav]")];
+const workspaceProfileLink = profileNavLinks.find(link => link.dataset.profileNav === WORKSPACE_PROFILE_ROUTE);
+const workspaceProfilePanel = profilePanels.find(panel => panel.id === WORKSPACE_PROFILE_ROUTE);
+// Lazy candidate reader: disabled flag prevents imports and reads.
+const workspaceProfileFactory = async context => {
+  const {createFirebaseProfileWorkspace} = await import("./workspace/application/profile-firebase-reader.js");
+  return createFirebaseProfileWorkspace({...context,openLegacy:request=>openWorkspaceLegacy(context,request)});
+};
+const workspaceProfileLifetime = createProfileWorkspaceLifetime({
+  enabled: WORKSPACE_PROFILE_ENABLED,
+  getCurrentUser: () => auth?.currentUser,
+  verify: user => user.getIdTokenResult(),
+  createComposition: workspaceProfileFactory,
+  target: document.querySelector("#profile-research-workspace-mount"),
+  onChange: () => {
+    syncWorkspaceProfileAppearance();
+    const available = workspaceProfileAvailable();
+    if (workspaceProfileLink) workspaceProfileLink.hidden = !available;
+    if (!available && workspaceProfilePanel && !workspaceProfilePanel.hidden) {
+      if (!workspace.hidden) setActivePanel("resumen", {scroll:false});
+      else workspaceProfilePanel.hidden = true;
+    }
+  }
+});
+// Reuse the one existing private profile, notebook, Atlas and board.
+function openWorkspaceLegacy(context,{area,projectId}={}) {
+  const user=auth?.currentUser;
+  if (context.signal.aborted || !workspaceProfileAvailable() ||
+      user?.uid!==context.ownerUid || currentUser!==user ||
+      activeWorkspaceUid!==context.ownerUid || workspace.hidden) return false;
+  if (area==="library" && projectId===null) {
+    setActivePanel("biblioteca");
+    return true;
+  }
+  if (!["works","notes","atlas","board"].includes(area)) return false;
+  const project=projectById(projectId);
+  if (!project || project.deleting===true || project.purging===true ||
+      ["deleting","purging"].includes(project.status)) return false;
+  selectProject(projectId);
+  if (selectedProjectId!==projectId) return false;
+  setProjectView(area==="board"?"notes":area);
+  if (area==="notes" || area==="board") researchNotebook.setLayout(area==="board"?"board":"archive");
+  return true;
+}
+function syncWorkspaceProfileAppearance() {
+  workspaceProfileLifetime.current?.setAppearance?.({
+    profileShell: document.body.dataset.profileShell,
+    theme: document.documentElement.dataset.theme
+  });
+}
+function workspaceProfileAvailable() {
+  return canExposeWorkspaceProfile({
+    enabled: WORKSPACE_PROFILE_ENABLED,
+    user: auth?.currentUser,
+    composition: workspaceProfileLifetime.current
+  });
+}
 
 const metricProjects = document.querySelector("#metric-projects");
 const metricWorks = document.querySelector("#metric-works");
@@ -633,6 +692,7 @@ function selectedProfileShell() {
 function applyProfileShell(value) {
   const shell = normalizeProfileShell(value);
   document.body.dataset.profileShell = shell;
+  syncWorkspaceProfileAppearance();
 
   if (shell === "territory") {
     applyProfileAccent("#a23d2c");
@@ -717,6 +777,9 @@ function showGate(message, {
   loading.hidden = true;
   gate.hidden = false;
   workspace.hidden = true;
+  workspaceProfileLifetime.retire();
+  if (workspaceProfileLink) workspaceProfileLink.hidden = true;
+  if (workspaceProfilePanel) workspaceProfilePanel.hidden = true;
   signoutButton.hidden = true;
   gateCopy.textContent = message;
   gateLogin.hidden = !button;
@@ -2918,9 +2981,10 @@ function setActivePanel(id, {
   updateHash = true,
   scroll = true
 } = {}) {
-  const target = profilePanels.some(panel => panel.id === id)
-    ? id
-    : "resumen";
+  const workspaceAvailable = workspaceProfileAvailable();
+  const target = resolveWorkspaceProfilePanel(id, profilePanels.map(panel => panel.id), workspaceAvailable);
+  if (workspaceAvailable && workspaceProfilePanel && !workspaceProfilePanel.hidden && target!==WORKSPACE_PROFILE_ROUTE && workspaceProfileLifetime.current?.canSuspend()!==true) return false;
+  if (workspaceProfileLink) workspaceProfileLink.hidden = !workspaceAvailable;
 
   profilePanels.forEach(panel => {
     const active = panel.id === target;
@@ -2934,7 +2998,7 @@ function setActivePanel(id, {
     link.setAttribute("aria-current", active ? "page" : "false");
   });
 
-  if (updateHash) {
+  if (updateHash || (id === WORKSPACE_PROFILE_ROUTE && !workspaceAvailable && location.hash === "#"+WORKSPACE_PROFILE_ROUTE)) {
     history.replaceState(null, "", `#${target}`);
   }
 
@@ -3677,6 +3741,8 @@ profileSettingsForm.addEventListener("input", event => {
 });
 
 async function leavePrivateWorkspace() {
+  if (workspaceProfileLifetime.current?.canSuspend()===false && !confirm("Hay cambios sin confirmar. Si cierra sesión ahora, se retirará el borrador de esta pestaña. ¿Continuar?")) return;
+  workspaceProfileLifetime.retire();
   try {
     await signOut(auth);
     clearVerifiedAuthHint();
@@ -3696,6 +3762,7 @@ function scheduleAtlasDraw() {
 
 window.addEventListener("resize", scheduleAtlasDraw);
 window.addEventListener("philosophythemechange", scheduleAtlasDraw);
+window.addEventListener("philosophythemechange", syncWorkspaceProfileAppearance);
 
 const resizeObserver = new ResizeObserver(scheduleAtlasDraw);
 if (atlasCanvas) resizeObserver.observe(atlasCanvas);
@@ -3722,6 +3789,20 @@ if (!firebaseReady()) {
       "La sesión tardó demasiado en responder. Puede volver a entrar sin perder sus datos privados."
     );
   }, PROFILE_BOOT_WATCHDOG_MS);
+
+  // Token changes include refresh/revocation observed by Firebase Auth.
+  // The controller is dormant until an authorized provider is available.
+  if (workspaceProfileLifetime.configured) {
+    onIdTokenChanged(auth, user => { void workspaceProfileLifetime.sync(user); },
+      () => workspaceProfileLifetime.retire());
+    window.addEventListener("beforeunload", event => {
+      if (workspaceProfileLifetime.current?.canSuspend()===false) { event.preventDefault(); event.returnValue=""; }
+    });
+    window.addEventListener("pagehide", () => workspaceProfileLifetime.retire());
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) void workspaceProfileLifetime.sync(auth.currentUser);
+    });
+  }
 
   onAuthStateChanged(auth, async user => {
     window.clearTimeout(bootWatchdog);

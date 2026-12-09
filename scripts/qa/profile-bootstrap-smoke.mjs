@@ -21,6 +21,12 @@ const page = await browser.newPage({
 });
 
 const pageErrors = [];
+const workspaceReaderRequests = [];
+page.on("request", request => {
+  if (new URL(request.url()).pathname.endsWith("/workspace/application/profile-firebase-reader.js")) {
+    workspaceReaderRequests.push(request.url());
+  }
+});
 page.on("pageerror", error => {
   pageErrors.push(String(error?.stack || error?.message || error));
 });
@@ -41,6 +47,11 @@ const user = {
   photoURL: "",
   providerData: [{ providerId: "google.com" }],
   emailVerified: true,
+  getIdTokenResult() {
+    globalThis.__profileTokenReadCalls =
+      (globalThis.__profileTokenReadCalls || 0) + 1;
+    return Promise.reject(new Error("Disabled Workspace must not request a token"));
+  },
   reload() {
     globalThis.__profileReloadCalls =
       (globalThis.__profileReloadCalls || 0) + 1;
@@ -65,6 +76,16 @@ export async function setPersistence() {
 export function onAuthStateChanged(auth, callback) {
   queueMicrotask(() => callback(auth.currentUser));
   return () => {};
+}
+
+export function onIdTokenChanged(auth, callback) {
+  globalThis.__profileTokenObserverCalls =
+    (globalThis.__profileTokenObserverCalls || 0) + 1;
+  let active = true;
+  queueMicrotask(() => {
+    if (active) callback(auth.currentUser);
+  });
+  return () => { active = false; };
 }
 
 export async function signOut(auth) {
@@ -176,7 +197,9 @@ try {
       loading &&
       loading.hidden === true
     );
-  }, null, { timeout: 3000 });
+  }, null, { timeout: 3000 }).catch(error => {
+    throw new Error("Profile bootstrap failed; browser errors: " + JSON.stringify(pageErrors), { cause: error });
+  });
 
   const state = await page.evaluate(() => ({
     pending:
@@ -192,7 +215,12 @@ try {
     reloadCalls:
       globalThis.__profileReloadCalls || 0,
     firestoreReadCalls:
-      globalThis.__profileFirestoreReadCalls || 0
+      globalThis.__profileFirestoreReadCalls || 0,
+    workspaceTokenObservers: globalThis.__profileTokenObserverCalls || 0,
+    workspaceTokenReads: globalThis.__profileTokenReadCalls || 0,
+    workspaceLinkHidden: document.querySelector('[data-profile-nav="mesa-de-trabajo"]')?.hidden,
+    workspacePanelHidden: document.querySelector("#mesa-de-trabajo")?.hidden,
+    workspaceMountEmpty: document.querySelector("#profile-research-workspace-mount")?.childElementCount === 0
   }));
 
   assert.equal(
@@ -229,6 +257,13 @@ try {
     state.firestoreReadCalls >= 1,
     "Profile hydration should still begin in the background"
   );
+
+  assert.equal(state.workspaceTokenObservers, 0, "Disabled Workspace must not observe ID tokens");
+  assert.equal(state.workspaceTokenReads, 0, "Disabled Workspace must not request ID tokens");
+  assert.equal(state.workspaceLinkHidden, true, "Disabled Workspace navigation stays hidden");
+  assert.equal(state.workspacePanelHidden, true, "Disabled Workspace panel stays hidden");
+  assert.equal(state.workspaceMountEmpty, true, "Disabled Workspace must not mount content");
+  assert.deepEqual(workspaceReaderRequests, [], "Disabled Workspace must not load the private reader");
 
   assert.deepEqual(
     pageErrors,

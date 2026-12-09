@@ -1,0 +1,260 @@
+/* Opt-in, inherits existing profile tokens; no new fonts or global overrides. */
+.if-ws-rich-editor {display:grid;gap:.65rem;min-inline-size:0;max-inline-size:100%;}
+.if-ws-rich-editor [hidden] {display:none!important;}
+.if-ws-rich-editor .if-ws-editor-tools {display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;min-inline-size:0;}
+.if-ws-rich-editor .if-ws-editor-tools select {max-inline-size:100%;min-inline-size:0;}
+.if-ws-rich-editor .if-ws-rich-toolbar {border-block:1px solid var(--if-ui-border);padding-block:.4rem;}
+.if-ws-rich-editor [aria-pressed="true"] {background:var(--if-ui-accent);color:var(--if-ui-on-accent);}
+.if-ws-rich-editor .if-ws-rich-document {min-inline-size:0;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius);background:var(--if-ui-surface);padding:clamp(.65rem,3vw,2rem);}
+.if-ws-rich-editor .tiptap {min-block-size:15rem;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-family:var(--if-ui-heading-font);font-size:1.12rem;}
+.if-ws-rich-editor .tiptap:focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:4px;}
+.if-ws-rich-editor .tiptap :is(p,h1,h2,h3,blockquote,ul,ol) {margin-block:.5em;}
+.if-ws-rich-editor .tiptap :is(ul,ol) {padding-inline-start:1.35em;}
+.if-ws-rich-editor .tiptap blockquote,.if-ws-rich-editor .if-ws-rich-citation {border-inline-start:3px solid var(--if-ui-accent);padding-inline-start:.8em;}
+.if-ws-rich-editor .if-ws-rich-atom {font:normal 1rem/1.5 system-ui,sans-serif;margin-block:.65rem;white-space:normal;}
+.if-ws-rich-editor .ProseMirror-selectednode {outline:2px solid var(--if-ui-focus);}
+.if-ws-rich-editor textarea {inline-size:100%;box-sizing:border-box;min-inline-size:0;resize:vertical;}
+
+.if-ws-rich-editor .if-ws-rich-todo{display:flex;align-items:baseline;gap:.65rem;min-inline-size:0;}
+.if-ws-rich-editor .if-ws-rich-todo input{flex:none;inline-size:1.25rem;block-size:1.25rem;accent-color:var(--if-ui-accent);}
+.if-ws-rich-editor .if-ws-rich-todo-text{flex:1;min-inline-size:0;}
+
+.if-ws-rich-editor .if-ws-rich-paste-option {display:inline-flex;align-items:center;gap:.4rem;min-block-size:44px;font-size:.85rem;color:var(--if-ui-muted);}
+
+/* Persistent lab: compare exact content without horizontal overflow. */
+.if-ws-persistent-review{margin-block:1rem;padding:1rem;min-width:0}
+.if-ws-persistent-versions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem}
+.if-ws-persistent-versions>section{min-width:0;border:1px solid var(--if-ui-border);padding:.75rem;border-radius:.5rem}
+.if-ws-persistent-versions pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;max-height:15rem;overflow:auto;margin:0 0 .75rem}
+@media(max-width:600px){.if-ws-persistent-versions{grid-template-columns:minmax(0,1fr)}}
+
+/* Persistent fixture only: bounded review surfaces, not a new profile theme. */
+.if-ws-persistent-lab {color-scheme:light;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-persistent-lab[data-theme="dark"] {color-scheme:dark;}
+.if-ws-persistent-lab [hidden] {display:none!important;}
+.if-ws-persistent-lab .if-ws-local-recovery {
+  box-sizing:border-box;display:grid;gap:.65rem;padding:clamp(.7rem,2vw,1.1rem);
+  border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);
+  border-radius:var(--if-ui-radius);background:var(--if-ui-surface-alt);color:var(--if-ui-text);
+}
+.if-ws-persistent-lab .if-ws-local-recovery :is(h2,h3,p){margin:0;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-persistent-lab .if-ws-local-recovery h2 {font:600 1.15rem/1.3 var(--if-ui-heading-font);}
+.if-ws-persistent-lab .if-ws-local-recovery h3 {font:600 1.05rem/1.4 var(--if-ui-heading-font);}
+.if-ws-persistent-lab .if-ws-local-notice {font-size:.875rem;color:var(--if-ui-muted);}
+.if-ws-persistent-lab .if-ws-local-message:empty {display:none;}
+.if-ws-persistent-lab .if-ws-persistent-review {
+  box-sizing:border-box;display:grid;gap:.7rem;min-inline-size:0;max-inline-size:100%;
+  margin:0;padding:clamp(.65rem,2vw,1rem);border:1px solid var(--if-ui-border);
+  border-radius:var(--if-ui-radius);background:var(--if-ui-surface);color:var(--if-ui-text);
+}
+.if-ws-persistent-lab > .if-ws-persistent-review {margin-block:.75rem;}
+.if-ws-persistent-lab .if-ws-local-emergency {border-inline-start:3px solid var(--if-ui-danger);}
+.if-ws-persistent-lab .if-ws-local-failure-actions {border-inline-start:3px solid var(--if-ui-danger);padding-inline-start:.65rem;}
+.if-ws-persistent-lab :is(.if-ws-local-recovery,.if-ws-persistent-review) :is(select,textarea) {
+  box-sizing:border-box;inline-size:100%;min-inline-size:0;max-inline-size:100%;
+  font-size:max(1rem,16px);
+}
+.if-ws-persistent-lab textarea {box-sizing:border-box;inline-size:100%;max-inline-size:100%;min-inline-size:0;resize:vertical;overflow:auto;}
+.if-ws-persistent-lab .if-ws-persistent-review pre {white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;max-block-size:16rem;overflow:auto;font:inherit;margin:0;}
+.if-ws-persistent-lab .if-ws-persistent-review details {min-inline-size:0;max-inline-size:100%;}
+.if-ws-persistent-lab .if-ws-persistent-review summary {min-block-size:44px;display:list-item;padding-block:.6rem;box-sizing:border-box;cursor:pointer;}
+.if-ws-persistent-lab .if-ws-local-consent {display:flex;align-items:flex-start;gap:.55rem;min-block-size:44px;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-persistent-lab .if-ws-local-consent input {flex:none;inline-size:1.3rem;block-size:1.3rem;accent-color:var(--if-ui-accent);margin:.15rem 0 0;}
+.if-ws-persistent-lab :is(summary,input[type="checkbox"]):focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-persistent-lab .if-ws-editor-tools .if-ui-button-label {min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+.if-ws-persistent-lab .if-ws-local-consult-actions {border-block-start:1px solid var(--if-ui-border);padding-block-start:.6rem;}
+@media(max-width:600px){
+ .if-ws-persistent-lab .if-ws-local-recovery .if-ws-editor-tools {display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch;}
+ .if-ws-persistent-lab .if-ws-local-recovery .if-ws-editor-tools .if-ui-button {inline-size:100%;}
+ .if-ws-persistent-lab .if-ws-persistent-review {padding:.65rem;}
+}
+
+/* Inline review focus must remain visible even on narrow screens. */
+.if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]{scroll-margin-block:1rem;}
+.if-ws-persistent-lab .if-ws-persistent-review h3[tabindex="-1"]:focus-visible{outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-persistent-lab .if-ws-persistent-review .if-ui-input{scroll-margin-block:.75rem;}
+
+/* WebKit narrow viewport: bound intrinsic form and grid tracks, not the
+   page's overflow. lab.css loads after editor.css, so scope direct labels
+   with an explicit persistent-root selector. */
+#spike.if-ws-persistent-lab {inline-size:100%;min-inline-size:0;max-inline-size:min(960px,100%);}
+#spike.if-ws-persistent-lab > * {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab > label {box-sizing:border-box;min-inline-size:0;max-inline-size:calc(100% - .5rem);}
+#spike.if-ws-persistent-lab select {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab :is(.if-ws-local-recovery,.if-ws-persistent-review,.if-ws-rich-editor,.if-ws-editor-recovery) {grid-template-columns:minmax(0,1fr);min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+#spike.if-ws-persistent-lab :is(.if-ws-local-recovery,.if-ws-persistent-review,.if-ws-rich-editor,.if-ws-editor-recovery) > * {box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools > * {min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools select {inline-size:100%;max-inline-size:100%;}
+#spike.if-ws-persistent-lab .if-ws-editor-tools .if-ui-button-label {flex:0 1 auto;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+@media(max-width:600px){
+ #spike.if-ws-persistent-lab > label {display:flex;flex-wrap:wrap;inline-size:100%;max-inline-size:100%;margin:0 0 .75rem;gap:.35rem;}
+ #spike.if-ws-persistent-lab > label:not(:has(input[type="checkbox"])) {display:grid;grid-template-columns:minmax(0,1fr);}
+ #spike.if-ws-persistent-lab > label select {inline-size:100%;}
+ #spike.if-ws-persistent-lab .if-ws-local-recovery :is(select,textarea) {inline-size:100%;min-inline-size:0;max-inline-size:100%;}
+}
+
+/* The WebKit diagnostic localized stale scrollable overflow to the
+   nested recovery review grid after viewport resize. On phones these
+   surfaces are strictly one-dimensional; use flex column flow instead
+   of nested grid track sizing. Do not clip overflow or hide evidence. */
+@media(max-width:600px){
+ #spike.if-ws-persistent-lab .if-ws-local-recovery,
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > .if-ws-persistent-review {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  inline-size:100%;
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > *,
+ #spike.if-ws-persistent-lab .if-ws-local-recovery > .if-ws-persistent-review > * {
+  flex:0 0 auto;
+  min-inline-size:0;
+  max-inline-size:100%;
+ }
+}
+
+/* Isolated local citation review: no clipping and no persistent-lab changes. */
+.if-ws-notebook-review:not([hidden]) {display:flex;flex-direction:column;gap:.65rem;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding:.85rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-notebook-review-details {min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+.if-ws-notebook-review-details p {margin:.4rem 0;}
+.if-ws-notebook-review .if-ws-rich-citation {white-space:pre-wrap;overflow-wrap:anywhere;}
+.if-ws-notebook-review h3 {margin:0;scroll-margin-block:1rem;}
+.if-ws-notebook-review h3:focus-visible {outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-notebook-review .if-ui-button-label {white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:600px){.if-ws-notebook-review .if-ws-editor-tools {display:flex;flex-direction:column;align-items:stretch;}.if-ws-notebook-review .if-ui-button {min-inline-size:0;max-inline-size:100%;}}
+
+/* One local reference surface; bounded tracks and wrapping, not clipping. */
+.if-ws-unified-picker:not([hidden]){display:flex;flex-direction:column;gap:.65rem;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;padding:.85rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-unified-picker h3,.if-ws-unified-picker p{margin:0;overflow-wrap:anywhere;}
+.if-ws-unified-picker :is(select,input){box-sizing:border-box;min-inline-size:0;max-inline-size:100%;inline-size:100%;}
+.if-ws-unified-picker .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+.if-ws-unified-picker .if-ws-unified-preview{white-space:pre-wrap;overflow-wrap:anywhere;min-inline-size:0;}
+@media(max-width:600px){.if-ws-unified-picker .if-ws-editor-tools{display:flex;flex-direction:column;align-items:stretch;}.if-ws-unified-picker .if-ui-button{min-inline-size:0;max-inline-size:100%;}}
+
+/* Notebook consultation uses the shared PresentationHost; no new overlay. */
+html[data-notebook="true"] #spike{max-width:1320px;}
+html[data-notebook="true"] .if-ws-notebook-main{min-inline-size:0;max-inline-size:100%;}
+html[data-notebook="true"] .if-ws-notebook-consultation{display:flex;flex-direction:column;gap:.8rem;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+html[data-notebook="true"] .if-ws-notebook-consultation-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;}
+html[data-notebook="true"] blockquote.if-ws-notebook-consultation-body{border-inline-start:3px solid var(--if-ui-accent);padding:.7rem 1rem;background:var(--if-ui-surface);}
+html[data-notebook="true"] .if-ws-notebook-consultation-details{display:grid;grid-template-columns:minmax(0,1fr);gap:.25rem;margin:0;}
+html[data-notebook="true"] .if-ws-notebook-consultation-details dt{font-size:.85em;font-weight:600;}
+html[data-notebook="true"] .if-ws-notebook-consultation-details dd{margin:0 0 .6rem;white-space:pre-wrap;overflow-wrap:anywhere;}
+html[data-notebook="true"] .if-ws-notebook-main .if-ws-reference-card .if-ws-rich-citation{white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* 06A.3: reading lab; bounded wrapping without clipping. */
+html[data-readings="true"] #spike{max-width:1320px;}
+.if-ws-reading-main,.if-ws-reading-view,.if-ws-reading-list,.if-ws-reading-row,.if-ws-reading-form,.if-ws-reading-filters,.if-ws-reading-field{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-reading-view,.if-ws-reading-list,.if-ws-reading-filters,.if-ws-reading-form:not([hidden]),.if-ws-reading-field{display:flex;flex-direction:column;gap:.55rem;}
+.if-ws-reading-row,.if-ws-reading-form:not([hidden]){padding:.8rem;border:1px solid var(--if-ui-border);border-inline-start:3px solid var(--if-ui-accent);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-reading-view :is(h2,h3,p){margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-reading-view :is(input,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-reading-actions:not([hidden]){display:flex;flex-wrap:wrap;gap:.4rem;min-inline-size:0;}
+.if-ws-reading-actions .if-ui-button{max-inline-size:100%;min-inline-size:0;}
+.if-ws-reading-actions .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation{min-inline-size:0;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation dd{margin:0 0 .7rem;white-space:pre-wrap;overflow-wrap:anywhere;}
+html[data-readings="true"] .if-ws-notebook-consultation dt{font-weight:600;}
+@media(min-width:760px){.if-ws-reading-filters{flex-direction:row;flex-wrap:wrap;align-items:end;}.if-ws-reading-filters>*{flex:1 1 10rem;min-inline-size:0;}}
+@media(max-width:600px){.if-ws-reading-actions:not([hidden]){flex-direction:column;align-items:stretch;}}
+
+/* 06A.4b: review content uses the existing host; no new modal or global layout. */
+.if-ws-reading-export,.if-ws-reading-export-items,.if-ws-reading-export-item{display:flex;flex-direction:column;gap:.55rem;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;box-sizing:border-box;}
+.if-ws-reading-export-item{border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);padding:.65rem;}
+.if-ws-reading-export :is(h3,p){margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-reading-export :is(select,textarea){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-reading-export label{display:flex;gap:.5rem;align-items:start;min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-reading-export label>span{min-inline-size:0;overflow-wrap:anywhere;}
+.if-ws-reading-export input[type="checkbox"]{flex:0 0 auto;}
+.if-ws-reading-export textarea{min-block-size:9rem;white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* 06B.3c.3: opt-in authorized lab only. Keep editor first and wrap long academic fields. */
+html[data-authorized-readings="true"] #spike{inline-size:100%;min-inline-size:0;max-inline-size:min(1320px,100%);}
+html[data-authorized-readings="true"] #spike > *,html[data-authorized-readings="true"] .if-ws-notebook-main > *,html[data-authorized-readings="true"] .if-ws-authorized-readings-slot{box-sizing:border-box;min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+html[data-authorized-readings="true"] [aria-label="Autenticación de prueba"]:not([hidden]){display:flex;flex-wrap:wrap;gap:.5rem;align-items:end;}
+html[data-authorized-readings="true"] [aria-label="Autenticación de prueba"] label{display:flex;flex-direction:column;min-inline-size:0;max-inline-size:100%;}
+html[data-authorized-readings="true"] #spike :is(input,select,textarea,button){box-sizing:border-box;min-inline-size:0;max-inline-size:100%;}
+html[data-authorized-readings="true"] .if-ws-notebook-main>.if-ws-editor-tools{display:flex;flex-wrap:wrap;gap:.4rem;}
+html[data-authorized-readings="true"] .if-ws-notebook-consultation :is(dt,dd){min-inline-size:0;max-inline-size:100%;overflow-wrap:anywhere;}
+@media(max-width:600px){html[data-authorized-readings="true"] #spike>label{display:flex;flex-wrap:wrap;max-inline-size:100%;margin-inline:0;}html[data-authorized-readings="true"] [aria-label="Autenticación de prueba"]:not([hidden]){flex-direction:column;align-items:stretch;}html[data-authorized-readings="true"] .if-ws-notebook-main>.if-ws-editor-tools{flex-direction:column;align-items:stretch;}}
+
+/* 06B.4e: independent edit panel shares the same bounded fields as the list. */
+html[data-authorized-readings="true"] .if-ws-reading-form :is(input,select){inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+html[data-authorized-readings="true"] .if-ws-reading-form :is(h3,p,dd,dt){margin:.2rem 0;min-inline-size:0;overflow-wrap:anywhere;}
+
+/* 07: local protocol shares existing form/action primitives. No clipping. */
+html[data-protocol="true"] #spike{inline-size:100%;min-inline-size:0;max-inline-size:min(1320px,100%);}
+html[data-protocol="true"] #spike>*,.if-ws-protocol-view,.if-ws-protocol-view>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-protocol-view{display:flex;flex-direction:column;gap:.6rem;padding:.8rem;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);background:var(--if-ui-surface);}
+.if-ws-protocol-view :is(h2,h3,p,dl){margin:.2rem 0;}
+.if-ws-protocol-view :is(select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-protocol-view textarea{resize:vertical;min-block-size:4.5rem;}
+.if-ws-protocol-value,.if-ws-protocol-details dd{white-space:pre-wrap;overflow-wrap:anywhere;}
+.if-ws-protocol-details dt{font-weight:600;}
+.if-ws-protocol-details dd{margin:0 0 .6rem;}
+
+/* 08: reuse the protocol/form layout; bound nested definition fields. */
+.if-ws-concept-content,.if-ws-concept-definitions,.if-ws-concept-definition{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-concept-definitions:not([hidden]),.if-ws-concept-definition{display:flex;flex-direction:column;gap:.55rem;}
+.if-ws-concept-definition{margin:0;padding:.6rem;border:1px solid var(--if-ui-border);border-radius:var(--if-ui-radius-md,.5rem);}
+.if-ws-concept-definition legend{max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;}
+
+.if-ws-concept-view [hidden]{display:none!important;}
+.if-ws-concept-view input{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+
+/* 10B: existing private note graphics under the opt-in workspace tokens. */
+.if-ws-atlas-board{--theme-surface:var(--if-ui-surface);--theme-text:var(--if-ui-text);--theme-text-soft:var(--if-ui-muted);--theme-line:var(--if-ui-border);--profile-accent:var(--if-ui-accent);}
+.if-ws-atlas-board [hidden]{display:none!important;}
+.if-ws-atlas-board :is(.note-atlas-panel,.note-atlas-graph,.research-notes-board,.board-viewport,.note-atlas-list,.note-atlas-form,.note-atlas-relation){min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-atlas-board :is(.note-atlas-graph,.board-viewport){inline-size:100%;contain:inline-size;}
+.if-ws-atlas-board .board-toolbar{justify-content:flex-start;}
+.if-ws-atlas-board .note-atlas-list .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+.if-ws-atlas-board .note-atlas-form label{min-inline-size:0;}
+.if-ws-atlas-board .note-atlas-form .if-ui-button{max-inline-size:100%;white-space:normal;}
+/* Alias legacy colors locally without token cycles: shared tokens are inherited
+   from the root; avoid redefining their upstream names on that root. */
+
+/* 11C: local file review, same bounded consultation surface. */
+.if-ws-project-writing,.if-ws-project-writing>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-project-writing :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-project-writing textarea{resize:vertical;}
+.if-ws-project-writing h4{margin:.2rem 0;overflow-wrap:anywhere;}
+.if-ws-project-writing :is(h4[tabindex="-1"],input[type="file"]):focus-visible{outline:2px solid var(--if-ui-focus);outline-offset:3px;}
+.if-ws-project-writing .if-ws-reading-actions [aria-pressed="true"]{border-color:var(--if-ui-focus);font-weight:600;}
+.if-ws-project-writing .if-ui-button-label{white-space:normal;overflow-wrap:anywhere;}
+
+/* 12: private organization uses the existing bounded review layout. */
+.if-ws-organization,.if-ws-organization>*{min-inline-size:0;max-inline-size:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+.if-ws-organization :is(input,select,textarea){display:block;inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+.if-ws-organization-text{white-space:pre-wrap;overflow-wrap:anywhere;}
+
+/* Phase 13 browser repair: keep academic history and native controls
+   inside the measured content column, including WebKit intrinsic select sizes.
+   Do not clip horizontal overflow or remove historical content. */
+html[data-protocol="true"] #spike>.if-ui-presentation-host,
+html[data-protocol="true"] .if-ws-reading-main{inline-size:100%;min-inline-size:0;max-inline-size:100%;box-sizing:border-box;}
+html[data-protocol="true"] .if-ws-reading-main>*,html[data-protocol="true"] .if-ws-protocol-view :is(label,fieldset,dl,dt,dd,.if-ws-concept-content,.if-ws-reading-field){min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;}
+html[data-protocol="true"] .if-ws-protocol-view :is(select,input,textarea){display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;}
+html[data-protocol="true"] .if-ws-protocol-view .if-ws-reading-field{width:100%;align-items:stretch;}
+html[data-protocol="true"] .if-ws-protocol-view .if-ws-protocol-details{width:100%;display:flex;flex-direction:column;}
+@media(max-width:600px){
+ html[data-protocol="true"] #spike>label{display:flex;flex-wrap:wrap;min-width:0;max-width:100%;margin-inline:0;}
+ html[data-protocol="true"] #spike>label select{width:100%;min-width:0;max-width:100%;}
+ html[data-protocol="true"] .if-ws-reading-main{display:flex;flex-direction:column;align-items:stretch;}
+ html[data-protocol="true"] .if-ws-protocol-view{width:100%;min-width:0;max-width:100%;contain:inline-size;}
+ html[data-protocol="true"] .if-ws-protocol-view .if-ws-reading-actions{align-items:stretch;max-width:100%;}
+}
+
+/* Keep the academic form's actual column independent of option intrinsic
+   width. Native selects retain all options; the chosen record is also
+   rendered below. No page-level overflow suppression. */
+html[data-protocol="true"] .if-ws-protocol-view :is(select,input,textarea){
+  min-inline-size:0;max-inline-size:100%;inline-size:100%;
+}
+@media(max-width:600px){
+  html[data-protocol="true"] .if-ws-protocol-view select{contain:inline-size;}
+  html[data-protocol="true"] .if-ws-protocol-view .if-ws-concept-content{display:block;inline-size:100%;}
+  html[data-protocol="true"] .if-ws-protocol-view .if-ui-button-label{min-inline-size:0;white-space:normal;overflow-wrap:anywhere;}
+}

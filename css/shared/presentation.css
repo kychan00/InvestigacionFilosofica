@@ -1,0 +1,10 @@
+/* Presentation is opt-in; never hide or resize unrelated application content. */
+.if-ui-root :is(.if-ui-presentation-host,.if-ui-presentation-view,.if-ui-presentation-full,.if-ui-presentation-tools,.if-ui-presentation-content,.if-ui-mode-menu) {
+  box-sizing: border-box; min-inline-size: 0; max-inline-size: 100%; min-block-size: 0;
+}
+.if-ui-root :is(.if-ui-presentation-full,.if-ui-presentation-notice,.if-ui-presentation-view .if-ui-heading,.if-ui-presentation-host .if-ui-split)[hidden] { display: none !important; }
+.if-ui-root .if-ui-presentation-view { display: grid; gap: var(--if-ui-gap); overflow-wrap: anywhere; }
+.if-ui-root .if-ui-presentation-full { padding: clamp(.75rem,2vw,1.5rem); background: var(--if-ui-surface); color: var(--if-ui-text); }
+.if-ui-root .if-ui-presentation-tools { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.if-ui-root .if-ui-mode-menu { display: grid; gap: .25rem; flex: 1 1 12rem; font-size: .875rem; }
+.if-ui-root .if-ui-presentation-notice { margin: .5rem 0; color: var(--if-ui-text); overflow-wrap: anywhere; }

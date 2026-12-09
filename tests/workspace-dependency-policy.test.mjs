@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reviewLock} from "../scripts/qa/workspace-editor-spike/dependency-policy.mjs";
+const names=["@tiptap/core","@tiptap/pm","prosemirror-model","prosemirror-state","prosemirror-view","prosemirror-transform"];
+const pkg=(name)=>({version:"1.2.3",resolved:"https://registry.npmjs.org/"+name+"/-/package-1.2.3.tgz",integrity:"sha512-"+"A".repeat(86)+"==",license:"MIT"});
+const setup=()=>{const manifest={dependencies:Object.fromEntries(names.map(n=>[n,"1.2.3"]))};return {manifest,lock:{lockfileVersion:3,packages:{"":{dependencies:manifest.dependencies},...Object.fromEntries(names.map(n=>["node_modules/"+n,pkg(n)]))}}};};
+test("resolved pinned singleton graph is eligible for manual review only",()=>{const {manifest,lock}=setup();const r=reviewLock(manifest,lock);assert.equal(r.readyForManualReview,true);assert.equal(r.inventory.length,6);assert.deepEqual(r.errors,[]);});
+test("reject missing lock inventory",()=>assert.equal(reviewLock({},{}).readyForManualReview,false));
+test("reject direct version drift",()=>{const {manifest,lock}=setup();lock.packages["node_modules/@tiptap/core"].version="1.2.4";assert.equal(reviewLock(manifest,lock).readyForManualReview,false);});
+test("reject duplicate physical module even with identical version",()=>{const {manifest,lock}=setup();lock.packages["node_modules/@tiptap/pm/node_modules/prosemirror-model"]=pkg("prosemirror-model");assert.ok(reviewLock(manifest,lock).errors.some(e=>e.includes("Múltiples instancias")));});
+test("reject non-registry origin and missing integrity",()=>{const {manifest,lock}=setup(),p=lock.packages["node_modules/@tiptap/core"];p.resolved="https://example.invalid/core.tgz";delete p.integrity;assert.equal(reviewLock(manifest,lock).errors.length,2);});
+test("surface license and installation scripts for explicit review",()=>{const {manifest,lock}=setup(),p=lock.packages["node_modules/@tiptap/core"];delete p.license;p.hasInstallScript=true;const r=reviewLock(manifest,lock);assert.equal(r.review.length,2);assert.equal(r.readyForManualReview,true);});
+test("reject React and commercial extension",()=>{const {manifest,lock}=setup();for(const n of ["react","@tiptap-pro/extension-test"])lock.packages["node_modules/"+n]=pkg(n);assert.equal(reviewLock(manifest,lock).errors.length,2);});

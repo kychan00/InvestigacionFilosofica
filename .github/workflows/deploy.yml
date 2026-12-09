@@ -239,6 +239,13 @@ jobs:
       - name: Build and audit Qwen3 browser assets
         run: npm run build:qwen3-browser
 
+      - name: Build Workspace V1 editor distribution
+        run: |
+          # Exact lock recovered from approved dependency inventory artifact 16226059637.
+          echo 'ee806cbfe662b8de53db815a12088e0411838c8f73bcc230552b08280d797a07  scripts/qa/workspace-editor-spike/package-lock.json' | sha256sum --check --strict
+          npm ci --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-audit --no-fund
+          node scripts/qa/workspace-editor-spike/build-release.mjs
+
       - name: Prepare site
         run: |
           mkdir -p _site
@@ -249,7 +256,13 @@ jobs:
             --exclude 'node_modules/' \
             --exclude '.venv-hf/' \
             --exclude 'artifacts/' \
+            --exclude '/server/workspace/' \
+            --exclude '/vendor/workspace/editor-v1.meta.json' \
             --exclude '_site/'
+
+          test -s _site/vendor/workspace/editor-v1.js
+          test -s _site/css/workspace/editor.css
+          test ! -e _site/server/workspace
 
       - name: Attach remote author indexes when available
         env:

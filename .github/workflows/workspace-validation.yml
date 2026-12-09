@@ -1,0 +1,248 @@
+name: Workspace · accumulated validation
+on:
+  push:
+    branches:
+      - feature/research-workspace-v1
+    paths:
+      - '.github/workflows/workspace-validation.yml'
+      - 'scripts/qa/firebase-emulator/**'
+      - 'scripts/qa/workspace-editor-spike/**'
+      - 'tests/workspace-*.test.mjs'
+      - 'js/workspace/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: workspace-accumulated-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check Workspace module syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z -- 'js/workspace/*.js' 'scripts/qa/workspace-editor-spike/*.mjs' 'scripts/qa/firebase-emulator/workspace-*.mjs' | xargs -0 -r -n 1 node --check
+      - name: Run all Workspace unit tests
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-validation"
+          node --test tests/workspace-*.test.mjs 2>&1 | tee "$RUNNER_TEMP/workspace-validation/unit.log"
+      - name: Measure local journal application cost (memory port)
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/qa/workspace-editor-spike/local-journal-performance.mjs 2>&1 | tee "$RUNNER_TEMP/workspace-validation/journal-memory.log"
+          cp scripts/qa/workspace-editor-spike/.output/local-journal-performance.json "$RUNNER_TEMP/workspace-validation/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-unit-results
+          path: ${{ runner.temp }}/workspace-validation/
+          retention-days: 14
+  emulator:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated emulator dependencies
+        run: npm install --prefix scripts/qa/firebase-emulator --no-package-lock --no-audit --no-fund
+      - name: Run candidate rules and legacy compatibility in local emulator
+        shell: bash
+        env:
+          CI: 'true'
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-validation"
+          scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore,auth --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node --test --test-concurrency=1 scripts/qa/firebase-emulator/workspace-*.test.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/emulator.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-emulator-results
+          path: |
+            ${{ runner.temp }}/workspace-validation/
+            firestore-debug.log
+          retention-days: 14
+  editor-dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scripts/qa/workspace-editor-spike
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Resolve dependency lock without lifecycle scripts
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Review resolved dependency graph
+        run: npm run review:dependencies
+      - name: Advisory scan
+        if: always()
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p .output
+          npm audit --package-lock-only --json > .output/audit.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-editor-dependency-evidence
+          path: |
+            scripts/qa/workspace-editor-spike/package-lock.json
+            scripts/qa/workspace-editor-spike/.output/dependencies.json
+            scripts/qa/workspace-editor-spike/.output/audit.json
+          retention-days: 14
+  editor-browser:
+    name: Editor and notebook smoke · ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install isolated editor and browser tooling
+        run: |
+          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/workspace-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/workspace-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - name: Exercise editor and notebook visual fixtures
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+          CI: 'true'
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-validation"
+          node scripts/qa/workspace-editor-spike/browser-smoke.mjs 2>&1 | tee "$RUNNER_TEMP/workspace-validation/editor-browser.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-editor-browser-${{ matrix.browser }}
+          path: ${{ runner.temp }}/workspace-validation/
+          retention-days: 14
+  persistent-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install isolated tooling
+        run: |
+          npm install --prefix scripts/qa/firebase-emulator --no-package-lock --no-audit --no-fund
+          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/workspace-browser" --no-save --package-lock=false playwright@1.56.1
+          "$RUNNER_TEMP/workspace-browser/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+      - name: Exercise persistent Tiptap against local emulator
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+          CI: 'true'
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/workspace-validation"
+          scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-persistent-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/persistent-browser.log"
+      - name: Exercise authorized notebook with actual browser Auth and Firestore SDK
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+          CI: 'true'
+        run: |
+          set -o pipefail
+          scripts/qa/firebase-emulator/node_modules/.bin/firebase emulators:exec --project demo-workspace-validation --only firestore,auth --config scripts/qa/firebase-emulator/workspace-validation.firebase.json "node scripts/qa/firebase-emulator/workspace-notebook-auth-browser.mjs" 2>&1 | tee "$RUNNER_TEMP/workspace-validation/notebook-auth-browser.log"
+      - name: Measure real IndexedDB and verify cross-connection CAS
+        env:
+          WORKSPACE_PLAYWRIGHT_ROOT: ${{ runner.temp }}/workspace-browser
+          WORKSPACE_BROWSER: ${{ matrix.browser }}
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/qa/workspace-editor-spike/local-journal-indexeddb-performance.mjs 2>&1 | tee "$RUNNER_TEMP/workspace-validation/journal-indexeddb.log"
+          cp scripts/qa/workspace-editor-spike/.output/local-journal-indexeddb-${WORKSPACE_BROWSER}.json "$RUNNER_TEMP/workspace-validation/"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-persistent-${{ matrix.browser }}
+          path: ${{ runner.temp }}/workspace-validation/
+          retention-days: 14
+
+# Maintainer-authorized accumulated revalidation after structural focus audit (2026-12-04).
+
+# Maintainer-authorized accumulated recovery validation (2026-12-05); benchmark reports are evidence, not approval gates.
+
+# Maintainer-authorized G5 accumulated notebook/privacy validation (2026-12-06).
+
+# Maintainer explicitly authorized one G5.10 accumulated validation on 2026-12-07; no automatic retry.
+
+# Maintainer explicitly authorized one 06B accumulated validation of d76f686 on 2026-12-07; no automatic retry.
+
+# Maintainer explicitly authorized one 06B repair validation of aed4127 on 2026-12-07; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13 accumulated validation of 4f332a3 on 2026-12-07; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13 repair validation of 3905a7a; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13 responsive repair validation of 3135ede; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13 full-mode smoke repair validation of ebe539c; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13B.1 accumulated security validation of 771ce06; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13B.1 purge fixture repair validation of 9f1b110; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13B.2 accumulated persistence and restore validation of c8e80eb; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13B.2 whitespace repair validation of 7f71025; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase 13B.3 accumulated operational validation of 7dbf2a4; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase I.6 accumulated profile integration validation of e5be676; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase I.6 inventory repair validation of e820bce; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one phase I.6 Auth fixture repair validation of b5124a4; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one accumulated V1 release candidate validation of 401a44e; incidental PR checks permitted; no automatic retry.
+
+# Maintainer explicitly authorized one accumulated Spark V1 validation of 2ba06a9; incidental PR checks permitted; no automatic retry.
