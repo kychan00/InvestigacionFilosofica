@@ -1,6 +1,6 @@
 // Presentation admission only. This flag is not a security boundary and
 // must never replace authentication, server authorization or Firestore rules.
-export const WORKSPACE_PROFILE_ENABLED = false;
+export const WORKSPACE_PROFILE_ENABLED = true;
 // Enable only after the Spark rules are deployed and verified. No server endpoint.
 export const WORKSPACE_PROFILE_ROUTE = "mesa-de-trabajo";
 export function canExposeWorkspaceProfile({enabled=false,user=null,composition=null}={}) {
