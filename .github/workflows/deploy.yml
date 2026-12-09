@@ -241,7 +241,9 @@ jobs:
 
       - name: Build Workspace V1 editor distribution
         run: |
-          npm install --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-package-lock --no-audit --no-fund
+          # Exact lock recovered from approved dependency inventory artifact 16226059637.
+          echo 'ee806cbfe662b8de53db815a12088e0411838c8f73bcc230552b08280d797a07  scripts/qa/workspace-editor-spike/package-lock.json' | sha256sum --check --strict
+          npm ci --prefix scripts/qa/workspace-editor-spike --ignore-scripts --no-audit --no-fund
           node scripts/qa/workspace-editor-spike/build-release.mjs
 
       - name: Prepare site
