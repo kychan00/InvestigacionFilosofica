@@ -41,6 +41,14 @@ Esta variante es **candidata no compilada ni validada en emulador**. No es un ci
 - Accesos/IAM: roles de cuentas/servicios que pueden escribir Firestore sin Rules, sin claves; confirmar que no hay writers externos sin revisar. Inventario agregado de colecciones legacy, sin IDs ni documentos, si ya existe.
 - GitHub Settings > Pages: source GitHub Actions, dominio real, HTTPS, y entorno github-pages si tiene protección. Último deployment exitoso y SHA/artefacto compatible. No cambiar opciones.
 
+## Confirmación de infraestructura existente — 2026-12-08 (hora de México)
+
+El mantenedor confirma el uso previo de Firebase Spark, Firestore, Authentication y GitHub Pages para Investigación Filosófica. Las capturas de la consola aportadas en esta conversación muestran el plan Spark sin costo, el proyecto investigacion-filosofica y Cloud Firestore con base (default). Las dos capturas de reglas cubren las 23 líneas del editor; su contenido visible coincide íntegramente con firestore.rules de main (commit 35a61d16c05d1ec8f2bf4b02814dee16e359ce5a, blob Git 26b8c3fb9fdb5da4ad23fb617d0f1875ee93ee1f). Se confirma la política legacy de dueño autenticado con correo verificado, permisos recursivos sobre sus documentos y denegación por defecto. No se dispone del identificador/fecha del release de reglas ni de una lectura directa por API de Firebase; no afirmar identidad binaria ni configuración IAM/cuotas verificadas. No incorporar capturas con datos personales al repositorio público.
+
+Se reutiliza la infraestructura existente sin migración, contratación, cambio de plan ni reconfiguración. La lista anterior es una referencia de revisión operativa, no una nueva solicitud de siete capturas. La política Spark de lanzamiento permanece sin cambios (blob 249a21b7f7e7922a1a82d092527d06dd856dbe14), validada en emulador; la variante de contención y el nuevo empaquetado con lock no han sido ejecutados. No volver a la regla recursiva legacy tras activar Workspace; conservar reglas protectoras y datos.
+
+El mantenedor autoriza exclusivamente incorporar el commit operativo 19131109b3c06cb2500f46477d663c53f3af7535 y registrar esta confirmación en PR #426 con [skip ci]. Se mantienen WORKSPACE_PROFILE_ENABLED=false y las reglas activas intactas. No autoriza pruebas, instalaciones, CI, merge, despliegue ni ampliación V1. La comprobación de ejecuciones y del HEAD se realiza después del único avance de rama; la autorización productiva sigue separada.
+
 ## Dictamen
 
 Preparación de lanzamiento, no GO productivo. Sin pruebas nuevas, instalaciones, CI, cambio de flag, facturación, merge ni despliegue. Las reglas activas y la versión validada del PR se conservan. No extender el alcance de V1.
