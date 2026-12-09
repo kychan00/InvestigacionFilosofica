@@ -44,7 +44,7 @@ const user = {
   getIdTokenResult() {
     globalThis.__profileTokenReadCalls =
       (globalThis.__profileTokenReadCalls || 0) + 1;
-    return Promise.reject(new Error("Disabled Workspace must not request a token"));
+    return Promise.reject(new Error("Synthetic token verification rejection"));
   },
   reload() {
     globalThis.__profileReloadCalls =
@@ -203,7 +203,7 @@ await page.route("**/*", async route => {
 });
 
 try {
-  await page.goto(new URL("perfil.html", BASE).href, {
+  await page.goto(new URL("perfil.html#proyectos", BASE).href, {
     waitUntil: "domcontentloaded"
   });
 
@@ -223,7 +223,6 @@ try {
     throw new Error("Profile bootstrap failed; browser errors: " + JSON.stringify(pageErrors), { cause: error });
   });
 
-  await page.locator('[data-profile-nav="proyectos"]').click();
   await page.locator('[data-project-open="theme-project"]').click();
   await page.locator('[data-project-work-notes="work-theme"]').waitFor();
   const snapshots=[];
@@ -431,8 +430,8 @@ try {
   assert.deepEqual(await position(),confirmed,"reloaded board restores last saved coordinates");
   await page.locator('[data-notes-layout="archive"]').click();
   await page.locator('[data-notes-archive-list] .notes-card').waitFor();
-  assert.equal(await page.evaluate(()=>globalThis.__profileTokenObserverCalls||0),0);
-  assert.equal(await page.evaluate(()=>globalThis.__profileTokenReadCalls||0),0);
+  assert.equal(await page.evaluate(()=>globalThis.__profileTokenObserverCalls||0),1);
+  assert.ok(await page.evaluate(()=>globalThis.__profileTokenReadCalls||0)>=1);
   assert.deepEqual(pageErrors,[]);
   process.stdout.write("Research notebook gestures, keyboard focus, rollback, downloads and reload OK\\n");
   process.stdout.write("Research notebook theme matrix: 4 shells x 2 modes x 4 widths OK\n");

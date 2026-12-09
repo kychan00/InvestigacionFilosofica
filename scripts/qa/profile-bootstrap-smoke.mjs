@@ -50,7 +50,7 @@ const user = {
   getIdTokenResult() {
     globalThis.__profileTokenReadCalls =
       (globalThis.__profileTokenReadCalls || 0) + 1;
-    return Promise.reject(new Error("Disabled Workspace must not request a token"));
+    return Promise.reject(new Error("Synthetic token verification rejection"));
   },
   reload() {
     globalThis.__profileReloadCalls =
@@ -200,6 +200,7 @@ try {
   }, null, { timeout: 3000 }).catch(error => {
     throw new Error("Profile bootstrap failed; browser errors: " + JSON.stringify(pageErrors), { cause: error });
   });
+  await page.waitForFunction(() => globalThis.__profileTokenReadCalls >= 1);
 
   const state = await page.evaluate(() => ({
     pending:
@@ -258,12 +259,12 @@ try {
     "Profile hydration should still begin in the background"
   );
 
-  assert.equal(state.workspaceTokenObservers, 0, "Disabled Workspace must not observe ID tokens");
-  assert.equal(state.workspaceTokenReads, 0, "Disabled Workspace must not request ID tokens");
-  assert.equal(state.workspaceLinkHidden, true, "Disabled Workspace navigation stays hidden");
-  assert.equal(state.workspacePanelHidden, true, "Disabled Workspace panel stays hidden");
-  assert.equal(state.workspaceMountEmpty, true, "Disabled Workspace must not mount content");
-  assert.deepEqual(workspaceReaderRequests, [], "Disabled Workspace must not load the private reader");
+  assert.equal(state.workspaceTokenObservers, 1, "Enabled Workspace observes token changes");
+  assert.ok(state.workspaceTokenReads >= 1, "Enabled Workspace verifies its session separately");
+  assert.equal(state.workspaceLinkHidden, true, "Rejected token leaves Workspace navigation hidden");
+  assert.equal(state.workspacePanelHidden, true, "Rejected token leaves Workspace panel hidden");
+  assert.equal(state.workspaceMountEmpty, true, "Rejected token cannot mount private content");
+  assert.deepEqual(workspaceReaderRequests, [], "Rejected token cannot load the private reader");
 
   assert.deepEqual(
     pageErrors,

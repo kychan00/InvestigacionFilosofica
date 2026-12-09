@@ -275,6 +275,54 @@
 .if-ws-profile-shell .if-ws-reading .if-ui-panel h3 {margin:0;font:500 1.65rem/1.2 var(--if-ui-heading-font);}
 .if-ws-profile-shell .if-ws-reading .if-ui-panel p {margin:.15rem 0;line-height:1.6;}
 .if-ws-profile-shell .if-ws-reading .if-ui-panel > .if-ui-button {justify-content:flex-start;text-align:start;}
+.if-ws-profile-shell .if-ws-reading .if-ws-project-card {
+  display:flex;flex-direction:column;align-items:stretch;gap:.75rem;
+  padding:clamp(1rem,2vw,1.4rem);border:1px solid var(--if-ws-line);
+  border-block-start:3px solid var(--if-ws-gold);border-radius:8px;
+  background:var(--if-ui-surface);box-shadow:0 8px 24px color-mix(in srgb,var(--if-ui-text) 6%,transparent);
+}
+.if-ws-profile-shell .if-ws-project-eyebrow {
+  color:var(--if-ui-muted);font:700 .67rem/1.4 var(--pg-sans,system-ui,sans-serif);
+  letter-spacing:.12em;
+}
+.if-ws-profile-shell .if-ws-project-card h3 {
+  margin:0;font:500 clamp(1.5rem,3vw,2rem)/1.12 var(--if-ui-heading-font);
+  overflow-wrap:anywhere;
+}
+.if-ws-profile-shell .if-ws-project-card .if-ws-project-description,
+.if-ws-profile-shell .if-ws-project-card .if-ws-project-question {
+  margin:0;color:var(--if-ui-muted);font:.92rem/1.5 var(--pg-sans,system-ui,sans-serif);
+}
+.if-ws-profile-shell .if-ws-project-card .if-ws-project-question {
+  padding-inline-start:.75rem;border-inline-start:2px solid var(--if-ws-gold);
+  font-style:italic;
+}
+.if-ws-profile-shell .if-ws-project-primary {
+  display:flex;flex-wrap:wrap;gap:.5rem;margin-block-start:auto;padding-block-start:.9rem;
+  border-block-start:1px solid var(--if-ws-line);
+}
+.if-ws-profile-shell .if-ws-project-card .if-ui-button {
+  min-block-size:44px;padding:.55rem .8rem;border-radius:5px;
+  font:600 .88rem/1.25 var(--pg-sans,system-ui,sans-serif);text-align:start;
+}
+.if-ws-profile-shell .if-ws-project-primary .if-ui-button:first-child {
+  border-color:var(--if-ui-accent);background:var(--if-ui-accent);color:var(--if-ui-on-accent);
+}
+.if-ws-profile-shell .if-ws-project-card > .if-ui-button {
+  align-self:flex-start;min-block-size:38px;padding:.3rem 0;border-color:transparent;
+  background:transparent;color:var(--if-ui-accent);font-size:.82rem;
+}
+.if-ws-profile-shell .if-ws-project-card > .if-ui-button::after {content:"⌄";margin-inline-start:.35rem;}
+.if-ws-profile-shell .if-ws-project-card > .if-ui-button[aria-expanded="true"]::after {content:"⌃";}
+.if-ws-profile-shell .if-ws-project-tools {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem;
+  padding-block-start:.75rem;border-block-start:1px solid var(--if-ws-line);
+}
+.if-ws-profile-shell .if-ws-project-tools[hidden] {display:none;}
+.if-ws-profile-shell .if-ws-project-tools .if-ui-button {
+  justify-content:flex-start;border-color:var(--if-ws-line);background:var(--if-ui-surface-alt);
+  font-weight:500;
+}
 .if-ws-profile-shell .if-ws-pages > .if-ws-kicker:first-child {margin:0 0 .35rem;color:var(--if-ui-accent);font-weight:700;}
 .if-ws-profile-shell .if-ws-pages > .if-ws-kicker[role="status"] {margin:0 0 1rem;line-height:1.5;}
 .if-ws-profile-shell .if-ws-pages .if-ws-page-body > .if-ws-view,
@@ -301,6 +349,8 @@
   .if-ws-profile-shell[data-route="home"] .if-ws-main-heading {min-block-size:14rem;}
   .if-ws-profile-shell .if-ws-main-heading > .if-ui-button {min-block-size:2.5rem;padding-inline:0;border:0;background:transparent;}
   .if-ws-profile-shell .if-ws-intentions > .if-ui-panel {min-block-size:0;}
+  .if-ws-profile-shell .if-ws-reading > .if-ws-view {grid-template-columns:minmax(0,1fr);}
+  .if-ws-profile-shell .if-ws-project-tools {grid-template-columns:minmax(0,1fr);}
 }
 
 /* The old profile cover contains its own navigation. Keep it on other profile

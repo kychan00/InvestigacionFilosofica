@@ -48,7 +48,8 @@ export function createLabServer() {
     if (req.url === "/shell") return respond(200,shellHtml,"text/html; charset=utf-8");
     if (req.url === "/profile") return respond(200,profileHtml,"text/html; charset=utf-8");
     if (req.url === "/profile-rich") return respond(200,profileHtml.replace("</head>",'<link rel="stylesheet" href="/css/workspace/editor.css"></head>'),"text/html; charset=utf-8");
-    const relative=routes.get(req.url);
+    // Versioned browser imports retain the allowlisted pathname.
+    const relative=routes.get(new URL(req.url,"http://127.0.0.1").pathname);
     if (!relative) return respond(404,"Not in lab allowlist");
     try {
       const data=await readFile(path.join(root,relative));
