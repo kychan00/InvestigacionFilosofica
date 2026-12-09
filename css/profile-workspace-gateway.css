@@ -79,6 +79,24 @@
 }
 .profile-page .profile-research-stage {min-inline-size:0;padding:clamp(1rem,3vw,2rem);background:var(--theme-page);}
 .profile-page .profile-research-stage > .profile-section {min-inline-size:0;}
+.profile-page .profile-research-stage > :is(#proyectos,#biblioteca,#autores) {
+  max-inline-size:72rem;margin-inline:auto;
+}
+.profile-page .profile-research-stage .profile-section-head {
+  grid-template-columns:minmax(0,1fr);gap:.6rem;align-items:start;
+  padding:.5rem 0 1.4rem;border-block-end:1px solid var(--theme-line);
+}
+.profile-page .profile-research-stage .profile-section-head h2 {
+  font-size:clamp(2.2rem,3.4vw,3.8rem);line-height:1.08;
+}
+.profile-page .profile-research-stage .profile-section-head > p {max-inline-size:40rem;font-size:.95rem;}
+.profile-page .profile-research-stage :is(.project-grid,.library-list,.saved-author-list) {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));
+  gap:1rem;columns:auto;margin-block-start:1.4rem;
+}
+.profile-page .profile-research-stage :is(.project-card,.library-card,.author-card) {
+  display:block;min-inline-size:0;block-size:100%;margin:0;border-radius:8px;box-shadow:none;
+}
 .profile-page #profile-workspace[data-active-panel="mesa-de-trabajo"] .profile-research-stage {padding:0;}
 .profile-page .profile-research-stage .if-ws-profile-shell {
   min-block-size:calc(100dvh - 66px);border:0;border-radius:0;box-shadow:none;
