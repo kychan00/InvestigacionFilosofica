@@ -59,7 +59,7 @@ import {
 
 import { createAuthorPortraitSession } from "./author-portrait-session.js?v=20261127-siva-v7";
 
-import { mountAuthorTimeline } from "../src/core/author-timeline-ui.js?v=20261127-history-context-07ab-v1";
+import { mountAuthorTimeline } from "../src/core/author-timeline-ui.js?v=20261201-history-attribution-07d-v1";
 import {
   authorOrcidUrl, normalizedAuthorOrcid, authorWorkSources,
   workHasAuthorOrcidEvidence
@@ -68,7 +68,7 @@ import {
 import { discoverAuthorArchive } from "../src/core/author-deep-discovery.js?v=20261127-classical-v1";
 import { findSnapshotAuthorIdentity } from "../src/core/author-identity-lookup.js?v=20261127-classical-v1";
 import { findCuratedAuthorIdentity } from "../src/core/author-curated-identities.js?v=20261101-curated-author-v1";
-import {workCollaboration,summarizeAuthorCollaborations} from "../src/core/author-collaborations.js?v=20261101-accurate-attribution-v1";
+import {createHistoricalArchiveReview,historicalWorkCollaboration,summarizeHistoricalCollaborations} from "../src/core/author-historical-attribution.js?v=20261201-history-attribution-07d-v1";
 
 import {
   resolveFederatedAuthor
@@ -3581,6 +3581,7 @@ function renderResult(
               : ""
           }
 
+          ${item.historicalAttribution ? `<span class="provider author-attribution-review-tag" title="${escapeHtml(item.historicalAttribution.detail)}">${escapeHtml(item.historicalAttribution.label)}</span>` : ""}
           ${item.collaborationKind === "collaboration"
               ? `<span class="provider author-collaboration-tag">${item.collectiveWork ? "Obra colectiva o coordinada" : "Coautoría"} · ${item.collaborationCount} ${item.collaborationCount === 1 ? "participante" : "participantes"} como mínimo</span>`
               : item.collaborationKind === "individual"
@@ -7038,6 +7039,7 @@ function renderAuthorWorkCollection(
       0,
       visibleLimit
     );
+  const archiveReview=createHistoricalArchiveReview(author,currentResponse?.results||works);
 
   if (!filteredWorks.length) {
     return `
@@ -7054,14 +7056,12 @@ function renderAuthorWorkCollection(
   return `
     <div class="author-work-grid">
       ${visibleWorks.map((item, index) => {
-        const collab =
-          workCollaboration(
-            item,
-            author
-          );
+        const attribution=archiveReview.decisions.get(item);
+        const collab=historicalWorkCollaboration(item,author,attribution);
 
         return renderResult({
           ...item,
+          historicalAttribution:attribution,
           collaborationKind:
             collab.kind,
           collaborationCount:
@@ -7273,7 +7273,9 @@ function renderAuthorPage(
       author,
       works
     );
-  const collaborationSummary = summarizeAuthorCollaborations(author, works);
+  const archiveReview=createHistoricalArchiveReview(author,works);
+  const analyticalSummary=summarizeAuthorCorpus(author,archiveReview.analysisWorks);
+  const collaborationSummary=summarizeHistoricalCollaborations(author,works,archiveReview);
   const aliasNames = [...new Set((author.aliases || [])
     .filter(alias => alias && alias !== author.displayName))];
   const identifiedOrcid = normalizedAuthorOrcid(author.orcid);
@@ -7359,7 +7361,7 @@ function renderAuthorPage(
       `)
       .join("");
   const focuses =
-    summary.focuses
+    analyticalSummary.focuses
       .map(item => `
         <span class="author-focus-term">
           ${escapeHtml(item.term)}
@@ -7369,12 +7371,12 @@ function renderAuthorPage(
       .join("");
   const maxDecade = Math.max(
     1,
-    ...summary.decades.map(item =>
+    ...analyticalSummary.decades.map(item =>
       item.count
     )
   );
   const decades =
-    summary.decades
+    analyticalSummary.decades
       .map(item => `
         <div class="author-decade-row">
           <span>${escapeHtml(item.label)}</span>
@@ -7531,6 +7533,7 @@ function renderAuthorPage(
 
       <section class="author-timeline-placeholder" id="author-timeline-root"></section>
 
+      ${archiveReview.reviewCount||archiveReview.editorialCount?`<p class="author-method-note author-attribution-review-notice">${archiveReview.reviewCount} registros con atribución por revisar y ${archiveReview.editorialCount} con participación editorial. Se conservan en la bibliografía; no se incluyen en el mapa léxico ni en la distribución por décadas. Sus colaboraciones se cuentan como no concluyentes.</p>`:""}
       <section class="author-page-analysis">
         <div class="author-analysis-card author-focus-card">
           <span class="author-section-kicker">Mapa léxico</span>
